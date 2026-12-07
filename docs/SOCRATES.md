@@ -70,8 +70,11 @@ in the vendor ladder:
 home that the project's current Router activation names, never under the operator's own HOME or `~/.gemini`:
 
 - `carbon-sub-high`, the Google subscription seat, when the activation names a `google-sub` worker home that is ready:
-  a dedicated home, subscription settings and a sign-in of its own. A subscription home whose `Library/Keychains` is
-  the operator's own keychain cannot sign in inside the wall below, so it is passed over, and the reason is printed.
+  a dedicated home, subscription settings and a sign-in of its own. The operator signs that home in once through agy's
+  file-based secret store (`HOME=<home> AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 AGY_CLI_DISABLE_AUTO_UPDATE=true agy`,
+  Google OAuth), the one sign-in agy can read inside the wall below; unwalled dispatch on the same home reads it too.
+  A home whose `Library/Keychains` is the operator's own keychain, or that holds no sign-in in that store, is passed
+  over, and the reason is printed ([docs/PROVIDERS.md](PROVIDERS.md#the-socrates-reviewer-seat)).
 - Otherwise `carbon-high`, on the `google` worker home and the project's Gemini key (`GEMINI_API_KEY`, or the
   project's Keychain account). This seat is paid: under an automatic Router it reserves against the activation's
   `google` bound before agy starts, and settles with the turn's priced usage (chain/antigravity.mjs).

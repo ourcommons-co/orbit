@@ -31,6 +31,9 @@ const SECRET_REL_PATHS = [
   join('Library', 'Keychains'),
 ];
 
+// agy's file-based Google sign-in, in whichever home holds it (a subscription worker home's, under ~/.orbit/router).
+const SECRET_NAMES = new Set(['antigravity-oauth-token']);
+
 const ENV_TEMPLATE_RE = /^\.env\.(?:example|sample|template|dist)$/i;
 const ENV_SECRET_RE = /^\.env(?:\..+)?$/i;
 
@@ -70,6 +73,7 @@ export function isSecretPath(target, { cwd = process.cwd(), home = homedir(), en
   try { resolved = resolvePath(expanded, cwd); } catch { return true; } // fail closed on unreadable paths
   for (const name of [basename(expanded), basename(resolved)]) {
     if (ENV_SECRET_RE.test(name) && !ENV_TEMPLATE_RE.test(name)) return true;
+    if (SECRET_NAMES.has(name)) return true;
   }
   const secrets = pmSecretPaths({ home, env });
   return secrets.some((s) => inside(resolved, s));

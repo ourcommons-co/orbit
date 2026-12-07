@@ -188,7 +188,8 @@ test('AC1+AC4: brainstorm.mjs launches socrates_mcp.mjs Carbon-first by default 
     const offProj = brainstormProject(loadProject(off.main));
     assert.equal(offProj.carbonFirst, false);
     const lOff = launch({ agent, topic: 'Carbon test', dir: off.main, main: off.main, wt: off.wt, sha: 'abc1234', ideas: off.ideas, project: offProj, yolo: false });
-    assert.ok(!lOff.command.includes('antigravity') && !lOff.command.includes('--fallback'), `${agent}: carbonFirst=false omits antigravity and --fallback`);
+    // The command names antigravity elsewhere too: its sandbox denies agy's file-store sign-in (~/**/antigravity-oauth-token).
+    assert.ok(!lOff.command.includes('--reviewer antigravity') && !lOff.command.includes('"--reviewer","antigravity"') && !lOff.command.includes('--fallback'), `${agent}: carbonFirst=false omits antigravity and --fallback`);
     assert.ok(lOff.command.includes(`--reviewer ${other}`) || lOff.command.includes(`"--reviewer","${other}"`), `${agent}: carbonFirst=false restores ${other}`);
   }
 });

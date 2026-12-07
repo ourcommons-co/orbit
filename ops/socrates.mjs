@@ -25,7 +25,7 @@ import { activatesHarness, agyUnchecked, profileReadiness, readActivation } from
 import { budgetSummary } from '../lib/router/budget.mjs';
 import { FRONTIER_REVIEW_SEATS, practicalPolicy, profileById } from '../lib/router/profiles.mjs';
 import { providerEnv, providerKey } from '../lib/router/provider-key.mjs';
-import { AGY_CHECKED, REVIEW_MODE, findExecutable, readReviewOutcome, reviewDenials, reviewKeychainProblem, reviewLauncherProblem, reviewLaunchPlan, reviewScratch, settingsProblem, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
+import { AGY_CHECKED, REVIEW_MODE, fileStoreTokens, findExecutable, readReviewOutcome, reviewDenials, reviewKeychainProblem, reviewLauncherProblem, reviewLaunchPlan, reviewScratch, settingsProblem, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
 import { antigravityRunUsage } from '../chain/antigravity.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -535,6 +535,8 @@ async function antigravityAttempt(seat, { context, projectDir = context, prompt,
   const home = env.HOME || homedir();
   const deny = reviewDenials([...credentialFiles({ env, home }), ...denyRead], home);
   const scratch = reviewScratch(context, { env, skip: deny.denies });
+  // The sign-in the reviewer runs on, as it stood before the turn: agy may refresh it during the turn.
+  const tokens = seat.authMode === 'subscription' ? fileStoreTokens(seat.home) : [];
   const effectiveTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : (Number(env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000);
   try {
     const plan = reviewLaunchPlan({ prompt: promptFor ? promptFor(scratch.cwd) : prompt, scratch, model: seat.model,
@@ -557,6 +559,8 @@ async function antigravityAttempt(seat, { context, projectDir = context, prompt,
     if (outcome.state !== 'answered') throw new Error(`antigravity ${outcome.failure.kind}: ${outcome.failure.message}${r.err.trim() ? ` (stderr: ${r.err.trim().slice(-600)})` : ''}`);
     const key = launchEnv.GEMINI_API_KEY;
     if (key?.trim() && outcome.answer.includes(key.trim())) throw new Error('the critique holds the Gemini API key the reviewer ran on; refusing to write it');
+    if (seat.authMode === 'subscription' && [...tokens, ...fileStoreTokens(seat.home)].some(token => outcome.answer.includes(token.trim())))
+      throw new Error("the critique holds the worker home's Google sign-in token the reviewer ran on; refusing to write it");
     return { critique: outcome.answer, raw: r.out, stderr: r.err, mcp: [], cost_usd: usage?.cost_usd ?? null, usage: usage?.tokens ?? null,
       seat: { profile: seat.profile, model: seat.model, version: AGY_CHECKED.version, permission_mode: outcome.permission_mode, denied: outcome.denied, cost_usd: usage?.cost_usd ?? null } };
   } finally { scratch.cleanup(); }

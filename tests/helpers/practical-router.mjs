@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { hermeticEnv } from './hermetic-env.mjs';
 import { endPids } from './owned-processes.mjs';
 import { probe } from './probe.mjs';
@@ -8,6 +8,7 @@ import { activationPreview, writeActivation } from '../../lib/router/activation.
 import { appendGateRecord, gateRecord } from '../../lib/router/gates.mjs';
 import { POLICY_VERSION, profileById, profileConfig } from '../../lib/router/profiles.mjs';
 import { prepareGoogleHome, prepareGoogleSubHome } from '../../lib/router/provider-home.mjs';
+import { FILE_STORE } from '../../lib/antigravity-adapter.mjs';
 import { registerParent } from '../../lib/router/children.mjs';
 
 /**
@@ -43,10 +44,19 @@ export function practicalFixture(t, { readOnly = true, harness = 'claude', maxCh
  * keys and the fixture holds none of its parts (T-MWX86ROYAX6G): no reflection bound or key, no mirror build, stub or
  * G1 and no mirror-profile record. With legacyDeepseek, the settings still name the retired homes.deepseek and
  * bounds.deepseek, as a machine's file written before DeepSeek's retirement does (BF-MX3WI4TYVTEF). With googleSub, it also
- * opts in to the Google subscription: a prepared google-sub worker home and its antigravity-sub-profile record. `agy` is
+ * opts in to the Google subscription: a prepared google-sub worker home, signed in through agy's file store
+ * (signInGoogleSubHome), and its antigravity-sub-profile record. `agy` is
  * the antigravity build it records and its stub reports (the checked release unless a test changes it). `now` fixes the
  * gate records' and the activation's times. Also returns the `settings`, `gates` and `builds` it passed.
  */
+/** A Google sign-in in agy's file-based secret store under a subscription worker home (FILE_STORE), fixture values only. */
+export function signInGoogleSubHome(home, token = { access_token: 'fixture-access-token', refresh_token: 'fixture-refresh-token', token_type: 'Bearer', expiry: '2099-01-01T00:00:00Z' }) {
+  const file = join(home, FILE_STORE.token);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ token, auth_method: 'consumer', id_token_email: 'fixture@example.invalid' }), { mode: 0o600 });
+  return file;
+}
+
 export function fixtureActivation(root, home, { fallbacks, qualificationExpiries = {}, stubs = true, publish = true,
   writableBoundary = false, google = false, googleSub = false, agy = '1.5.24', legacyDeepseek = false,
   reflection = true, now = Date.now() } = {}) {
@@ -58,6 +68,7 @@ export function fixtureActivation(root, home, { fallbacks, qualificationExpiries
   for (const dir of Object.values(homes)) mkdirSync(dir);
   if (google) prepareGoogleHome({ env, home: homes.google });
   if (googleSub) prepareGoogleSubHome({ env, home: homes['google-sub'] });
+  if (googleSub) signInGoogleSubHome(homes['google-sub']);
   writeFileSync(join(homes.openai, 'auth.json'), JSON.stringify({ tokens: { account_id: 'fixture-only' } }));
   const builds = { claude: 'fixture', codex: 'fixture', ...(reflection ? { mirror: 'mirror 0.1.1' } : {}), ...(google || googleSub ? { antigravity: agy } : {}) }, gates = {};
   const future = '2099-01-01T00:00:00Z';

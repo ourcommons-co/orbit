@@ -412,7 +412,11 @@ activation it has, without the Gemini profiles. To add it, on each machine that 
    in to Google there, and never point it at your own HOME: it exists so an API-key run cannot reach your own sign-in.
    For a dedicated Google subscription worker instead of (or alongside) API-key billing, prepare
    `orbit router provider-home --provider google-sub` (`~/.orbit/router/workers/google-sub`), sign in under that
-   dedicated HOME, and name `homes["google-sub"]` in your settings file.
+   dedicated HOME through agy's file-based secret store
+   (`HOME=~/.orbit/router/workers/google-sub AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 AGY_CLI_DISABLE_AUTO_UPDATE=true agy`,
+   then Google OAuth; never link its `Library/Keychains` to yours), and name `homes["google-sub"]` in your settings
+   file. That sign-in serves headless dispatch and the Socrates review wall alike
+   ([The Socrates reviewer seat](PROVIDERS.md#the-socrates-reviewer-seat)).
 4. **Add `homes.google` and `bounds.google`** to the activation settings (for API-key mode). The bound must cite a limit Google itself
    stops at, such as a prepaid balance or a hard project quota; a budget alert stops nothing and is not a bound:
 
