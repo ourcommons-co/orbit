@@ -70,6 +70,22 @@ test('implement-feature pins socrates-panel within the SessionStart byte cap and
   assert.ok(errors.some((e) => e === 'implement-feature: R-spg1 is not byte-equal to any line of templates/kinds/feature.md'), JSON.stringify(errors));
 });
 
+test('bughunt pins the ten rules from docs/research/bugbash-method.md and detects source drift', () => {
+  const text = readFileSync(join(ROOT, 'packs', 'bughunt.md'), 'utf8');
+  const parsed = parsePack(text);
+  assert.equal(parsed.errors.length, 0, JSON.stringify(parsed.errors));
+  assert.equal(parsed.sections.Pinned.length, 10);
+  assert.equal(parsed.sections.Guidance.length, 5);
+  for (const rule of parsed.sections.Pinned) {
+    assert.equal(rule.source, 'docs/research/bugbash-method.md');
+  }
+  // Failure mode: drifting docs/research/bugbash-method.md without updating packs/bughunt.md fails lint.
+  const driftedMethod = readFileSync(join(ROOT, 'docs/research/bugbash-method.md'), 'utf8')
+    .replace('zero findings is a valid outcome', 'zero findings is an invalid outcome');
+  const errors = lintPacks({ bughunt: text }, (src) => (src === 'docs/research/bugbash-method.md' ? driftedMethod : null));
+  assert.ok(errors.some((e) => e === 'bughunt: R-bh10 is not byte-equal to any line of docs/research/bugbash-method.md'), JSON.stringify(errors));
+});
+
 // ── The lint, over hand-built packs ──
 
 test('a well-formed pack passes, and parsePack gives each rule its id, source and text', () => {
@@ -158,8 +174,10 @@ test('an edit to a source a pack names fails the lint on that checkout, until th
     for (const dir of ['packs', 'templates', 'batches']) cpSync(join(ROOT, dir), join(root, dir), { recursive: true });
     mkdirSync(join(root, 'ops'));
     mkdirSync(join(root, 'plugin/lib'), { recursive: true });
+    mkdirSync(join(root, 'docs/research'), { recursive: true });
     cpSync(join(ROOT, 'ops/task_brief.mjs'), join(root, 'ops/task_brief.mjs'));
     cpSync(join(ROOT, 'plugin/lib/autonomy.mjs'), join(root, 'plugin/lib/autonomy.mjs'));
+    cpSync(join(ROOT, 'docs/research/bugbash-method.md'), join(root, 'docs/research/bugbash-method.md'));
     assert.deepEqual(lintPackDir(root, KINDS), []);
     const note = join(root, 'batches/DRAIN-NOTE.md');
     writeFileSync(note, readFileSync(note, 'utf8').replace('Finish after handoff; do not poll or merge.', 'Poll after handoff.'));
