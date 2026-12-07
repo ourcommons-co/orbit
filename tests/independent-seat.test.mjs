@@ -24,6 +24,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { endGroups } from './helpers/owned-processes.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ORBIT_BIN = join(ROOT, 'bin', 'orbit');
@@ -236,7 +237,11 @@ function makeSeatFixture(t, {
   extraTasks = {},
 } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-seat-test-')));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const cleanups = [];
+  t.after(async () => {
+    for (const fn of cleanups.reverse()) await fn();
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+  });
   const home = join(root, 'home');
   const bin = join(root, 'bin');
   const repo = join(root, 'repo');
@@ -420,6 +425,7 @@ function makeSeatFixture(t, {
     root, home, bin, repo, baseSha, git,
     ghStateFile, ghLog, claudeLog, codexLog, mirrorLog,
     registerPr, recordAuthor, addPrBranch, makeEnv, runCli,
+    onCleanup: (fn) => cleanups.push(fn),
   };
 }
 
@@ -891,7 +897,22 @@ test('AC3: heavy local review runs through the load slot (priority side) and rec
     [OPS_LOAD, 'run', '--priority', 'program', '--wait', '1', '--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(readyMarker)}, '1'); setTimeout(() => {}, 60000);`],
     { env: f.makeEnv(), stdio: 'ignore' },
   );
-  t.after(() => { try { holder.kill('SIGTERM'); } catch {} });
+  const holderClosed = new Promise((resolve) => holder.once('close', resolve));
+  const stopHolder = async () => {
+    if (holder.exitCode === null && holder.signalCode === null) {
+      try { holder.kill('SIGTERM'); } catch {}
+      const escalate = setTimeout(() => { try { holder.kill('SIGKILL'); } catch {} }, 5000);
+      escalate.unref();
+      await holderClosed;
+      clearTimeout(escalate);
+    }
+    // Wait for any detached --slot-supervisor process group still holding the slot before rmSync(root).
+    const holderFile = join(f.home, '.cache', 'orbit', 'load-slot', 'holder.json');
+    let holderPid = null;
+    try { holderPid = JSON.parse(readFileSync(holderFile, 'utf8'))?.pid ?? null; } catch {}
+    if (Number.isInteger(holderPid) && holderPid > 0) await endGroups([holderPid]);
+  };
+  f.onCleanup(stopHolder);
   const deadline = Date.now() + 8000;
   while (!existsSync(readyMarker) && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 40));
@@ -899,7 +920,7 @@ test('AC3: heavy local review runs through the load slot (priority side) and rec
   assert.ok(existsSync(readyMarker), 'load-slot holder acquired the slot');
 
   const busy = f.runCli(['run', '81', '--json'], { extraEnv: { ORBIT_SEAT_LOAD_WAIT_MINUTES: '0' } });
-  holder.kill('SIGTERM');
+  await stopHolder();
   assert.equal(busy.status, 0, busy.stderr);
   const busyRec = readSeatRecord(f.repo, 81, head2);
   assert.equal(busyRec.verdict, 'unavailable');
