@@ -231,6 +231,12 @@ an order that no launch reads (ops/plan_compile.mjs). The launch log records the
 Attended Claude in Chrome access is a launch extra, not a harness/model guarantee. Dispatch a task that needs a
 browser to an attended session yourself: a headless worker does not refuse it.
 
+One launch does carry a browser: the bugbash hunt, not dispatch. `orbit bugbash hunt` with a runtime target adds its
+own `bugbash-browser` MCP server (ops/bugbash_runtime.mjs: headless Chrome behind a containment proxy that admits only
+the target's origin) and a `bugbash-probe` server to that one hunter's MCP config and allow list, for Claude and Codex
+alike ([BUGBASH.md](BUGBASH.md#runtime-sources)). The headless dispatch's routes and the capability catalogue are
+unchanged: a dispatched worker still has no browser.
+
 ## Adding a provider
 
 A new provider is ready to launch when this page states, for it:

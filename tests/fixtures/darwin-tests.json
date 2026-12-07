@@ -7,6 +7,7 @@
   "tests/brainstorm-codex-walls.test.mjs": "Seatbelt confinement: the walls differ by platform",
   "tests/bugbash-approve.test.mjs": "Seatbelt confinement: reproducer replay under sandbox-exec before the cross-check, not run off Darwin",
   "tests/bugbash-hunt.test.mjs": "Seatbelt confinement: the bugbash hunt's walls in the real Claude and Codex sandboxes",
+  "tests/bugbash-runtime.test.mjs": "Seatbelt confinement: the bugbash probes under sandbox-exec, and real Chrome behind the containment proxy, skipped off Darwin",
   "tests/einstein-outcomes.test.mjs": "Seatbelt confinement: falsifier replay under sandbox-exec, its write, network and credential walls skipped off Darwin",
   "tests/install.test.mjs": "install.sh on BSD userland, and an elapsed-frame timing assertion that failed on macOS alone",
   "tests/keep-awake.test.mjs": "BSD process tools: the power assertion is macOS only",

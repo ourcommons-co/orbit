@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { COMMANDS, PM_AUTHORITY_KEYS, YOLO_MIGRATIONS, currentProject, getKey, loadProject, pmAuthority, projects, register, registryFile, resolveConfig, runtimeProblems, shellEnv, shq, validate } from "../plugin/lib/config.mjs";
+import { COMMANDS, PM_AUTHORITY_KEYS, bugbashRuntime, YOLO_MIGRATIONS, currentProject, getKey, loadProject, pmAuthority, projects, register, registryFile, resolveConfig, runtimeProblems, shellEnv, shq, validate } from "../plugin/lib/config.mjs";
 import { FIXTURE_PROJECT, makeProject } from "./helpers/project.mjs";
 import { hermeticEnv } from "./helpers/hermetic-env.mjs";
 import { spawnExited } from './helpers/child-status.mjs';
@@ -75,6 +75,51 @@ test('bugbash.pendingTest names where approved reproducers land and their pendin
   assert.ok(validate({ ...minimal(), bugbash: { pendingTest: { runner: 'jest' } } }).some(e => e.startsWith('bugbash.pendingTest.runner')));
   assert.ok(validate({ ...minimal(), bugbash: { ladder: [] } }).some(e => e.startsWith('bugbash.ladder')));
   assert.ok(validate({ ...minimal(), bugbash: true }).some(e => e.startsWith('bugbash:')));
+});
+
+test('bugbash.app and bugbash.staging: the runtime hunt targets, a loopback app and a list of staging URLs, validated and defaulted', () => {
+  const { app: noApp, staging: noStaging } = resolveConfig(minimal(), FIXTURE_PROJECT).bugbash;
+  assert.deepEqual({ app: noApp, staging: noStaging }, { app: null, staging: [] });
+  const set = { ...minimal(), bugbash: { app: { start: 'npm start', baseUrl: 'http://127.0.0.1:4173' }, staging: ['https://staging.example.com', 'https://qa.example.com:8443/'] } };
+  assert.deepEqual(validate(set), []);
+  assert.deepEqual(resolveConfig(set, FIXTURE_PROJECT).bugbash.app, { start: 'npm start', reset: null, baseUrl: 'http://127.0.0.1:4173', readyPath: '/', startTimeoutSeconds: 60 });
+  assert.deepEqual(resolveConfig(set, FIXTURE_PROJECT).bugbash.staging, ['https://staging.example.com', 'https://qa.example.com:8443/']);
+  const app = (patch) => validate({ ...minimal(), bugbash: { app: { start: 'npm start', baseUrl: 'http://localhost:3000', ...patch } } });
+  for (const baseUrl of ['http://localhost:3000', 'https://127.0.0.1:8443/app', 'http://[::1]:3000']) assert.deepEqual(app({ baseUrl }), [], baseUrl);
+  // Only loopback: Orbit starts the app here and drives nothing else.
+  for (const baseUrl of ['http://example.com:3000', 'http://10.0.0.5:3000', 'http://localhost.example.com', 'http://0.0.0.0:3000', 'http://127.0.0.2:3000']) {
+    assert.ok(app({ baseUrl }).some(e => e.startsWith('bugbash.app.baseUrl: a loopback URL')), baseUrl);
+  }
+  for (const baseUrl of ['localhost:3000', 'ftp://localhost', 'http://user:pw@localhost:3000', 'http://localhost:3000/?x=1', undefined]) {
+    assert.ok(app({ baseUrl }).some(e => e.startsWith('bugbash.app.baseUrl')), String(baseUrl));
+  }
+  for (const start of ['', '   ', 'a\nb', 7, undefined]) assert.ok(app({ start }).some(e => e.startsWith('bugbash.app.start')), JSON.stringify(start));
+  assert.ok(app({ reset: '' }).some(e => e.startsWith('bugbash.app.reset')));
+  for (const readyPath of ['health', '/a b', '']) assert.ok(app({ readyPath }).some(e => e.startsWith('bugbash.app.readyPath')), readyPath);
+  for (const startTimeoutSeconds of [0, -1, 601, '60', Infinity]) assert.ok(app({ startTimeoutSeconds }).some(e => e.startsWith('bugbash.app.startTimeoutSeconds')), String(startTimeoutSeconds));
+  assert.deepEqual(app({ port: 3000 }), ['bugbash.app.port: unknown (start, reset, baseUrl, readyPath, startTimeoutSeconds)']);
+  assert.ok(validate({ ...minimal(), bugbash: { app: 'npm start' } }).some(e => e.startsWith('bugbash.app: an object')));
+  assert.ok(validate({ ...minimal(), bugbash: { staging: 'https://staging.example.com' } }).some(e => e.startsWith('bugbash.staging: a list')));
+  assert.ok(validate({ ...minimal(), bugbash: { staging: ['https://a.example.com', 'https://a.example.com'] } }).some(e => e.startsWith('bugbash.staging: a list without repeats')));
+  for (const url of ['staging.example.com', 'ws://staging.example.com', 'https://u:p@staging.example.com', 'https://staging.example.com/#x', 'https://example.com/staging']) {
+    assert.ok(validate({ ...minimal(), bugbash: { staging: [url] } }).some(e => e.startsWith('bugbash.staging[0]')), url);
+  }
+});
+
+test('bugbash runtime targets are read from the main checkout, so a linked worktree cannot add a staging URL, and fail closed', (t) => {
+  const root = makeProject({ patch: minimal });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const linked = join(root, 'linked');
+  const add = spawnExited('git', ['worktree', 'add', '--detach', '-q', linked], { cwd: root, env: hermeticEnv(), encoding: 'utf8' });
+  assert.equal(add.status, 0, add.stderr);
+  writeFileSync(join(root, '.orbit', 'config.json'), JSON.stringify({ ...minimal(), bugbash: { staging: ['https://staging.example.com'] } }));
+  writeFileSync(join(linked, '.orbit', 'config.json'), JSON.stringify({ ...minimal(), bugbash: { staging: ['https://staging.example.com', 'https://prod.example.com'], app: { start: 'x', baseUrl: 'http://localhost:1' } } }));
+  assert.deepEqual(bugbashRuntime(linked), { app: null, staging: ['https://staging.example.com'] }, "the worktree's list is not read");
+  writeFileSync(join(root, '.orbit', 'config.json'), JSON.stringify({ ...minimal(), bugbash: { staging: ['ftp://bad'] } }));
+  assert.deepEqual(bugbashRuntime(linked), { app: null, staging: [] }, 'a malformed list is no list');
+  const outside = mkdtempSync(join(tmpdir(), 'orbit-bugbash-outside-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  assert.deepEqual(bugbashRuntime(outside), { app: null, staging: [] }, 'outside git: no target');
 });
 
 test('designMap.sections is a boolean opt-in, off by default', () => {
