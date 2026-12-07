@@ -9,8 +9,9 @@ Currently shipped:
 - `packs/bughunt.md` and `plugin/skills/bughunt/SKILL.md` (hunter pack and portable cross-harness skill)
 - `ops/bugbash_format.mjs` (pure plan parser, validator, and `validate` CLI)
 - `orbit bugbash hunt` (`ops/bugbash.mjs`, `ops/bugbash_brief.mjs`): the hunt over the static, records and open-BF sources ([Hunt](#hunt))
+- `orbit bugbash approve` (`ops/bugbash_approve.mjs`): the cross-check, the operator's review and the mint of the bugbash initiative ([Approve](#approve))
 
-The runtime browser and CLI/API sources, cross-check and approval gate (`orbit bugbash approve`), bash drain escalation policy, and Ops entry are tracked as subsequent tasks in the bugbash initiative.
+The runtime browser and CLI/API sources, bash drain escalation policy, and Ops entry are tracked as subsequent tasks in the bugbash initiative.
 
 ## Pack and skill
 
@@ -29,7 +30,7 @@ The runtime browser and CLI/API sources, cross-check and approval gate (`orbit b
 orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]
 ```
 
-Run it in an adopted project, on demand (no schedule in v1). It starts one headless hunter, Claude or Codex, which loads the bughunt skill and pack and writes notes (FINDINGS.md and others), reproducers and a proposed `PLAN.md` in a run folder of its own. The host then validates the plan and records the run. The hunt mints nothing, and the hunter edits nothing outside its run folder. The operator approves a plan as a whole, dropping or editing items, before any task is minted (a later task, `orbit bugbash approve`).
+Run it in an adopted project, on demand (no schedule in v1). It starts one headless hunter, Claude or Codex, which loads the bughunt skill and pack and writes notes (FINDINGS.md and others), reproducers and a proposed `PLAN.md` in a run folder of its own. The host then validates the plan and records the run. The hunt mints nothing, and the hunter edits nothing outside its run folder. The operator approves a plan as a whole, dropping or editing items, before any task is minted ([Approve](#approve)).
 
 | Flag | Meaning |
 | --- | --- |
@@ -64,7 +65,7 @@ The hunter runs in the Einstein/seedling sandbox ([OPS-MENU.md](OPS-MENU.md), "S
 - The main checkout, every worktree and the project directory are read-only.
 - Credential files are denied to reads, and credential variables are scrubbed.
 - The run folder is the only writable path.
-- MCP servers are limited to the project's `brainstorm.mcpServers`, Orbit's read-only GitHub door and context7. There is no Socrates server: the cross-check is a later step. Claude runs under `--strict-mcp-config`. On Codex, the seedling's preflight (`codexPreflight`) refuses the launch before any model turn if Codex would start a server outside that list, or run under any other policy.
+- MCP servers are limited to the project's `brainstorm.mcpServers`, Orbit's read-only GitHub door and context7. There is no Socrates server: the cross-check is a separate step ([Approve](#approve)). Claude runs under `--strict-mcp-config`. On Codex, the seedling's preflight (`codexPreflight`) refuses the launch before any model turn if Codex would start a server outside that list, or run under any other policy.
 
 Inside the run folder:
 
@@ -105,6 +106,118 @@ Each run that gets past the lock appends one row to `<state>/bugbash/runs.jsonl`
 
 `cost_usd` is Claude's reported cost, or `null` (Codex, or unknown). A refusal before the lock (a bad flag or `--since` ref: exit 64; another live hunt: exit 1) records no row. Progress and a one-line outcome go to stderr.
 
+## Approve
+
+```sh
+orbit bugbash approve <run> --cross-check
+orbit bugbash approve <run> --check [--json] [edits]
+orbit bugbash approve <run> [--approve] [edits]
+```
+
+`<run>` is a hunt run's id: its folder under the bugbash pool (`<ideas>/bugbash/<run>`) with a valid `PLAN.md`. Edits are
+`--drop <id>`, `--include <id>`, `--points <id>=<n>` and `--policy <key>=<yaml value>`, each repeatable. An `<id>` is a
+finding id, or the BF task id of a re-triaged finding, or an open BF task the hunt listed as excluded (from the run's
+`INVENTORY.md`). This is the operator's one gate between the hunt and the bash. Nothing is minted before the operator
+approves the plan as a whole.
+
+### Cross-check
+
+`--cross-check` checks every finding, then records the result. The operator never sees an unchecked plan: `--check`
+refuses one.
+
+1. **Replay.** Each reproducer runs through `replayCommand` (`ops/einstein_replay.mjs`) under Seatbelt `sandbox-exec`:
+   - the network is denied;
+   - writes are confined to a scratch folder in the approval's state;
+   - the environment is minimal;
+   - `einstein.replay`'s timeout and output cap apply.
+
+   It runs from the main checkout as its working directory, with the reproducer's run-folder path in its command made
+   absolute. Without containment (off macOS, or inside another sandbox) the reproducer is recorded
+   `not run — <reason>`, never run on the host. A reproducer whose SHA-256 differs from the plan's, a missing one, or a
+   command that does not name its file is not run either.
+2. **Judgement.** One read-only agent on the provider that did not hunt (Claude for a Codex hunt, and the reverse)
+   receives the brief:
+   - each finding's expected and actual behaviour;
+   - the expectation source;
+   - the reproducer;
+   - the bounded replay output.
+
+   It runs in the Einstein/seedling sandbox with no Socrates or other host-side MCP server, and writes only
+   `<runDir>/crosscheck/CROSSCHECK.md`. It judges two things:
+   - **the failure:** `verdict` is `confirm`, `refute` or `unclear`. Does the replay fail for the stated reason?
+   - **the expectation:** `expectation` is `supported`, `unsupported` or `unclear`. It must cite the doc, spec, test or
+     report that makes the expected behaviour correct. A `supported` without a citation is recorded `unclear`.
+3. **Record.** The verdicts are written into `PLAN.md` as each finding's
+   `crossCheck: { provider, verdict, expectation, reason, citation }`. The replays go to
+   `<state>/bugbash/approve/<run>/crosscheck.json`. A finding the checker leaves out, or one with a malformed verdict,
+   is `unclear`.
+
+### Review
+
+`--check` prints what would be minted and writes nothing; `--json` prints it as data. It shows:
+
+- the initiative and its `depends_on`;
+- each member with the hunter's view (expected, actual, source) and the checker's (verdict, expectation, citation,
+  reason), its replay and its pending test;
+- the policy;
+- every excluded finding with its reasons.
+
+A finding is excluded by default when any of these holds. The operator can include it anyway, and its reasons travel
+into the minted task:
+
+- the cross-check refuted it;
+- the cross-check was unclear;
+- its expectation is unsupported, or unclear for a bugfix;
+- it is a `duplicate-drop`;
+- for a bugfix, its reproducer was not replayed, or it passed on `HEAD`.
+
+Open BF tasks the hunt listed but excluded are shown with the hunt's reason. A policy edit must still satisfy the plan
+format ([Front matter fields](#front-matter-fields)). An edit naming nothing, or a plan with no member left, approves
+nothing.
+
+Approval is the operator's own act, as `orbit router grant` is. Interactively (`orbit bugbash approve <run>` at a
+terminal, which cross-checks first if needed), the operator drops or includes findings, edits points and the policy,
+then types `approve`. Non-interactively, `--approve` applies the edits given. Both refuse inside an agent session:
+Claude, Codex, Mirror or an Orbit dispatch. `--check` and `--cross-check` are open to anyone.
+
+### Mint
+
+An approval is recorded in `<state>/bugbash/approve/<run>/approval.json`, together with its drafts. It lands as one
+pull request through `orbit mint`'s landing transaction (`ops/mint_land.mjs`), so `lint`, `ready` and the project's
+`backlog.preflight` run as for any mint. Its confinement is widened to exactly three kinds of change, and any other
+path is refused before publication:
+
+- **New task files:**
+  - one EN initiative, whose `depends_on` lists every member and whose front matter carries the `bugbash:` policy
+    block ([TEMPLATES.md](TEMPLATES.md#the-bugbash-policy-block));
+  - a BF (`kind: bugfix`) for each approved bugfix;
+  - an RS for each investigation.
+
+  Each body carries:
+  - expected and actual behaviour, and the expectation source;
+  - the reproducer's committed path and command;
+  - the cross-check verdict and the replay.
+- **The selected open BF tasks:** each re-triaged `backlog/bf-*.md` gets an appended `## Bugbash finding` section.
+  Its front matter, origin included, is unchanged. The task joins as a member and is not duplicated. It must still be
+  open on the base.
+- **Pending tests** under the project test root (`bugbash.pendingTest.dir`, default `tests/bugbash`):
+  - the reproducer, committed byte for byte as `<run>-<finding>.reproducer.<ext>`;
+  - `<run>-<finding>.test.mjs`, a `node:test` file that runs the reproducer from the repository root, marked `todo`
+    (or `bugbash.pendingTest.marker: skip`).
+
+  The suite stays green while the bug remains. The BF's regression criterion runs the test with the marker removed,
+  so the fix takes the marker out and the test must then pass. Committing the reproducer at mint, before any fix
+  attempt, keeps it an independent verifier: a rung that finds it wrong challenges it with evidence and stops, rather
+  than rewriting it.
+
+`socrates.specPanelGate` is satisfied by the operator's approval, recorded as `Spec panel gate: operator approval
+(...)` in the pull request body, in place of a panel note. `ops/mint_land.mjs` refuses that provenance inside an
+agent session too. A failed run, a failed push or pull request among them, resumes when rerun with the same edits:
+the same branch, task ids and commit. Different edits are refused while an approval is recorded.
+
+Write a reproducer to run from the repository root (reach the code through `process.cwd()`), as one self-contained
+file, and name its `reproducers/` path in its command. That is how both the replay and the pending test run it.
+
 ## Plan format
 
 `ops/bugbash_format.mjs` exports `parsePlan(markdown)`, `validatePlan(plan, { now })`, and `formatPlan(plan)`, and exposes a CLI validator:
@@ -113,7 +226,7 @@ Each run that gets past the lock appends one row to `<state>/bugbash/runs.jsonl`
 node ops/bugbash_format.mjs validate <PLAN.md> [--json]
 ```
 
-`validate` exits `0` when the plan is valid and `1` otherwise, printing every parse or validation failure on stderr (or `{ ok, errors }` JSON with `--json`). `validatePlan` is pure and reads no machine state; approval-time checks against paid `remaining_usd` (`lib/router/budget.mjs`), current profile readiness, and on-disk reproducer digests run later at approval.
+`validate` exits `0` when the plan is valid and `1` otherwise, printing every parse or validation failure on stderr (or `{ ok, errors }` JSON with `--json`). `validatePlan` is pure and reads no machine state; `orbit bugbash approve` checks the on-disk reproducer digests when it cross-checks ([Approve](#approve)). The checks against paid `remaining_usd` (`lib/router/budget.mjs`) and current profile readiness are not built yet: they belong to the bash drain policy, a later task.
 
 ### Document layout
 
@@ -137,7 +250,7 @@ A `PLAN.md` file begins with YAML front matter (`--- ... ---`), followed by:
 | `policy.ladder` | Non-empty ordered list of Router profile ids; every id must exist in `PROFILES` and be absent from `RETIRED_PROFILES` in `lib/router/profiles.mjs` ([ROUTER.md](ROUTER.md)). |
 | `policy.rungReserveUsd` | Mapping from every id in `policy.ladder` to a positive finite list-price dollar reservation. |
 | `policy.budgetUsdPerBug` | Positive finite list-price dollars; must be at least the largest `rungReserveUsd` entry and at most `policy.budgetUsdPerBash`. |
-| `policy.budgetUsdPerBash` | Positive finite list-price dollars. At approval, if any rung runs on paid auth, this is bounded by the machine's paid `remaining_usd` in `lib/router/budget.mjs`. |
+| `policy.budgetUsdPerBash` | Positive finite list-price dollars. If any rung runs on paid auth, it is to be bounded by the machine's paid `remaining_usd` in `lib/router/budget.mjs` (not yet checked; see `validate` above). |
 | `policy.exceptionExpires` | Valid ISO-8601 date or timestamp in the future (defaults to 7 days from approval, capped at 30 days). |
 
 ### Finding fields

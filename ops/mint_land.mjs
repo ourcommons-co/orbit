@@ -2,6 +2,8 @@
 // Finished drafts, one owned attempt, new backlog files in one pull request. No dependency installation.
 // --repo lands in another adopted project's main checkout, reading only its config, backlog, hooks and yolo state;
 // --pr repairs a mint pull request this attempt record does not know; a repeated --from lands several drafts.
+// `orbit bugbash approve` (ops/bugbash_approve.mjs) lands through the same transaction, widened only as far as its
+// bugbash extras: pending reproducer tests under bugbash.pendingTest.dir and an appended section on selected open BF tasks.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
@@ -19,8 +21,9 @@ import { acquireHeldLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { findPullRequest, github, repository, publishPullRequest, landPullRequest } from '../lib/backlog-land.mjs';
 import { checkPanel, parsePanelRecord, platformRequiredReviewers } from '../lib/socrates-incorporation.mjs';
+import { agentSession } from './dispatch_review.mjs';
 import { effectiveConsequence } from '../lib/task-readiness.mjs';
-import { backlogOf, create, originOf, parseTask, TASK_ID, TYPES } from './backlog_cli.mjs';
+import { backlogOf, CLOSED, create, OPEN, originOf, parseTask, prefixOf, TASK_ID, TYPES } from './backlog_cli.mjs';
 import { slugOf } from './backlog_mint.mjs';
 import { critiquePath } from './socrates.mjs';
 
@@ -49,13 +52,18 @@ export function mintPaths(main, drafts, stateDir = process.env.ORBIT_STATE_DIR |
   return { key, dir, status: join(dir, `${key}.json`), lock: join(dir, `${key}.lock`) };
 }
 
-/** Drafts have the ordinary task schema. Only allocation-owned metadata is replaced; ids are the run's, in order. */
-export function stampDraft(text, stamps, ids = []) {
-  const numbered = text.replace(NUMBERED, (match, word, n) => {
+/** MINT-ID-<n> and mint-id-<n> replaced by the n-th id of the run (upper and lower case). */
+export function fillNumbered(text, ids = []) {
+  return text.replace(NUMBERED, (match, word, n) => {
     const id = ids[Number(n) - 1];
     if (!id) throw new Error(`${match} names no draft of this run`);
     return word === 'MINT-ID' ? id : id.toLowerCase();
   });
+}
+
+/** Drafts have the ordinary task schema. Only allocation-owned metadata is replaced; ids are the run's, in order. */
+export function stampDraft(text, stamps, ids = []) {
+  const numbered = fillNumbered(text, ids);
   const { fm, body, error } = parseTask(numbered);
   if (!fm) throw new Error(`invalid draft: ${error}`);
   return (`---\n${stringify({ ...fm, ...stamps }, { lineWidth: 0 })}---\n\n${body}\n`)
@@ -85,6 +93,49 @@ export function checkPlaceholders(texts) {
     path.pop(); state[i] = 2;
   };
   texts.forEach((_, i) => visit(i));
+}
+
+/**
+ * A bugbash approval's extras, checked before anything is cut: `tests` are new pending reproducer files, each under the
+ * project's test root (bugbash.pendingTest.dir) and outside the backlog folder; `updates` name existing BF tasks by id,
+ * each getting `append` (Markdown) after its body, nothing else in the file changed. Text may use MINT-ID-<n>
+ * placeholders. Returns { dir, tests, updates, digest }, the digest binding an attempt to this exact payload.
+ */
+export function bugbashExtras(p, { tests = [], updates = [] } = {}) {
+  const dir = p.bugbash?.pendingTest?.dir ?? 'tests/bugbash';
+  const backlogDir = p.backlog.dir.replace(/\/+$/, '');
+  if (!Array.isArray(tests) || !Array.isArray(updates)) throw new Error('bugbash extras: tests and updates must be lists');
+  const seen = new Set();
+  const once = path => { if (seen.has(path)) throw new Error(`bugbash extras: ${path} is named twice`); seen.add(path); };
+  const checkedTests = tests.map(t => {
+    if (typeof t?.path !== 'string' || typeof t.text !== 'string') throw new Error('bugbash extras: a test needs a path and its text');
+    containedPath(p.main, t.path);
+    if (!t.path.startsWith(`${dir}/`) || t.path.split('/').some(part => !part || part === '.' || part === '..')) throw new Error(`bugbash extras: ${t.path} is not under the test root ${dir}`);
+    if (t.path === backlogDir || t.path.startsWith(`${backlogDir}/`)) throw new Error(`bugbash extras: ${t.path} is in the backlog folder`);
+    once(t.path);
+    return { path: t.path, text: t.text };
+  });
+  const checkedUpdates = updates.map(u => {
+    const id = String(u?.id ?? '');
+    if (!TASK_ID.test(id) || prefixOf(id) !== 'BF') throw new Error(`bugbash extras: ${id || 'an update'} is not a BF task id`);
+    if (typeof u.append !== 'string' || !u.append.trim()) throw new Error(`bugbash extras: the update of ${id} appends nothing`);
+    const file = `${backlogDir}/${id.toLowerCase()}.md`;
+    once(file);
+    return { id, file, append: u.append };
+  });
+  const digest = createHash('sha256').update(JSON.stringify({ dir, tests: checkedTests, updates: checkedUpdates })).digest('hex');
+  return { dir, tests: checkedTests, updates: checkedUpdates, digest };
+}
+
+/** The selected open BF task with `append` after its body, read from the attempt's fork so a resumed run writes the same. */
+function updatedBf(record, update, ids, env) {
+  const rel = gitPath(record.worktree, update.file);
+  const at = run(record.worktree, 'git', ['show', `${record.fork}:${rel}`], { env });
+  if (at.status !== 0) throw new Error(`bugbash approve updates only an existing open BF task: ${update.file} is not on ${record.base}`);
+  const { fm } = parseTask(at.stdout);
+  if (fm?.id !== update.id || (fm.type ?? prefixOf(fm.id)) !== 'BF') throw new Error(`bugbash approve: ${update.file} is not the BF task ${update.id}`);
+  if (CLOSED.includes(fm.status) || !OPEN.includes(fm.status)) throw new Error(`bugbash approve updates only an open BF task: ${update.id} is ${fm.status}`);
+  return `${at.stdout.trimEnd()}\n\n${fillNumbered(update.append, ids).trim()}\n`;
 }
 
 /**
@@ -153,6 +204,8 @@ function preflight(p, record, line, baseEnv) {
 function confine(record, git) {
   const { worktree: cwd, fork } = record;
   const files = record.tasks.map(t => gitPath(cwd, t.file));
+  const tests = (record.extras?.tests ?? []).map(f => gitPath(cwd, f));
+  const updates = (record.extras?.updates ?? []).map(f => gitPath(cwd, f));
   if (git(cwd, 'branch', '--show-current') !== record.branch) throw new Error('mint worktree changed branches');
   const changes = [
     ...names(git(cwd, 'diff', '--name-only', '--no-renames', '-z', fork, 'HEAD', '--')),
@@ -160,13 +213,27 @@ function confine(record, git) {
     ...names(git(cwd, 'diff', '--cached', '--name-only', '--no-renames', '-z', '--')),
     ...names(git(cwd, 'ls-files', '--others', '--exclude-standard', '-z')),
   ];
-  if (changes.some(f => !files.includes(f))) throw new Error(`mint may change only ${files.length > 1 ? 'its new files' : 'one new file'} under the backlog folder`);
-  for (const file of files) {
-    if (git(cwd, 'ls-tree', fork, '--', file)) throw new Error('mint cannot overwrite an existing task');
+  const allowed = [...files, ...tests, ...updates];
+  if (changes.some(f => !allowed.includes(f))) {
+    throw new Error(record.extras
+      ? `bugbash approve may change only its new task files, the selected open BF tasks and pending tests under ${record.extras.dir}`
+      : `mint may change only ${files.length > 1 ? 'its new files' : 'one new file'} under the backlog folder`);
+  }
+  if (record.extras) {
+    // The test root and the backlog folder as Git names them, so a link in the worktree cannot move a file across.
+    const root = `${gitPath(cwd, record.extras.dir)}/`, backlog = `${gitPath(cwd, record.extras.backlog)}/`;
+    if (tests.some(f => !f.startsWith(root) || f.startsWith(backlog))) throw new Error(`bugbash approve writes pending tests only under ${record.extras.dir}`);
+    if (updates.some(f => !f.startsWith(backlog) || !/^bf-[0-9a-z]{12}\.md$/.test(basename(f)))) throw new Error('bugbash approve updates only backlog/bf-*.md task files');
+  }
+  for (const file of [...files, ...tests]) {
+    if (git(cwd, 'ls-tree', fork, '--', file)) throw new Error(files.includes(file) ? 'mint cannot overwrite an existing task' : `bugbash approve cannot overwrite the existing file ${file}`);
+  }
+  for (const file of updates) if (!git(cwd, 'ls-tree', fork, '--', file)) throw new Error(`bugbash approve updates only an existing open BF task: ${file} is not on the base`);
+  for (const file of allowed) {
     const mode = git(cwd, 'ls-files', '--stage', '--', file).split(' ')[0];
     if (mode && mode !== '100644') throw new Error('mint task must be an ordinary file');
   }
-  return files;
+  return allowed;
 }
 
 /** A pid of a live process holding another attempt on this branch, else null. */
@@ -267,7 +334,8 @@ export function needsSpecPanelGate({ tasks = [], initiative = null, memberCount 
 /**
  * Enforce `socrates.specPanelGate` before minting: requires a passing `panel check --require-all --require-rewrite`
  * on the source spec/plan note (`--note` or `plan.panelNote`) with platform-aware seats, unless `--skip-panel <reason>`
- * records explicit operator override provenance.
+ * records explicit operator override provenance, or `operatorApproval` records the operator's own approval of the
+ * whole plan (`orbit bugbash approve`, outside any agent session, as `orbit router grant` is).
  */
 export function verifySpecPanelGate({
   enabled = false,
@@ -277,6 +345,7 @@ export function verifySpecPanelGate({
   note = null,
   allowDegraded = null,
   skipPanel = null,
+  operatorApproval = null,
   main,
   ideas = null,
   cwd = process.cwd(),
@@ -301,6 +370,16 @@ export function verifySpecPanelGate({
   const reasonSummary = need.reasons.join('; ');
   if (cleanSkip) {
     return { ok: true, required: true, skipped: true, reasons: need.reasons, reasonSummary, skipReason: cleanSkip, notePath: null, panelRecordPath: null, reviewersRan: [], degraded: null };
+  }
+  if (operatorApproval) {
+    // The caller's own environment too: a --repo target's env has the session's ORBIT_* markers stripped.
+    const session = agentSession(env) ?? agentSession(process.env);
+    if (session) throw new Error(`socrates.specPanelGate: operator approval is the operator's act, not an agent session's (${session})`);
+    if (typeof operatorApproval.command !== 'string' || !operatorApproval.command.trim() || typeof operatorApproval.at !== 'string' || !operatorApproval.at.trim()) {
+      throw new Error('socrates.specPanelGate: operator approval names no command and time');
+    }
+    return { ok: true, required: true, skipped: false, approved: { command: operatorApproval.command, at: operatorApproval.at, tty: operatorApproval.tty === true },
+      reasons: need.reasons, reasonSummary, skipReason: null, notePath: null, panelRecordPath: null, reviewersRan: [], degraded: null };
   }
   if (!note || typeof note !== 'string' || !note.trim()) {
     throw new Error(
@@ -372,16 +451,24 @@ export function formatPanelGateProvenance(gate) {
   if (gate.skipped) {
     return `Spec panel gate: skipped (--skip-panel: ${oneLine(gate.skipReason)}) [${gate.reasonSummary}]`;
   }
+  if (gate.approved) {
+    return `Spec panel gate: operator approval (${oneLine(gate.approved.command)} at ${oneLine(gate.approved.at)}${gate.approved.tty ? ', at a terminal' : ''}) [${gate.reasonSummary}]`;
+  }
   const seats = gate.reviewersRan?.length ? gate.reviewersRan.join(', ') : 'none';
   const deg = gate.degraded ? `; degraded: ${oneLine(gate.degraded)}` : '';
   return `Spec panel gate: verified (${basename(gate.notePath)}; seats: ${seats}${deg}) [${gate.reasonSummary}]`;
 }
 
-export function mintFrom({ from, repo = null, pr = null, note = null, allowDegraded = null, skipPanel = null, platform = process.platform, check = false, json = false, cwd = process.cwd() }) {
+/**
+ * bugbash ({ tests, updates }, see bugbashExtras) and operatorApproval come only from `orbit bugbash approve`, in
+ * process: the mint command line takes neither.
+ */
+export function mintFrom({ from, repo = null, pr = null, note = null, allowDegraded = null, skipPanel = null, bugbash = null, operatorApproval = null, platform = process.platform, check = false, json = false, cwd = process.cwd() }) {
   const sources = [from ?? []].flat();
   if (!sources.length) throw new Error(USAGE);
   const number = pr == null ? null : Number(pr);
   if (pr != null && !(Number.isInteger(number) && number > 0 && /^[0-9]+$/.test(String(pr)))) throw new Error('--pr takes a pull request number');
+  if (bugbash && pr != null) throw new Error('--pr repairs a plain mint, not a bugbash approval: rerun orbit bugbash approve to resume');
   const target = targetOf(cwd, repo), { p, env } = target, git = gitWith(env);
   if (where(p.main).state === 'installed' || (target.own && where(cwd).state === 'installed')) throw new Error('mint refuses the installed copy of Orbit');
   if (!builtinBacklog(p.main, p.backlog)) throw new Error('mint needs Orbit\'s built-in backlog');
@@ -396,6 +483,7 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
     return parsed.fm;
   });
   checkPlaceholders(texts);
+  const extras = bugbash ? bugbashExtras(p, bugbash) : null;
   const originNotes = [...new Set(fms.map((fm) => (typeof fm?.origin?.note === 'string' && fm.origin.note.trim() ? fm.origin.note.trim() : null)).filter(Boolean))];
   const resolvedNote = note ?? (originNotes.length === 1 ? originNotes[0] : null);
   const panelGate = verifySpecPanelGate({
@@ -405,6 +493,7 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
     note: resolvedNote,
     allowDegraded,
     skipPanel,
+    operatorApproval,
     main: p.main,
     ideas: (target.own ? env.ORBIT_IDEAS : null) || p.ideas,
     cwd,
@@ -435,6 +524,12 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
     // A dry run of a correction borrows the recorded branch without changing its commit or receipt.
     if (check && record?.branch) checkedAttempt = JSON.stringify(record);
     if (record && (record.main !== p.main || JSON.stringify(record.drafts) !== JSON.stringify(drafts))) throw new Error('attempt belongs to a different draft or repository');
+    const extrasRecord = extras && { dir: extras.dir, backlog: p.backlog.dir, tests: extras.tests.map(t => t.path), updates: extras.updates.map(u => u.file), digest: extras.digest };
+    if (record && (record.extras?.digest ?? null) !== (extras?.digest ?? null)) {
+      // An attempt with a branch is bound to its payload; one that failed before cutting holds nothing to protect.
+      if (record.branch) throw new Error('attempt belongs to a different bugbash approval');
+      if (extrasRecord) record.extras = extrasRecord; else delete record.extras;
+    }
     let repoInfo, api, open, lookedUp = false;
     if (number != null && record?.branch) {
       if (record.pr !== number) throw new Error(`this draft's own attempt is on ${record.branch}${record.pr ? ` (#${record.pr})` : ''}; rerun without --pr to resume it`);
@@ -444,7 +539,7 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
       record = adopted; update({}); setTasks(adopted.tasks);
     }
     if (!record?.branch && !record?.root) {
-      record = { version: 2, main: p.main, drafts, base: p.base, root: rootOf(), tasks: [], branch: null, pr: null, state: 'cutting' };
+      record = { version: 2, main: p.main, drafts, base: p.base, root: rootOf(), tasks: [], branch: null, pr: null, state: 'cutting', ...(extras ? { extras: extrasRecord } : {}) };
       setTasks([]);
     }
     // Recover the cut -> journal gap using only this attempt's private, pre-recorded root.
@@ -459,8 +554,9 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
       if (record.tasks.length < drafts.length) {
         // Allocation journals each task as it is made: at most the one being made is on disk unrecorded.
         const known = record.tasks.map(t => gitPath(record.worktree, t.file));
+        const extraFiles = [...(record.extras?.tests ?? []), ...(record.extras?.updates ?? [])].map(f => gitPath(record.worktree, f));
         const files = [...new Set([...names(git(record.worktree, 'ls-files', '--others', '--exclude-standard', '-z')),
-          ...names(git(record.worktree, 'diff', '--name-only', '-z', record.fork, '--'))])].filter(f => !known.includes(f));
+          ...names(git(record.worktree, 'diff', '--name-only', '-z', record.fork, '--'))])].filter(f => !known.includes(f) && !extraFiles.includes(f));
         const dir = gitPath(record.worktree, p.backlog.dir);
         if (files.length === 1 && dirname(files[0]) === (dir || '.')) {
           const fm = parseTask(readFileSync(containedPath(record.worktree, files[0]), 'utf8')).fm;
@@ -510,6 +606,13 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
       if (!file.startsWith(`${b.dir}/`) || relative(b.dir, file) !== `${task.id.toLowerCase()}.md`) throw new Error('mint may write only new files under the backlog folder');
       writeAtomic(file, stampDraft(texts[i], task.stamps, ids), { mode: 0o644 });
     });
+    for (const t of extras?.tests ?? []) {
+      const file = containedPath(record.worktree, t.path);
+      mkdirSync(dirname(file), { recursive: true });
+      containedPath(record.worktree, t.path);
+      writeAtomic(file, fillNumbered(t.text, ids), { mode: 0o644 });
+    }
+    for (const u of extras?.updates ?? []) writeAtomic(containedPath(record.worktree, u.file), updatedBf(record, u, ids, env), { mode: 0o644 });
     update({ state: 'checking', error: null });
     confine(record, git);
     preflight(p, record, line, env);
@@ -536,7 +639,8 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
     repoInfo ??= repository(p.main); api ??= github(p.main, repoInfo.nameWithOwner);
     if (!lookedUp) open = findPullRequest(api, record.branch, record.base);
     const gateProvenance = formatPanelGateProvenance(panelGate);
-    const body = `${record.tasks.map((t, i) => `Mint ${t.id}: ${one(fms[i].title)}`).join('\n')}${gateProvenance ? `\n\n${gateProvenance}` : ''}\n`;
+    const extraLines = extras ? [...extras.updates.map(u => `Update ${u.id}: bugbash member and evidence`), ...extras.tests.map(t => `Pending test ${t.path}`)] : [];
+    const body = `${[...record.tasks.map((t, i) => `Mint ${t.id}: ${one(fms[i].title)}`), ...extraLines].join('\n')}${gateProvenance ? `\n\n${gateProvenance}` : ''}\n`;
     const bodyFile = join(paths.dir, `${paths.key}-body.md`); writeFileSync(bodyFile, body);
     git(record.worktree, 'add', '--', ...gitFiles);
     confine(record, git);

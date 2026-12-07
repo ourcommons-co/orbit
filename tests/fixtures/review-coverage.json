@@ -123,6 +123,7 @@
   "ops/brainstorm.mjs": "tests/ops-brainstorm.test.mjs",
   "ops/brainstorm_brief.mjs": "tests/ops-brainstorm.test.mjs",
   "ops/bugbash.mjs": "tests/bugbash-hunt.test.mjs",
+  "ops/bugbash_approve.mjs": "tests/bugbash-approve.test.mjs",
   "ops/bugbash_format.mjs": "tests/bugbash-format.test.mjs",
   "ops/bugbash_brief.mjs": "tests/bugbash-hunt.test.mjs",
   "ops/chain_watch.mjs": "tests/ops-chain-watch.test.mjs",

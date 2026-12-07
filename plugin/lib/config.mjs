@@ -124,7 +124,7 @@ export function readConfig(root) {
   }
 }
 
-const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees", "pm"]);
+const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "bugbash", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees", "pm"]);
 const UNKNOWN_KEY = "unknown key (docs/CONFIG.md lists them)";
 
 /** The top-level keys of a config that this Orbit does not read: a newer Orbit's, or a misspelling. */
@@ -487,6 +487,25 @@ function configProblems(config, { root } = {}) {
     }
   }
 
+  const bugbash = config.bugbash;
+  if (bugbash !== undefined) {
+    if (!isObject(bugbash)) err("bugbash", "an object: { pendingTest }");
+    else {
+      for (const k of Object.keys(bugbash)) if (k !== "pendingTest") unknown(`bugbash.${k}`, "unknown (pendingTest)", bugbash, k);
+      const pending = bugbash.pendingTest;
+      if (pending !== undefined) {
+        if (!isObject(pending)) err("bugbash.pendingTest", "an object: { dir, marker }");
+        else {
+          for (const k of Object.keys(pending)) if (!["dir", "marker"].includes(k)) unknown(`bugbash.pendingTest.${k}`, "unknown (dir, marker)", pending, k);
+          // The pending reproducers' folder: relative to the repository, inside it, never its root or a hidden folder.
+          if (pending.dir !== undefined && !(isString(pending.dir) && !isAbsolute(pending.dir) && !/[\0\r\n\\]/.test(pending.dir)
+            && pending.dir.split("/").every(part => part && part !== "." && part !== ".." && !part.startsWith(".")))) err("bugbash.pendingTest.dir", "a relative folder inside the repository, without . or .. parts or hidden folders");
+          if (pending.marker !== undefined && !["todo", "skip"].includes(pending.marker)) err("bugbash.pendingTest.marker", "todo or skip (node:test's options)");
+        }
+      }
+    }
+  }
+
   if (config.projectMap !== undefined) {
     if (!isObject(config.projectMap)) err("projectMap", "an object: { dir, memory }");
     else for (const [key, value] of Object.entries(config.projectMap)) {
@@ -812,6 +831,7 @@ export function resolveConfig(config, main, home = homedir()) {
     chain: config.chain ?? null,
     brainstormConfig: config.brainstorm ?? {},
     einstein: { provider: config.einstein?.provider ?? "claude", budgetUsd: config.einstein?.budgetUsd ?? 5, agentMinutes: config.einstein?.agentMinutes ?? 60, socratesProfile: config.einstein?.socratesProfile ?? null, maxOpenProposals: config.einstein?.maxOpenProposals ?? 10, replay: { timeoutSeconds: config.einstein?.replay?.timeoutSeconds ?? 60, outputBytes: config.einstein?.replay?.outputBytes ?? 65536 } },
+    bugbash: { pendingTest: { dir: config.bugbash?.pendingTest?.dir ?? "tests/bugbash", marker: config.bugbash?.pendingTest?.marker ?? "todo" } },
     socrates: { researchPanel: config.socrates?.researchPanel ?? true, carbonFirst: config.socrates?.carbonFirst ?? true, specPanelGate: config.socrates?.specPanelGate ?? false, profilesDir: config.socrates?.profilesDir ? expandHome(config.socrates.profilesDir, home) : join(main, ".orbit", "socrates"), defaultProfile: config.socrates?.defaultProfile ?? "default" },
     designMap: { dir: config.designMap?.dir ? resolve(main, expandHome(config.designMap.dir, home)) : join(main, ".orbit", "design-map"),
       sections: config.designMap?.sections === true,

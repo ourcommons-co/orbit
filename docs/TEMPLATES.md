@@ -113,6 +113,32 @@ How bugfix tasks load it across harnesses:
 three harnesses. This is an agent method, not a new backlog lint rule: lint still checks the required tags and check
 commands, and does not enforce the method's prose. Other kinds' dispatch briefs are unchanged.
 
+## The bugbash policy block
+
+An initiative that `orbit bugbash approve` mints (an EN task whose members are the bash's BF and RS tasks) carries a
+`bugbash:` block in its front matter: the approved plan's policy and where it came from. The bash drain reads it for
+attempts, the escalation ladder, budgets and the scoped exception's expiry ([BUGBASH.md](BUGBASH.md#approve)).
+
+```yaml
+bugbash:
+  run: 2026-12-08-static-records-1a2b3c4d   # the hunt run it was approved from
+  hunter: codex                            # who hunted, and the other provider who cross-checked
+  checker: claude
+  approved: { by: operator, at: 2026-12-08T10:00:00.000Z, command: orbit bugbash approve 2026-12-08-static-records-1a2b3c4d }
+  policy:                                  # the plan's policy, with the operator's edits; the plan format's rules hold
+    maxAttempts: 2
+    ladder: [opus-high, astra-high]
+    rungReserveUsd: { opus-high: 10, astra-high: 10 }
+    budgetUsdPerBug: 20
+    budgetUsdPerBash: 40
+    exceptionExpires: 2026-12-15T00:00:00.000Z
+```
+
+The block's members are the EN's `depends_on`. Its kind is `docs`, with one criterion that every member is `DONE` or
+`WONTFIX` and one for the suite. Each new BF member is `kind: bugfix`; its regression criterion is the pending
+reproducer, run with its marker removed. Each investigation is an RS task (`kind: docs`) whose criterion is a
+recorded `## Cause`.
+
 ## The typed spec block
 
 A template types a task's checks; the optional `spec:` block types the rest: what the work consumes and produces, what
