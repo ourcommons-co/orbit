@@ -18,7 +18,7 @@ origin:
 acceptance_criteria:
   - id: AC1
     covers: behaviour-test
-    text: Exercise managed interactive Claude (including --bg), Codex, Mirror and Antigravity, plus explicit registration of a hand-started provider ID with no launch receipt. Self and peer lookup agree on the name. Verify resume, changed-ID clear, native rename, preserved explicit Claude names and two hand-started conversations sharing a folder. Missing evidence leaves self unknown.
+    text: "Exercise managed interactive Claude (including --bg), Codex, Mirror and Antigravity, plus explicit orbit session register verification for hand-started sessions across provider stores: Claude transcript store, Codex rollout store, a raw receiptless Mirror conversation in Mirror's native store without .orbit/mirror/.../record.json, and an explicit unsupported-evidence diagnostic when hand-started Antigravity lacks local stream/run evidence. Self and peer lookup agree on the name. Verify resume, changed-ID clear, native rename, preserved explicit Claude names and two hand-started conversations sharing a folder. Missing evidence leaves self unknown."
     check:
       command: node --test tests/session-interactive-registration.test.mjs
       expected_exit: 0
@@ -38,6 +38,8 @@ spec:
   inputs:
     - kind: doc
       ref: docs/research/session-identity.md
+    - kind: path
+      ref: lib/session-native-evidence.mjs
     - kind: path
       ref: ops/agents.zsh
     - kind: path
@@ -69,11 +71,11 @@ spec:
       - codex/hooks/session-start.mjs
       - plugin/antigravity/orbit/hooks/session-start.mjs
       - lib/session-names.mjs
+      - lib/session-native-evidence.mjs
       - bin/orbit
       - lib/operator-help.mjs
       - tests/session-interactive-registration.test.mjs
       - docs/PROVIDERS.md
-      - changelog.d/en-mx5g8h29icer.md
     changes:
       - cli-surface
       - plugin-hook
@@ -82,13 +84,13 @@ spec:
       - node-tests
       - shell-zsh
     tier_hint: standard
-  consequence: low
+  consequence: high
   complexity: complex
 ---
 
-Use the approved display and unmanaged registration policies. Associate background jobs by the job actually returned (ops/dispatch_bg.mjs:31–43,80–85). A daemon may lack the launcher's environment. Claude and Codex have distinct startup contexts. Mirror checks the conversation in the native store; an unmanaged conversation may have no Orbit record. Accept an explicit verified native lookup without representing it as proof of the caller's identity. Registration never needs to take a worktree lock. Keep operator-selected display names, provider permissions and resume restrictions.
+Use the approved display and unmanaged registration policies. Associate background jobs by the job actually returned (`ops/dispatch_bg.mjs:31–43,80–85`). A daemon may lack the launcher's environment. Claude and Codex have distinct startup contexts. Specify per-provider hand-started `orbit session register` verification: Claude verifies against the Claude transcript store (`projects/<folder>/<uuid>.jsonl`), Codex verifies against the Codex rollout store (`sessions/.../rollout-...-<uuid>.jsonl`), Mirror checks the native conversation store (`~/.mirror/cli.db`) by extending `readNativeSessionEvidence` in `lib/session-native-evidence.mjs` so `.orbit/mirror/.../record.json` is not required for unmanaged receiptless Mirror conversations, and hand-started Antigravity returns an explicit `unsupported-evidence` diagnostic when local stream/run evidence (`runDir` with `run.json` and `events.jsonl`) is absent. Accept an explicit verified native lookup without representing it as proof of the caller's identity. Registration never needs to take a worktree lock. Keep operator-selected display names, provider permissions and resume restrictions. (`changelog.d/en-mx5g8h29icer.md` is still written under `ALLOWED_SCOPE_EXTRAS` in `lib/task-readiness.mjs:43` so `spec.effects.writes` stays within `MAX_WRITE_PATHS = 12`, and `spec.consequence: high` floors Router routing to `consequential` for `plugin/hooks/*.mjs`.)
 
-Run the shell launch and proposed registration command against temporary project and provider homes, with two simultaneous job records and a reused daemon. Feed actual hook input shapes from the existing Codex and Antigravity fixtures. Test absent hooks and a hookless Mirror launch. Check the recorded binding and operator's command output, including when the native evidence belongs to another store.
+Run the shell launch and **proposed** registration command against temporary project and provider homes, with two simultaneous job records and a reused daemon. Feed actual hook input shapes from the existing Codex and Antigravity fixtures. Test absent hooks, a hookless Mirror launch, a raw receiptless Mirror conversation without `.orbit/mirror/.../record.json`, and an unstreamed hand-started Antigravity `unsupported-evidence` diagnostic. Check the recorded binding and operator's command output, including when the native evidence belongs to another store.
 
 Operator decision (2026-12-07): Q1 (Unit of identity) — Name the native provider conversation; verified resume keeps its name, while a fresh handover, retry, or `/clear` that allocates a new UUID gets a new name.
 Operator decision (2026-12-07): Q2 (Persistence & spoken syntax) — Persist the project-local binding index without reusing retired names, using `adjective-noun` (`quiet-fern`, overflow `quiet-fern-2`) and mirroring `--name` onto eligible fresh Claude launches unless the operator passed an explicit name.

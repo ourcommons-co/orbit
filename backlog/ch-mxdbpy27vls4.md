@@ -2,7 +2,7 @@
 id: CH-MXDBPY27VLS4
 title: Repair EN-MXDA23P61BI7 Session Identity member specs for pre-drain Socrates findings
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Review item: backlog/{en-mx5g8fbik237,en-mx5g8h29icer,en-mx5g8g4byirc,en-mx5g8hrrbmbk}.md incorporate all verified pre-drain Socrates spec repairs: EN-MX5G8FBIK237 refreshes bin/orbit:197 and specifies two cross-project bare-name assertions plus recoverable-lock pending reservation semantics; EN-MX5G8H29ICER adds lib/session-native-evidence.mjs (dropping changelog.d/en-mx5g8h29icer.md so effects.writes.length <= 12), sets consequence: high, and specifies receiptless Mirror registration alongside Claude/Codex/Antigravity; EN-MX5G8G4BYIRC depends on EN-MX5G8H29ICER, adds lib/session-native-evidence.mjs and lib/session-names.mjs to writes, refreshes dispatch_headless.mjs lines, and preserves launch-agent.sh's 35s no-ID fail-stop; EN-MX5G8HRRBMBK depends on EN-MX5G8G4BYIRC, sets consequence: high, adds lib/router/delegation-guard.mjs (dropping changelog.d/en-mx5g8hrrbmbk.md), refreshes children.mjs:601-607,711-723, and specifies pending SubagentStart reconciliation until SubagentStop/transcript disambiguation; and parsed backlog_cli show/lint checks exit 0."
     check:
@@ -66,6 +67,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { harness: antigravity, session: c08e3c54-a997-4b77-af51-0c734122e308 }
 ---
 
 Operator decision (2026-12-08): Mint the Step 3 EN-MXDA23P61BI7 Session Identity spec repair alongside the Router/Drain BF while T-MXAB57HOVOLK finishes AC5. Why: the 3-seat pre-drain critique of EN-MXDA23P61BI7 caught missing lib/session-native-evidence.mjs and lib/session-names.mjs write declarations, a 13-path MAX_WRITE_PATHS overflow on EN-MX5G8H29ICER, High-tier Router consequence mismatches, shared-file ordering gaps, and ambiguous concurrent Claude SubagentStart semantics. Alternatives: drain EN-MXDA23P61BI7 as-is (rejected: workers would fail checkScopeEscape or readNativeSessionEvidence on unmanaged Mirror, non-headless Antigravity, and fresh Claude launches); defer EN-MX5G8H29ICER or split it later mid-drain (rejected: BF-MXD668JI813F depends on EN-MX5G8H29ICER and one fast backlog-only CH PR fixes all four specs in ~35s CI).
