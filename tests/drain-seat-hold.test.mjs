@@ -18,6 +18,7 @@ import { noteFor } from '../ops/drain.mjs';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { drainProject, outcomes } from './helpers/drain-fixture.mjs';
 import { project } from './helpers/backlog-fixture.mjs';
+import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { SESSION_PREFIX } from '../plugin/lib/worktree-owner.mjs';
@@ -36,8 +37,14 @@ const toolDir = (name) => {
 const GIT_DIR = toolDir('git');
 const NODE_DIR = dirname(process.execPath);
 
+const GIT_ENV = hermeticEnv({ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
+
 const git = (cwd, ...args) => {
-  const r = spawnExited('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+  const r = spawnExited(
+    'git',
+    ['-C', cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.com', '-c', 'commit.gpgsign=false', ...args],
+    { env: GIT_ENV, encoding: 'utf8' },
+  );
   assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
   return r.stdout.trim();
 };
@@ -207,6 +214,19 @@ function configureSeatDrainProject(p, { seatEnabled = true, landing = { authorit
 }
 
 // ── AC1 & AC6 (rule guard + failure modes) ──
+
+test('BF-MXCN7LLT76X0: fixture git helper commits with explicit hermetic author identity regardless of host gitconfig', (t) => {
+  const f = guardFixture(t, { seatEnabled: true });
+  assert.equal(git(f.main, 'show', '-s', '--format=%an <%ae> | %cn <%ce>', 'HEAD'), 'Fixture <fixture@example.com> | Fixture <fixture@example.com>');
+  assert.equal(git(f.wt, 'show', '-s', '--format=%an <%ae> | %cn <%ce>', 'HEAD'), 'Fixture <fixture@example.com> | Fixture <fixture@example.com>');
+  writeFileSync(join(f.wt, 'unconfigured.txt'), 'x\n');
+  git(f.wt, 'add', 'unconfigured.txt');
+  const bare = spawnExited('git', ['-C', f.wt, '-c', 'user.useConfigOnly=true', 'commit', '-q', '-m', 'no-ident'], {
+    env: GIT_ENV,
+    encoding: 'utf8',
+  });
+  assert.notEqual(bare.status, 0, 'bare git commit without fixture author identity must fail when config-only is enforced');
+});
 
 test('AC1: rule guard refuses High-tier drain gh pr merge (with and without --auto) until exact-head accept; allows Medium, Routine, non-drain and seat-off', (t) => {
   const f = guardFixture(t, { seatEnabled: true });
