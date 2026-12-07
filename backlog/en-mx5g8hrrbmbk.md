@@ -2,14 +2,14 @@
 id: EN-MX5G8HRRBMBK
 title: Identify independently observable subagents and preserve their parent link
 type: EN
-status: BLOCKED
+status: TODO
 owner: agent
 stream: implement
 kind: feature
 points: 3
 depends_on:
   - EN-MX5G8FBIK237
-blocked_reason: Operator decision needed on independent names for evidenced subagents versus a shared parent name.
+blocked_reason: null
 created: 2026-12-02
 origin:
   by: agent
@@ -78,3 +78,5 @@ spec:
 Join Claude's native lifecycle events (lib/router/children.mjs:591–602), the Codex parent-thread metadata in tests/ops-tooling-agent-holds.test.mjs:464 and the managed child's own launch result (lib/router/managed-child.mjs:149–160). Use a parent link only when verified. Show the name to a child through a qualified hook or brief; otherwise expose the evidenced parent-side lookup and return unknown for self. Keep child identity independent of workspace ownership and permission to launch another child.
 
 Use scratch parent records with realistic SubagentStart/Stop payloads and two Codex sibling rollouts. Check self and exact peer lookup after duplicate events and after a child exits. Exercise child creation only through fixtures. Mirror and Antigravity helpers without stable child evidence should create no independent binding.
+
+Operator decision (2026-12-07): Q4 (Subagents) — Give independently evidenced children their own name plus a verified parent link; opaque helpers with no independent native ID remain `unknown` rather than sharing the parent's name.

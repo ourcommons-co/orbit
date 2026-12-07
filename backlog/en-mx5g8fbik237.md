@@ -2,14 +2,14 @@
 id: EN-MX5G8FBIK237
 title: Give verified sessions persistent project-local names and lookup
 type: EN
-status: BLOCKED
+status: TODO
 owner: agent
 stream: implement
 kind: feature
 points: 5
 depends_on:
   - EN-MX5G8EIRSW77
-blocked_reason: Operator decision needed on naming a native conversation, project-local persistence and non-reuse, and the spoken adjective-noun form.
+blocked_reason: null
 created: 2026-12-02
 origin:
   by: agent
@@ -80,3 +80,6 @@ unblock:
 Use the accepted decisions in the research note and the native evidence reader. For the proposed design, add an atomic, private binding store under shared project state using the locking and atomic write primitives in plugin/lib/state.mjs. Keep used names reserved. An explicit resume reuses a verified native key. A fresh handover binds a new one. Self requires positive evidence of the caller. Conflicting claims, including two pending launches discovering the same conversation, must settle on one canonical binding without recycling a name already published. The existing sessions roll-up (bin/orbit:192) keeps its historical meaning.
 
 Drive the proposed session subcommands as child processes in a temporary adopted repository. Force a two-word collision and exhaustion of a small test vocabulary, repeat a simultaneous bind to one native key, and interrupt a reservation before binding. Check output, persisted uniqueness, scoped lookup and refusal to identify a caller via cwd alone. Cover CLI help and the adopter changelog.
+
+Operator decision (2026-12-07): Q1 (Unit of identity) — Name the native provider conversation; verified resume keeps its name, while a fresh handover, retry, or `/clear` that allocates a new UUID gets a new name.
+Operator decision (2026-12-07): Q2 (Persistence & spoken syntax) — Persist the project-local binding index without reusing retired names, using `adjective-noun` (`quiet-fern`, overflow `quiet-fern-2`) and mirroring `--name` onto eligible fresh Claude launches unless the operator passed an explicit name.

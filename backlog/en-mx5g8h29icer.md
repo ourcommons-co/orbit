@@ -2,14 +2,14 @@
 id: EN-MX5G8H29ICER
 title: Show session identity at interactive launch and register hand-started sessions
 type: EN
-status: BLOCKED
+status: TODO
 owner: agent
 stream: implement
 kind: feature
 points: 5
 depends_on:
   - EN-MX5G8FBIK237
-blocked_reason: Operator decision needed on explicit registration of hand-started sessions and the native display-name default for Claude.
+blocked_reason: null
 created: 2026-12-02
 origin:
   by: agent
@@ -89,3 +89,7 @@ spec:
 Use the approved display and unmanaged registration policies. Associate background jobs by the job actually returned (ops/dispatch_bg.mjs:31–43,80–85). A daemon may lack the launcher's environment. Claude and Codex have distinct startup contexts. Mirror checks the conversation in the native store; an unmanaged conversation may have no Orbit record. Accept an explicit verified native lookup without representing it as proof of the caller's identity. Registration never needs to take a worktree lock. Keep operator-selected display names, provider permissions and resume restrictions.
 
 Run the shell launch and proposed registration command against temporary project and provider homes, with two simultaneous job records and a reused daemon. Feed actual hook input shapes from the existing Codex and Antigravity fixtures. Test absent hooks and a hookless Mirror launch. Check the recorded binding and operator's command output, including when the native evidence belongs to another store.
+
+Operator decision (2026-12-07): Q1 (Unit of identity) — Name the native provider conversation; verified resume keeps its name, while a fresh handover, retry, or `/clear` that allocates a new UUID gets a new name.
+Operator decision (2026-12-07): Q2 (Persistence & spoken syntax) — Persist the project-local binding index without reusing retired names, using `adjective-noun` (`quiet-fern`, overflow `quiet-fern-2`) and mirroring `--name` onto eligible fresh Claude launches unless the operator passed an explicit name.
+Operator decision (2026-12-07): Q3 (Hand-started sessions) — Keep hand-started registration explicit via `orbit session register` rather than auto-publishing raw launches on directory entry.

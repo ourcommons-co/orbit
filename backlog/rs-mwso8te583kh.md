@@ -2,7 +2,7 @@
 id: RS-MWSO8TE583KH
 title: Record the operator's decision on who may dispatch (the picker in an agent shell, an agent-started drain) and mint the follow-ups
 type: RS
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: docs
@@ -120,3 +120,5 @@ passages (AC1, AC2) and, where the answer is 1A, 1C, 2A's record or 2B, mints th
 code.
 
 Operator decision (2026-11-26): question 1 is A, refuse it: `_task_pick` runs the same `--agent-ancestor` check as the headless path before it syncs or cuts anything, with the same hand-the-operator-a-list message. Question 2 is A: an agent-started drain is the operator's dispatch when the operator asked for that drain, and drain.json records who started it. Handed to an agent to write AC1 and AC2 and mint the follow-ups (AC3).
+
+Operator decision (2026-12-07): close WONTFIX — superseded by `pm.allowDispatch`, `pm.allowDrain`, and `started_by` orchestration authority.

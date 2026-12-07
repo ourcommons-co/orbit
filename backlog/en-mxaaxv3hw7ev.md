@@ -2,7 +2,7 @@
 id: EN-MXAAXV3HW7EV
 title: "Tandem swarms: co-operative drains with adversarial gates, orchestrated by the PM"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -58,3 +58,5 @@ resident Chief-of-Staff agent; individual agents never discern their own routing
 - [T-MXAAXWB8D8ES](t-mxaaxwb8d8es.md): post-drain integration red team
 - [T-MXAAXWT62GM4](t-mxaaxwt62gm4.md): PM tandem playbook
 - [T-MXABF4GBQFU8](t-mxabf4gbqfu8.md): PM-started drains run the pre-drain Socrates gate by default
+
+Operator decision (2026-12-07): close DONE — all 7 members (#299, #300, #301, #302, #304, #306, #307) landed.

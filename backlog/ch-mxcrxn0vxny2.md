@@ -2,7 +2,7 @@
 id: CH-MXCRXN0VXNY2
 title: Record Session Identity Q1-Q4 approvals, unblock Cluster 1, and close shipped backlog rows
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/session-identity.md and backlog/{en-mx5g8fbik237,en-mx5g8g4byirc,en-mx5g8h29icer,en-mx5g8hrrbmbk}.md carry 'Operator decision (2026-12-07):' lines recording Q1-Q4 (their substance is reviewed in the pull request), all four session-identity tasks have status TODO and blocked_reason null, EN-MXAAXV3HW7EV is DONE, EN-MWZ1J3Z06Q71 and RS-MWSO8TE583KH are WONTFIX, RS-MWWUEGLYNN9L, NF-MVX7Z7BN2APZ, and NF-MWLRX3HQYQ5Z remain TODO, node ops/backlog_cli.mjs lint passes, and node ops/backlog_cli.mjs ready EN-MX5G8FBIK237 exits 0."
     check:
@@ -25,6 +26,7 @@ acceptance_criteria:
       command: npm test
       expected_exit: 0
 kind: docs
+actuals: { harness: antigravity, session: 773d14ba-31f8-412c-a335-aece05761daf }
 ---
 
 Operator decision (2026-12-07): Approve Q1-Q4 recommended defaults on Session Identity; keep RS-MWWUEGLYNN9L, NF-MVX7Z7BN2APZ, and NF-MWLRX3HQYQ5Z open in TODO to explore; close completed EN-MXAAXV3HW7EV and superseded EN-MWZ1J3Z06Q71 and RS-MWSO8TE583KH.

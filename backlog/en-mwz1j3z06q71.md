@@ -2,7 +2,7 @@
 id: EN-MWZ1J3Z06Q71
 title: Add a Gemini 4 Neon xhigh profile and let the dispatch chooser pick the Gemini profile
 type: EN
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: feature
@@ -183,3 +183,5 @@ Remains TODO: the original AC1 check exits 1 because its named pinned-only regre
 The current replacement regression, `node --test --test-name-pattern='gemini profiles lead implementation tiers and recover off-provider' tests/router-practical.test.mjs`, passes (1 test), confirming the automatic-tier policy that superseded the pinned-only claim.
 
 Rechecked after the reconciliation rebase onto runtime HEAD 2d9fe96: AC2, AC3, AC4 and AC5 commands all exit 0. AC1 exits 1 at its missing pinned-only test-name guard; the automatic-tier regression above passes. These passes do not discharge the contradictory AC1 requirement.
+
+Operator decision (2026-12-07): close WONTFIX — superseded: `neon-xhigh`, `neon-sub-xhigh`, and `--gemini-preview` already shipped under v2 routing.
