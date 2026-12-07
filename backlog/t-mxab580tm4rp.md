@@ -21,9 +21,9 @@ acceptance_criteria:
       expected_exit: 0
   - id: AC2
     covers: behaviour-test
-    text: "packs/bughunt.md (with `## Pinned` and `## Guidance`, every rule one bullet with an id and source, as docs/PACKS.md requires) carries the rules from the method write-up's Verdict. plugin/skills/bughunt/SKILL.md loads that pack and walks a hunter through the four sources, triage and plan writing, with $ORBIT_HOME-rooted paths. Both pass the existing pack and skill tests."
+    text: "packs/bughunt.md (with `## Pinned` and `## Guidance`, every rule one bullet with an id and source, as docs/PACKS.md requires) carries the rules from the method write-up's Verdict. plugin/skills/bughunt/SKILL.md loads that pack and walks a hunter through the four sources, triage and plan writing, with $ORBIT_HOME-rooted paths. tests/fixtures/review-coverage.json registers plugin/skills/bughunt/SKILL.md for tests/review-inventory.test.mjs, and routed worker-home skill visibility (`orbitSkillsSteps` from BF-MXAA9YWXINZK across operator home and Codex/Antigravity Router worker homes plus `.gemini/config/skills.json`) is verified in tests/orbit-skills.test.mjs. Both pass the pack, skill, and review-inventory tests."
     check:
-      command: "test -f packs/bughunt.md && test -f plugin/skills/bughunt/SKILL.md && node --test tests/packs.test.mjs tests/orbit-skills.test.mjs"
+      command: "test -f packs/bughunt.md && test -f plugin/skills/bughunt/SKILL.md && grep -q 'plugin/skills/bughunt/SKILL.md' tests/fixtures/review-coverage.json && node --test tests/packs.test.mjs tests/orbit-skills.test.mjs tests/review-inventory.test.mjs"
       expected_exit: 0
   - id: AC3
     covers: docs-updated
@@ -60,6 +60,7 @@ spec:
       - "docs/README.md"
       - "tests/packs.test.mjs"
       - "tests/orbit-skills.test.mjs"
+      - "tests/fixtures/review-coverage.json"
     changes: [cli-surface]
   capabilities:
     required: [node-tests]
@@ -78,5 +79,6 @@ Operator decision (2026-12-05): "rather than just asking an agent to find and ki
 Operator decision (2026-12-05): the bash is a bug-only EN initiative (fix BFs plus investigation tasks where the cause is unknown), drained under its own bugbash policy for skills, retries and routing (chosen over mixing in the project tasks the bugs touch, and over a staged reproduce→fix→verify chain per bug).
 Operator decision (2026-12-05): the operator approves the proposed bugbash plan as a whole (dropping or editing items) before any task is minted; only then is the drain runnable. Supersedes the earlier same-day decision that each finding is qualified one by one in a pool. Chosen over per-finding qualification and over auto-minting with the drain start as the only gate. Selection still stays with the operator, consistent with the Einstein decision of 2026-11-04.
 Operator decision (2026-12-05): reproducer validation = cross-check + approval + challenge stop. The hunter writes each reproducer and its expectation source; a second agent on the other provider confirms during triage that it fails for the stated reason; the operator sees both at plan approval; at mint, reproducers land as pending tests (e.g. node --test `todo`); any rung may challenge a reproducer with evidence, which stops the climb and routes to the operator instead of escalating (chosen over operator approval alone, and over rung 1 writing the test under review).
+Operator decision (2026-12-07): add tests/fixtures/review-coverage.json to spec.effects.writes and verify coverage-map entries plus routed worker-home skill visibility (BF-MXAA9YWXINZK) in AC2 per the pre-drain Socrates critique of T-MXAB5A9S9HAV (chosen over leaving coverage-map drift to fail review-inventory mid-drain).
 
 Source note: ~/orbit-dev-ideas/2026-12-05-bugbash-feature.md (revision 3; handoff from `lib/seedling-intake.mjs --handoff`). Initiative: [T-MXAB5A9S9HAV](t-mxab5a9s9hav.md).
