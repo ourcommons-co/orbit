@@ -18,7 +18,7 @@ import { OPEN_FOLDERS } from '../ops/bugbash_brief.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 
 const orbit = resolve('bin/orbit');
-const ROW_KEYS = ['cost_usd', 'findings', 'focus', 'id', 'outcome', 'provider', 'sources', 'started'];
+const ROW_KEYS = ['cost_usd', 'findings', 'focus', 'id', 'outcome', 'provider', 'skipped', 'sources', 'started', 'target'];
 
 // A task file on the fixture's built-in backlog.
 const task = (id, { status = 'TODO', owner = 'agent', blocked = null, title = `Defect ${id}` } = {}) => `---
@@ -184,6 +184,10 @@ test('dry-run names the launch and writes nothing; a real run records one ledger
   assert.deepEqual(Object.keys(row).sort(), ROW_KEYS);
   assert.equal(row.outcome, 'plan'); assert.equal(row.findings, 1); assert.equal(row.provider, 'claude'); assert.equal(row.cost_usd, 0.25);
   assert.equal(row.focus, 'config loading'); assert.deepEqual(row.sources, ['static', 'records', 'open-bf']);
+  // no runtime target: both runtime sources are in the ledger as skipped, with the reason (docs/BUGBASH.md, "Runtime sources")
+  assert.equal(row.target, null);
+  assert.deepEqual(row.skipped.map((s) => s.source), ['browser', 'cli-api']);
+  for (const s of row.skipped) assert.match(s.reason, /no runtime target/);
   assert.deepEqual(JSON.parse(plan.stdout.trim()), row);
   assert.match(plan.stderr, /✓ Bugbash hunt · 1 finding · \$0\.25/);
   const runDir = runDirOf(f, row);
@@ -220,8 +224,9 @@ test('a records source that cannot be read is skipped with its reason, never rea
   const [row] = f.rows();
   assert.deepEqual(row.sources, ['static']);
   const inventory = inventoryOf(runDirOf(f, row));
-  assert.deepEqual(inventory.skipped.map((s) => s.source), ['open-bf', 'records']);
-  assert.match(inventory.skipped[1].reason, /gh pr list failed/);
+  assert.deepEqual(inventory.skipped.map((s) => s.source), ['open-bf', 'browser', 'cli-api', 'records']);
+  assert.deepEqual(row.skipped, inventory.skipped, 'the ledger carries every skipped source with its reason');
+  assert.match(inventory.skipped[3].reason, /gh pr list failed/);
   assert.match(inventory.skipped[0].reason, /no backlog configured/);
   assert.ok(!existsSync(join(runDirOf(f, row), 'evidence', 'candidates.json')));
   assert.match(readFileSync(join(runDirOf(f, row), 'BRIEF.md'), 'utf8'), /Records snapshot: skipped: the records could not be gathered/);

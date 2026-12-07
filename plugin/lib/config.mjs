@@ -489,9 +489,34 @@ function configProblems(config, { root } = {}) {
 
   const bugbash = config.bugbash;
   if (bugbash !== undefined) {
-    if (!isObject(bugbash)) err("bugbash", "an object: { pendingTest }");
+    if (!isObject(bugbash)) err("bugbash", "an object: { pendingTest, app, staging }");
     else {
-      for (const k of Object.keys(bugbash)) if (k !== "pendingTest") unknown(`bugbash.${k}`, "unknown (pendingTest)", bugbash, k);
+      for (const k of Object.keys(bugbash)) if (!["pendingTest", "app", "staging"].includes(k)) unknown(`bugbash.${k}`, "unknown (pendingTest, app, staging)", bugbash, k);
+      // The runtime hunt's targets (docs/BUGBASH.md, "Runtime sources"): a local app Orbit starts, on loopback only, and
+      // the staging URLs a run may name. Production is never one; only the main checkout's list counts (bugbashRuntime).
+      const app = bugbash.app;
+      if (app !== undefined) {
+        if (!isObject(app)) err("bugbash.app", "an object: { start, reset, baseUrl, readyPath, startTimeoutSeconds }");
+        else {
+          for (const k of Object.keys(app)) if (!BUGBASH_APP_KEYS.includes(k)) unknown(`bugbash.app.${k}`, `unknown (${BUGBASH_APP_KEYS.join(", ")})`, app, k);
+          for (const k of ["start", "reset"]) if ((k === "start" || app[k] !== undefined) && !(isString(app[k]) && app[k].trim() && !/[\0\r\n]/.test(app[k]))) err(`bugbash.app.${k}`, "a one-line shell command");
+          const base = targetUrlProblem(app.baseUrl);
+          if (base) err("bugbash.app.baseUrl", base);
+          else if (!isLoopbackHost(new URL(app.baseUrl).hostname)) err("bugbash.app.baseUrl", "a loopback URL (localhost, 127.0.0.1 or [::1]): Orbit starts the app on this machine and drives nothing else");
+          if (app.readyPath !== undefined && !(isString(app.readyPath) && app.readyPath.startsWith("/") && !/[\s\0#]/.test(app.readyPath))) err("bugbash.app.readyPath", "a path starting with /");
+          if (app.startTimeoutSeconds !== undefined && !(typeof app.startTimeoutSeconds === "number" && Number.isFinite(app.startTimeoutSeconds) && app.startTimeoutSeconds > 0 && app.startTimeoutSeconds <= 600)) err("bugbash.app.startTimeoutSeconds", "a number of seconds above 0, at most 600");
+        }
+      }
+      const staging = bugbash.staging;
+      if (staging !== undefined) {
+        if (!Array.isArray(staging)) err("bugbash.staging", "a list of staging URLs");
+        else {
+          // An origin, not a path: the hunt's containment admits a whole origin, so a path would promise a narrower
+          // boundary than the proxy holds (a sibling path on the same host could be production).
+          staging.forEach((u, i) => { const why = targetUrlProblem(u) ?? (new URL(u).pathname === "/" ? null : "an origin (scheme, host and port) with no path: the hunt admits the whole origin"); if (why) err(`bugbash.staging[${i}]`, why); });
+          if (new Set(staging).size !== staging.length) err("bugbash.staging", "a list without repeats");
+        }
+      }
       const pending = bugbash.pendingTest;
       if (pending !== undefined) {
         if (!isObject(pending)) err("bugbash.pendingTest", "an object: { dir, marker }");
@@ -831,7 +856,7 @@ export function resolveConfig(config, main, home = homedir()) {
     chain: config.chain ?? null,
     brainstormConfig: config.brainstorm ?? {},
     einstein: { provider: config.einstein?.provider ?? "claude", budgetUsd: config.einstein?.budgetUsd ?? 5, agentMinutes: config.einstein?.agentMinutes ?? 60, socratesProfile: config.einstein?.socratesProfile ?? null, maxOpenProposals: config.einstein?.maxOpenProposals ?? 10, replay: { timeoutSeconds: config.einstein?.replay?.timeoutSeconds ?? 60, outputBytes: config.einstein?.replay?.outputBytes ?? 65536 } },
-    bugbash: { pendingTest: { dir: config.bugbash?.pendingTest?.dir ?? "tests/bugbash", marker: config.bugbash?.pendingTest?.marker ?? "todo" } },
+    bugbash: { pendingTest: { dir: config.bugbash?.pendingTest?.dir ?? "tests/bugbash", marker: config.bugbash?.pendingTest?.marker ?? "todo" }, ...bugbashRuntimeOf(config.bugbash) },
     socrates: { researchPanel: config.socrates?.researchPanel ?? true, carbonFirst: config.socrates?.carbonFirst ?? true, specPanelGate: config.socrates?.specPanelGate ?? false, profilesDir: config.socrates?.profilesDir ? expandHome(config.socrates.profilesDir, home) : join(main, ".orbit", "socrates"), defaultProfile: config.socrates?.defaultProfile ?? "default" },
     designMap: { dir: config.designMap?.dir ? resolve(main, expandHome(config.designMap.dir, home)) : join(main, ".orbit", "design-map"),
       sections: config.designMap?.sections === true,
@@ -872,6 +897,51 @@ export function pmAuthority(from = process.cwd(), { home = homedir() } = {}) {
     return loadProject(main, { home, warn: () => {} }).pm;
   } catch {
     return pmAuthorityOf(null);
+  }
+}
+
+/** The keys of `bugbash.app`: how Orbit resets, starts and waits for a project's local app (docs/CONFIG.md). */
+export const BUGBASH_APP_KEYS = Object.freeze(["start", "reset", "baseUrl", "readyPath", "startTimeoutSeconds"]);
+
+/**
+ * A loopback host name as URL.hostname gives it: localhost, 127.0.0.1 or [::1]. The rest of 127.0.0.0/8 is left out:
+ * the probes' Seatbelt filter names loopback as `localhost`, which does not cover it.
+ */
+export function isLoopbackHost(host) {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(host);
+}
+
+/** Why a runtime target URL is malformed (an absolute http(s) URL without credentials, query or fragment), or null. */
+export function targetUrlProblem(value) {
+  if (!isString(value)) return "an absolute http or https URL";
+  let url;
+  try { url = new URL(value); } catch { return "an absolute http or https URL"; }
+  if (!["http:", "https:"].includes(url.protocol)) return "an http or https URL";
+  if (url.username || url.password) return "a URL without credentials";
+  if (url.search || url.hash || value.includes("#") || value.includes("?")) return "a URL without a query or fragment";
+  return null;
+}
+
+/** A `bugbash` block's runtime targets with the defaults filled in: { app: null | {...}, staging: [] }. */
+export function bugbashRuntimeOf(value) {
+  const v = isObject(value) ? value : {};
+  const app = isObject(v.app) ? { start: v.app.start, reset: v.app.reset ?? null, baseUrl: v.app.baseUrl, readyPath: v.app.readyPath ?? "/", startTimeoutSeconds: v.app.startTimeoutSeconds ?? 60 } : null;
+  return { app, staging: Array.isArray(v.staging) ? [...v.staging] : [] };
+}
+
+/**
+ * The bugbash runtime targets of the project holding `from`, read from its main checkout's config whatever checkout
+ * `from` is in, as pmAuthority reads the PM flags: a feature worktree's config cannot add a staging URL or change the
+ * app Orbit starts. No main checkout, no config or one that does not load gives no app and no staging: it fails closed.
+ */
+export function bugbashRuntime(from = process.cwd(), { home = homedir() } = {}) {
+  try {
+    const main = mainCheckout(from);
+    if (!main || !existsSync(join(main, CONFIG_FILE))) return bugbashRuntimeOf(null);
+    const { app, staging } = loadProject(main, { home, warn: () => {} }).bugbash;
+    return { app, staging };
+  } catch {
+    return bugbashRuntimeOf(null);
   }
 }
 

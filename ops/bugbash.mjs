@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // orbit bugbash hunt (docs/BUGBASH.md, "Hunt"): one headless hunter in the Einstein/seedling sandbox over the static
-// and records sources, re-triaging the project's open BF tasks, that leaves a proposed PLAN.md in its run folder. The
-// host owns the inventory, the ledger and the process group; the hunter writes Markdown in its run folder and any file
-// directly in the folder's reproducers/ and evidence/ only. It mints nothing: the operator approves a plan as a whole.
+// and records sources, re-triaging the project's open BF tasks, and over the runtime sources when the run has a target
+// (ops/bugbash_runtime.mjs: a local app Orbit starts, or a staging origin the main checkout declares), that leaves a
+// proposed PLAN.md in its run folder. The host owns the inventory, the ledger, the app, the containment proxies and the
+// process groups; the hunter writes Markdown in its run folder and any file directly in the folder's reproducers/ and
+// evidence/ only. It mints nothing: the operator approves a plan as a whole.
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtinBacklog } from '../plugin/lib/builtin-backlog.mjs';
-import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
+import { bugbashRuntime, loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { acquireStateLock } from '../plugin/lib/state.mjs';
 import { backlogOf, CLOSED, prefixOf, readTasks, rowOf } from './backlog_cli.mjs';
@@ -18,6 +20,7 @@ import { brainstormProject, brainstormServers, removeSeedlingTmp, seedlingTmp } 
 import { topicSlug, today } from './brainstorm_brief.mjs';
 import { HUNT_SOURCES, OPEN_FOLDERS, inventoryText, renderHuntBrief } from './bugbash_brief.mjs';
 import { parsePlan, validatePlan } from './bugbash_format.mjs';
+import { resolveTarget, runtimeServers, runtimeSources, startApp, startProxy, stopApp } from './bugbash_runtime.mjs';
 import { agentEnv, agentTurn, checkedCodexLaunch, einsteinLaunch, elapsed, headroomBlock, resultOf, say, watchNotes } from './einstein.mjs';
 import { gather, scan } from './einstein_scan.mjs';
 
@@ -27,7 +30,7 @@ const HOST_NOTES = ['BRIEF.md', 'AGENT.md', 'INVENTORY.md'];
 const MAX_SINCE_FILES = 500, MAX_CLOSED = 500;
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 export const OUTCOMES = Object.freeze(['plan', 'none', 'invalid', 'failed', 'capped']);
-const USAGE = 'usage: orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]\n       orbit bugbash approve <run> [--cross-check | --check [--json] | --approve] [--drop <id>] [--include <id>] [--points <id>=<n>] [--policy <key>=<value>]';
+const USAGE = 'usage: orbit bugbash hunt [--focus <area>] [--since <ref>] [--target <url>] [--provider claude|codex] [--dry-run]\n       orbit bugbash approve <run> [--cross-check | --check [--json] | --approve] [--drop <id>] [--include <id>] [--points <id>=<n>] [--policy <key>=<value>]';
 
 /**
  * Open BF tasks sorted into candidates to re-check and listed-but-excluded ones, with the reason, and closed BF tasks
@@ -130,7 +133,7 @@ function parseArgs(argv) {
   for (let i = 1; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === '--dry-run') options.dryRun = true;
-    else if (['--focus', '--since', '--provider'].includes(flag) && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) options[flag.slice(2)] = argv[++i];
+    else if (['--focus', '--since', '--provider', '--target'].includes(flag) && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) options[flag.slice(2)] = argv[++i];
     else return { error: `bugbash: invalid argument ${flag}\n${USAGE}` };
   }
   if (options.provider && !['claude', 'codex'].includes(options.provider)) return { error: 'bugbash: provider must be claude or codex' };
@@ -142,11 +145,12 @@ function parseArgs(argv) {
 export async function main(argv, { env = process.env } = {}) {
   const { options, error } = parseArgs(argv);
   if (error) { console.error(error); return 64; }
-  let ledger = null, release = null, tmp = null;
+  let ledger = null, release = null, tmp = null, app = null;
+  const proxies = [];
   const session = randomUUID(), t0 = Date.now();
   const focus = [options.focus, options.since && `since ${options.since}`].filter(Boolean).join(' ') || null;
   const id = `${today()}-${topicSlug(options.focus || options.since || 'static-records')}-${session.slice(0, 8)}`;
-  const row = { id, started: new Date().toISOString(), sources: [...HUNT_SOURCES], focus, provider: options.provider || null, cost_usd: null, findings: 0, outcome: 'failed' };
+  const row = { id, started: new Date().toISOString(), sources: [...HUNT_SOURCES], skipped: [], target: null, focus, provider: options.provider || null, cost_usd: null, findings: 0, outcome: 'failed' };
   const cancellation = new AbortController();
   const interrupt = (signal) => cancellation.abort(new Error(`interrupted by ${signal}`));
   if (!options.dryRun) for (const signal of SIGNALS) process.on(signal, interrupt);
@@ -154,24 +158,38 @@ export async function main(argv, { env = process.env } = {}) {
     const main = mainCheckout(env.ORBIT_MAIN || process.cwd());
     if (!main) throw new Error('not in a git repository');
     const resolved = loadProject(main), project = brainstormProject(resolved);
+    // The runtime target: only the main checkout's config can name one (bugbashRuntime), and --target outside it exits 2.
+    const target = resolveTarget({ ...bugbashRuntime(main), target: options.target });
+    row.target = target?.url ?? null;
     const state = join(env.ORBIT_STATE_DIR || join(main, '.orbit'), 'bugbash');
     row.provider = options.provider || resolved.einstein.provider;
     const since = options.since ? sinceOf(main, options.since) : null;
     const pool = containedPath(env.ORBIT_IDEAS || resolved.ideas, 'bugbash');
     const runDir = containedPath(pool, id);
-    const inventory = { run: id, focus, since, sources: [...HUNT_SOURCES], skipped: [], records: { status: 'planned' }, openBf: openBfInventory(main, project, env) };
+    const inventory = { run: id, focus, since, sources: [...HUNT_SOURCES], skipped: [], target, records: { status: 'planned' }, openBf: openBfInventory(main, project, env) };
     const skip = (source, reason) => { inventory.sources = inventory.sources.filter((s) => s !== source); inventory.skipped.push({ source, reason }); };
     if (inventory.openBf.status === 'skipped') skip('open-bf', inventory.openBf.reason);
+    const runtime = runtimeSources({ target, env });
+    for (const [source, { on, reason }] of Object.entries(runtime)) if (!on) skip(source, reason);
+    // The app's own worktree, cut from HEAD for this run and removed when it ends; probes run there, or in the main checkout.
+    const appWorktree = target?.kind === 'app' ? join(resolved.worktrees, `bugbash-${id}`) : null;
+    const probeCwd = appWorktree ?? main;
+    // The runtime servers exist for this launch only (no dispatch carries them): the hunter's MCP config, allow list and
+    // Codex preflight all take them from the project's server list.
+    const withServers = (ports) => ({ ...project, servers: { ...project.servers, ...runtimeServers({ runDir, target, sources: runtime, cwd: probeCwd, ports, limits: resolved.einstein.replay }) } });
+    let launchProject = withServers({});
     const buildLaunch = (launchEnv, names = null) => einsteinLaunch({ ...resolved.einstein, provider: row.provider, main, runDir, worktrees: resolved.worktrees,
-      brief: renderHuntBrief({ provider: row.provider, main, run: id, runDir, ops: OPS, project, inventory }), session, project,
+      brief: renderHuntBrief({ provider: row.provider, main, run: id, runDir, ops: OPS, project, inventory, probeCwd }), session, project: launchProject,
       // Never Claude's --dangerously-skip-permissions: with the open folders, the permission check is the wall that refuses
       // an edit through a folder the shell swapped for a link (editNestedDenyRules, ops/brainstorm.mjs); headless dontAsk
       // prompts for nothing either way.
       yolo: false, env: launchEnv, names, tmp, topic: 'Bugbash hunt', review: null, open: OPEN_FOLDERS });
-    row.sources = inventory.sources;
+    row.sources = inventory.sources; row.skipped = inventory.skipped;
     if (options.dryRun) {
       const launch = buildLaunch(env);
-      console.log(JSON.stringify({ provider: row.provider, runDir, session, cwd: launch.cwd, argv: launch.argv, sources: inventory.sources, skipped: inventory.skipped, focus }));
+      const servers = Object.keys(launchProject.servers).filter((n) => !Object.hasOwn(project.servers, n));
+      console.log(JSON.stringify({ provider: row.provider, runDir, session, cwd: launch.cwd, argv: launch.argv, sources: inventory.sources, skipped: inventory.skipped, focus,
+        runtime: { target: target ? { kind: target.kind, url: target.url } : null, servers, appWorktree } }));
       return 0;
     }
     try { release = acquireStateLock(join(state, 'live.lock'), { retries: 0 }); }
@@ -185,9 +203,14 @@ export async function main(argv, { env = process.env } = {}) {
     let records = null;
     try { const now = new Date(); records = scan(gather({ main, state: dirname(state), env, now }), { now }); }
     catch (e) { skip('records', `the records could not be gathered: ${e.message}`); inventory.records = { status: 'skipped', reason: inventory.skipped.at(-1).reason }; }
-    row.sources = inventory.sources;
+    row.sources = inventory.sources; row.skipped = inventory.skipped;
     mkdirSync(pool, { recursive: true }); mkdirSync(runDir, { mode: 0o700 });
     for (const folder of OPEN_FOLDERS) mkdirSync(join(runDir, folder), { mode: 0o700 });
+    if (target && (runtime.browser.on || runtime['cli-api'].on)) {
+      if (target.kind === 'app') app = await startApp({ app: resolved.bugbash.app, main, worktree: appWorktree, runDir, env, signal: cancellation.signal, say });
+      const proxy = async (source, log) => { if (!runtime[source].on) return 0; const p = await startProxy({ allow: [target.origin], log: join(runDir, 'evidence', log) }); proxies.push(p); return p.port; };
+      launchProject = withServers({ browser: await proxy('browser', 'browser-network.jsonl'), probe: await proxy('cli-api', 'probe-network.jsonl') });
+    }
     if (records) {
       const path = join(runDir, 'evidence', 'candidates.json');
       writeFileSync(path, `${JSON.stringify(records, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
@@ -200,7 +223,7 @@ export async function main(argv, { env = process.env } = {}) {
     writeFileSync(join(runDir, 'BRIEF.md'), launch.argv.at(-1), { flag: 'wx', mode: 0o600 });
     if (launch.inventory) {
       launch = await checkedCodexLaunch({ launch, rebuild: (names) => buildLaunch(childEnv, names), main, env: childEnv, signal: cancellation.signal,
-        allowed: brainstormServers({ main, servers: project.servers }), phase: (name) => say(`▸ ${name}`) });
+        allowed: brainstormServers({ main, servers: launchProject.servers }), phase: (name) => say(`▸ ${name}`) });
     }
     say('▸ hunting');
     const turn = await watchNotes(runDir, t0, () => agentTurn(launch, childEnv, cancellation.signal), { host: HOST_NOTES, doing: 'hunting' });
@@ -216,8 +239,12 @@ export async function main(argv, { env = process.env } = {}) {
   } catch (e) {
     row.reason = e.message; row.outcome = cancellation.signal.aborted ? 'capped' : 'failed';
     console.error(`bugbash: ${e.message}`);
-    return e.usage ? 64 : 1;
+    return e.exitCode ?? (e.usage ? 64 : 1);
   } finally {
+    // The app and the proxies go before the ledger row: whatever ended the run (success, failure, a signal, the ready
+    // timeout), no process of the run outlives it.
+    for (const p of proxies) await p.close().catch(() => {});
+    for (const problem of await stopApp(app)) { console.error(`bugbash: ${problem}`); row.reason = [row.reason, problem].filter(Boolean).join('; '); }
     try { removeSeedlingTmp(tmp); } catch (e) { console.error(`bugbash: could not remove its temporary folder ${tmp}: ${e.message}`); }
     for (const signal of SIGNALS) process.off(signal, interrupt);
     if (ledger) {

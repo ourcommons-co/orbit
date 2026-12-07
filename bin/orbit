@@ -19,7 +19,7 @@
 #   orbit test affected [--base <ref>] [--json] [--measure]   list tests affected by this worktree's changes
 #   orbit load forecast [--horizon <minutes>] [--json]   forecast local program and unit load
 #   orbit load salvage [--json | --ask | --kill <pid>...]   list or end processes burning CPU in deleted folders
-#   orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]   propose a bugbash plan; mints nothing (docs/BUGBASH.md)
+#   orbit bugbash hunt [--focus <area>] [--since <ref>] [--target <url>] [--provider claude|codex] [--dry-run]   propose a bugbash plan; mints nothing (docs/BUGBASH.md)
 #   orbit aristotle [--codex] [--dry-run] [--brake <manifest>] | qualify | finish | stop ...   the teaching session (docs/ARISTOTLE.md)
 #   orbit ui-design preflight|scope|handoff|brief|smoke ...   Refero and Claude Design in UI flows (docs/UI-DESIGN.md)
 #   orbit wt clean [-n] [--unattended]                       wt clean from any shell, a headless one too (docs/OPS-MENU.md)
