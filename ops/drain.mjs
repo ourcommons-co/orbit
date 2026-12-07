@@ -1367,7 +1367,7 @@ function judge(ctx, facts, attempts, refusals) {
   const rows = attempts.rows();
   const conditionOf = (r) => guardCondition({ main: ctx.main, cwd: r.worktree ?? null, env: ctx.childEnv ?? ctx.env,
     ...(r.home ? { home: r.home } : {}), executable: r.executable?.path ?? null });
-  const bugbash = bugbashOf(ctx, rows);
+  const bugbash = bugbashOf(ctx, rows, (id) => [...facts.runs.values()].some((r) => r.task === id && !runOver(r)));
   const states = classify({ requireSpec: project.backlog?.requireSpec === true, landing, scope: facts.scope, rows: facts.ledger.all, statusOf: facts.ledger.statusOf, attempts: rows, bugbash,
     infrastructure: (id) => infrastructureHold(rows, id, { conditionOf }),
     holds: (id) => (mine.has(id) ? [] : holds(id)), prs: { error: facts.prs.error, open }, merged, refusals: count, planHolds: (id) => ctx.planHolds.get(id) ?? null,
@@ -1376,13 +1376,18 @@ function judge(ctx, facts, attempts, refusals) {
   return { states, order: launchOrder(states, facts.ledger.rows) };
 }
 
-/** Each task's bugbash standing for this tick, from its last worktree (bugbashState); memoised for the tick. */
-function bugbashOf(ctx, rows) {
+/**
+ * Each task's bugbash standing for this tick, from its last worktree (bugbashState); memoised for the tick. A rung the
+ * Router records as launching or running counts as live only while a run of the task is (`runLive`): one whose launch
+ * died before its monitor started is left to the dispatch's own refusal, which the drain counts, never waited on forever.
+ */
+function bugbashOf(ctx, rows, runLive = () => true) {
   const seen = new Map();
   return (id) => {
     if (!seen.has(id)) {
       const worktree = rows.filter((a) => a.task === id && a.worktree).map((a) => a.worktree).pop() ?? null;
-      seen.set(id, bugbashState({ main: ctx.main, task: id, drain: ctx.id, worktree, env: ctx.env }));
+      const b = bugbashState({ main: ctx.main, task: id, drain: ctx.id, worktree, env: ctx.env });
+      seen.set(id, b && b.live && !runLive(id) ? { ...b, live: false } : b);
     }
     return seen.get(id);
   };
@@ -1784,7 +1789,7 @@ async function check(ctx, json) {
  * budget left, and what stops it (bugbashState). Empty when no member is in a bugbash initiative.
  */
 function bugbashCheck(ctx, facts, attempts) {
-  const rows = attempts.rows(), of = bugbashOf(ctx, rows);
+  const rows = attempts.rows(), of = bugbashOf(ctx, rows, (id) => [...facts.runs.values()].some((r) => r.task === id && !runOver(r)));
   const members = [...facts.scope.members, ...facts.scope.folded].map((id) => [id, of(id)]).filter(([, b]) => b)
     .map(([id, b]) => ({ id, initiative: b.initiative, in_force: b.in_force, exception: b.exception, rung: b.rung, next: b.next, cap: b.cap, attempts_left: b.attempts_left,
       bug_left_usd: b.budget?.bug_left_usd ?? null, bash_left_usd: b.budget?.bash_left_usd ?? null, stop: b.stop, reasons: b.reasons }));

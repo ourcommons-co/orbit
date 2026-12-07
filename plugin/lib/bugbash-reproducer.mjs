@@ -132,11 +132,14 @@ export function testCommandOf(packageJson) {
 /**
  * The landing hold for one pull request head, or null when it may land as far as its bugbash reproducers go. `git(args)`
  * runs git in a checkout holding both commits and returns `{ code, stdout }`; `baseRef` is the base it lands on and
- * `head` its head commit. `passing(test)` says what running the test on the head showed (true, false or null).
+ * `head` its head commit; `pendingDir` the project's bugbash.pendingTest.dir, where a base with no pending reproducer
+ * holds nothing. `passing(test)` says what running the test on the head showed (true, false or null).
  * Returns `{ ok: false, code, detail, test }` for the first reproducer that may not land, or `{ ok: false, code:
  * 'reproducer-unreadable' }` when git cannot say; null otherwise.
  */
-export function reproducerHold({ git, baseRef, head, backlogDir = "backlog", passing = () => null, requirePassing = true }) {
+export function reproducerHold({ git, baseRef, head, backlogDir = "backlog", pendingDir = "tests/bugbash", passing = () => null, requirePassing = true }) {
+  // Only a base that holds a pending reproducer can be landing a bugbash fix: anywhere else this costs one git grep.
+  if (!git(["grep", "-l", "-e", PENDING_MARKER, baseRef, "--", pendingDir]).stdout.trim()) return null;
   const show = (rev, path) => { const r = git(["show", `${rev}:${path}`]); return r.code === 0 ? r.stdout : null; };
   const unreadable = (what) => ({ ok: false, code: "reproducer-unreadable", detail: `cannot read ${what} to check its bugbash reproducers; failing closed`, test: null });
   const mb = git(["merge-base", baseRef, head]);

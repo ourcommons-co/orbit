@@ -4,7 +4,7 @@
 // projects; gh is the only stub (a process boundary), and node runs the reproducers for real.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnExited } from './helpers/child-status.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BF, CRITERION, EN, REPRODUCER, TEST, ciFailed, ended, ladderProject, launched } from './helpers/bugbash-ladder.mjs';
@@ -62,7 +62,7 @@ test('a challenged reproducer stops the climb', (t) => {
 function landingProject(t, { testScript = 'node --test' } = {}) {
   const w = yoloWorld(t);
   w.on();
-  const git = (cwd, ...a) => { const r = spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  const git = (cwd, ...a) => { const r = spawnExited('git', ['-C', cwd, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   const base = JSON.parse(readFileSync(join(w.main, '.orbit', 'config.json'), 'utf8')).branches.base;
   const finding = { id: 'F1', title: 'the bug', reproducer: { path: 'reproducers/r.mjs', command: 'node reproducers/r.mjs' } };
   mkdirSync(join(w.main, 'tests/bugbash'), { recursive: true });

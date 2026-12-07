@@ -3,7 +3,7 @@
 // temporary HOME, an activation with G5 on every harness, and a Router decision offering every profile the ladder names.
 // The operator's exception is recorded through lib/router/grants.mjs, as `orbit router grant bugbash` records it.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawnExited } from './child-status.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
@@ -60,12 +60,12 @@ export function ladderProject(t, { policy = {}, members = [BF] } = {}) {
 /** A subprocess boundary for verifyCompletion: node runs for real; gh reports an open pull request whose CI failed. */
 export function ciFailed(cmd, args, opts) {
   if (cmd === 'gh') return { status: 0, stdout: JSON.stringify({ state: 'OPEN', url: 'https://example.invalid/pull/1', statusCheckRollup: [{ name: 'ci-ok', status: 'COMPLETED', conclusion: 'FAILURE' }] }), stderr: '' };
-  return spawnSync(cmd, args, opts);
+  return spawnExited(cmd, args, opts);
 }
 /** As ciFailed, with CI still running on the pull request. */
 export function ciPending(cmd, args, opts) {
   if (cmd === 'gh') return { status: 0, stdout: JSON.stringify({ state: 'OPEN', url: 'https://example.invalid/pull/1', statusCheckRollup: [{ name: 'ci-ok', status: 'IN_PROGRESS' }] }), stderr: '' };
-  return spawnSync(cmd, args, opts);
+  return spawnExited(cmd, args, opts);
 }
 
 /** One launch through the dispatch's routing and its attempt record, as launchActivated makes it: { decision, attempt }. */

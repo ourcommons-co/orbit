@@ -310,9 +310,10 @@ export function nextBatch(ctx, { ready, dropped, skipped }, now = Date.now(), ex
  * (triage), which runs that command: a test it reaches, un-marked, ran and passed there. Null when nothing holds it.
  */
 export function reproducerHoldFor(ctx, pr, baseSha) {
-  let backlogDir = 'backlog';
-  try { backlogDir = readConfig(ctx.main)?.backlog?.dir ?? backlogDir; } catch { /* the default folder */ }
-  return reproducerHold({ git: ctx.git, baseRef: baseSha, head: pr.head_sha, backlogDir, passing: () => true });
+  let config = null;
+  try { config = readConfig(ctx.main); } catch { /* the default folders */ }
+  return reproducerHold({ git: ctx.git, baseRef: baseSha, head: pr.head_sha, backlogDir: config?.backlog?.dir ?? 'backlog',
+    pendingDir: config?.bugbash?.pendingTest?.dir ?? 'tests/bugbash', passing: () => true });
 }
 
 /**

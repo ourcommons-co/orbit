@@ -522,14 +522,14 @@ function judgeReproducers(flags, cwd, s, ctx) {
   const git = (args) => { const r = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 10_000, maxBuffer: 8 * 1024 * 1024 }); return { code: r.status ?? 1, stdout: r.stdout ?? "" }; };
   const baseName = s.base || "main";
   const baseRef = [`origin/${baseName}`, baseName].find((ref) => git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]).code === 0);
-  if (!baseRef || !git(["grep", "-l", "-e", "bugbash-pending", baseRef, "--", s.pendingDir]).stdout.trim()) return null;
+  if (!baseRef || !git(["grep", "-l", "-e", "bugbash-pending", baseRef, "--", s.pendingDir]).stdout.trim()) return null;   // the cheap gate before gh
   const name = flags.pr ?? "(this branch)";
   const prMeta = ctx.prInfo(flags.pr, cwd, flags.repo ? { repo: flags.repo } : {});
   if (!prMeta?.ok) return `PR ${name}: cannot read the pull request to check its bugbash reproducers (${prMeta?.detail ?? "gh pr view failed"}); failing closed and refusing merge`;
   const head = prMeta.headRefOid;
   if (git(["cat-file", "-e", `${head}^{commit}`]).code !== 0) return `PR #${prMeta.number}: its head ${head.slice(0, 12)} is not in this checkout, so its bugbash reproducers cannot be checked: merge from the worktree at that head`;
   const here = git(["rev-parse", "HEAD"]).stdout.trim() === head;
-  const hold = reproducerHold({ git, baseRef: prMeta.baseRefOid && git(["cat-file", "-e", `${prMeta.baseRefOid}^{commit}`]).code === 0 ? prMeta.baseRefOid : baseRef, head, backlogDir: s.backlogDir,
+  const hold = reproducerHold({ git, baseRef: prMeta.baseRefOid && git(["cat-file", "-e", `${prMeta.baseRefOid}^{commit}`]).code === 0 ? prMeta.baseRefOid : baseRef, head, backlogDir: s.backlogDir, pendingDir: s.pendingDir,
     passing: (test) => (here ? activePass(ctx.reproducerRun(test, cwd)) : null) });
   return hold ? `PR #${prMeta.number}: ${hold.code}: ${hold.detail}. Leave the pull request open; a reproducer you believe wrong is challenged with evidence, never edited (docs/BUGBASH.md, "Bash")` : null;
 }
