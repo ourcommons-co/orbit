@@ -62,7 +62,9 @@ test('a challenged reproducer stops the climb', (t) => {
 function landingProject(t, { testScript = 'node --test' } = {}) {
   const w = yoloWorld(t);
   w.on();
-  const git = (cwd, ...a) => { const r = spawnExited('git', ['-C', cwd, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  // Its own identity: a CI runner has no global git user, and the fixture must not depend on one.
+  const ident = ['-c', 'user.name=Bugbash Fixture', '-c', 'user.email=bugbash@example.invalid', '-c', 'commit.gpgsign=false'];
+  const git = (cwd, ...a) => { const r = spawnExited('git', [...ident, '-C', cwd, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   const base = JSON.parse(readFileSync(join(w.main, '.orbit', 'config.json'), 'utf8')).branches.base;
   const finding = { id: 'F1', title: 'the bug', reproducer: { path: 'reproducers/r.mjs', command: 'node reproducers/r.mjs' } };
   mkdirSync(join(w.main, 'tests/bugbash'), { recursive: true });
