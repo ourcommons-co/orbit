@@ -373,3 +373,27 @@ test('PM brief and skill cover untrusted GitHub issues and scoped intake before 
   assert.match(skill, /against current `main`, `backlog\/`/);
   assert.match(skill, /implementing PR/);
 });
+
+test('orbit-pm skill Design drains section states the tandem swarm rules with evidence', () => {
+  const skill = readFileSync(join(ROOT, 'plugin/skills/orbit-pm/SKILL.md'), 'utf8');
+  const designDrains = skill.split('\n### 2. Design drains of the backlog\n')[1]?.split('\n### ')[0];
+  assert.ok(designDrains, 'orbit-pm skill has Design drains section');
+  for (const pattern of [
+    /Tandem swarm rules/,
+    /\$ORBIT_HOME\/docs\/PM\.md/,
+    /Decomposable, independent work goes to a drain/i,
+    /planner \+ coder \+ critic swarm on one sequential task/i,
+    /critics at the gates \(before, per High-tier pull request, after\)/i,
+    /isolated.*one turn each/i,
+    /debate each other/i,
+    /orbit pm critique <EN-id>/,
+    /orbit socrates panel --file <note\.md> --context <checkout> --stances adversarial,constructive/,
+    /seat_rejected/,
+    /integration-review/,
+    /temporal PM session/i,
+    /Operator decision \(2026-10-21\)/,
+    /https:\/\/arxiv\.org\/abs\/2512\.08296/,
+    /https:\/\/arxiv\.org\/abs\/2503\.13657/,
+    /https:\/\/arxiv\.org\/html\/2502\.08788v3/,
+  ]) assert.match(designDrains, pattern);
+});
