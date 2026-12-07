@@ -11,6 +11,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "nod
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { autonomy } from "./autonomy.mjs";
+import { activePass, reproducerHold } from "./bugbash-reproducer.mjs";
 import { CONFIG_FILE, mainCheckout, readConfig, routerSeatConfig } from "./config.mjs";
 import { findDrainMembership, hasAnyDrainState, inspectSeatRecord, SHA40, tierRequiresHold } from "./drain-seat.mjs";
 import { listTrees, owner, real, standing, treeAt, wasLastOwner } from "./worktree-owner.mjs";
@@ -228,6 +229,7 @@ export function context({
   rulesRequired = (pr, c, opts) => ghRulesRequired(pr, c, { env, ...opts }),
   prInfo = (pr, c, opts) => ghPrInfo(pr, c, { env, ...opts }),
   severity = (base, head, c, opts) => orbitSeverity(base, head, c, { env, ...opts }),
+  reproducerRun = (test, c) => spawnSync(process.execPath, ["--test", test], { cwd: c, encoding: "utf8", timeout: 60_000, maxBuffer: 1024 * 1024, env: Object.fromEntries(Object.entries(env).filter(([k]) => k !== "NODE_TEST_CONTEXT")) }),
 }) {
   let found;
   const me = typeof pid === "function" ? () => (found ??= pid()) : pid;
@@ -249,6 +251,8 @@ export function context({
             yolo: a.yolo,
             landing: config.landing?.authority ?? null,
             seatEnabled: routerSeatConfig(config.router?.seat).enabled === true,
+            backlogDir: config.backlog?.dir ?? "backlog",
+            pendingDir: config.bugbash?.pendingTest?.dir ?? "tests/bugbash",
             trees: listTrees(main),
           };
         }
@@ -266,7 +270,7 @@ export function context({
     return tree && !tree.main ? { path: tree.path, yolo: r.yolo } : null;
   };
   return {
-    cwd, session, now, env, checks, required, mergeState, strict, rulesRequired, prInfo, severity, home, start,
+    cwd, session, now, env, checks, required, mergeState, strict, rulesRequired, prInfo, severity, reproducerRun, home, start,
     drainId: typeof env?.ORBIT_DRAIN_ID === "string" && env.ORBIT_DRAIN_ID.trim() ? env.ORBIT_DRAIN_ID.trim() : null,
     role: env.ORBIT_SESSION_ROLE ?? null,   // the session's own role, from the hook's environment: a command cannot change it
     worktreeUnlocks: new Set(), worktreeLocks: new Set(),
@@ -285,6 +289,8 @@ export function context({
         protected: r.protected,
         landing: r.landing,
         seatEnabled: r.seatEnabled,
+        backlogDir: r.backlogDir,
+        pendingDir: r.pendingDir,
         main: r.main,
         name: r.name,
       };
@@ -506,6 +512,28 @@ function judgeDrainSeatHold(flags, cwd, s, ctx) {
   return `PR #${prMeta.number} head ${shortHead} ${sevNote} in a drain with the independent seat on, and has no accept record for this exact head. Run \`orbit router seat run ${prMeta.number}\` once and retry \`gh pr merge\`; if it is still refused (rejected or unavailable), stop without merging so the drain escalates it to the operator`;
 }
 
+/**
+ * Bugbash reproducer landing (docs/BUGBASH.md, "Bash"; plugin/lib/bugbash-reproducer.mjs). Only where the base holds a
+ * pending reproducer: a merge whose change closes a bugbash member, or touches its pending test, lands only with that
+ * test un-marked, its assertion and reproducer as approved, reached by the project's test command, and run here on the
+ * pull request's head, executed and passing. Fails closed when the pull request or its commits cannot be read.
+ */
+function judgeReproducers(flags, cwd, s, ctx) {
+  const git = (args) => { const r = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 10_000, maxBuffer: 8 * 1024 * 1024 }); return { code: r.status ?? 1, stdout: r.stdout ?? "" }; };
+  const baseName = s.base || "main";
+  const baseRef = [`origin/${baseName}`, baseName].find((ref) => git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]).code === 0);
+  if (!baseRef || !git(["grep", "-l", "-e", "bugbash-pending", baseRef, "--", s.pendingDir]).stdout.trim()) return null;
+  const name = flags.pr ?? "(this branch)";
+  const prMeta = ctx.prInfo(flags.pr, cwd, flags.repo ? { repo: flags.repo } : {});
+  if (!prMeta?.ok) return `PR ${name}: cannot read the pull request to check its bugbash reproducers (${prMeta?.detail ?? "gh pr view failed"}); failing closed and refusing merge`;
+  const head = prMeta.headRefOid;
+  if (git(["cat-file", "-e", `${head}^{commit}`]).code !== 0) return `PR #${prMeta.number}: its head ${head.slice(0, 12)} is not in this checkout, so its bugbash reproducers cannot be checked: merge from the worktree at that head`;
+  const here = git(["rev-parse", "HEAD"]).stdout.trim() === head;
+  const hold = reproducerHold({ git, baseRef: prMeta.baseRefOid && git(["cat-file", "-e", `${prMeta.baseRefOid}^{commit}`]).code === 0 ? prMeta.baseRefOid : baseRef, head, backlogDir: s.backlogDir,
+    passing: (test) => (here ? activePass(ctx.reproducerRun(test, cwd)) : null) });
+  return hold ? `PR #${prMeta.number}: ${hold.code}: ${hold.detail}. Leave the pull request open; a reproducer you believe wrong is challenged with evidence, never edited (docs/BUGBASH.md, "Bash")` : null;
+}
+
 function judgeMerge(rest, cwd, ctx) {
   const s = ctx.at(cwd);
   if (!s) return null;
@@ -515,6 +543,8 @@ function judgeMerge(rest, cwd, ctx) {
   if (flags.disableAuto) return null;
   const seatHold = judgeDrainSeatHold(flags, cwd, s, ctx);
   if (seatHold) return seatHold;
+  const reproducer = judgeReproducers(flags, cwd, s, ctx);
+  if (reproducer) return reproducer;
   const pr = flags.pr;
   const name = pr ?? "(this branch)";
   if (rest.includes("--auto")) {

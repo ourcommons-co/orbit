@@ -2,7 +2,7 @@
 // initiative over one bug, a worktree holding that bug's pending reproducer as `orbit bugbash approve` commits it, a
 // temporary HOME, an activation with G5 on every harness, and a Router decision offering every profile the ladder names.
 // The operator's exception is recorded through lib/router/grants.mjs, as `orbit router grant bugbash` records it.
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +11,8 @@ import { pendingTest } from '../../ops/bugbash_approve.mjs';
 import { freezeAcceptance } from '../../lib/router/completion.mjs';
 import { recordGrant, withdrawGrant } from '../../lib/router/grants.mjs';
 import { POLICY_VERSION, RECOVERY, profileById, profileConfig } from '../../lib/router/profiles.mjs';
+import { STATE_RECORD_FILE } from '../../lib/state-record.mjs';
+import { beginRouted, completeWorker, recoveryRoute } from '../../ops/dispatch_headless.mjs';
 
 export const EN = 'EN-BUGBASHINIT1', BF = 'BF-BUGBASHBUG01', ORDINARY = 'BF-ORDINARYBUG1';
 export const LADDER = Object.freeze(['sonnet-high', 'opus-high', 'astra-high']);
@@ -38,8 +40,9 @@ export function ladderProject(t, { policy = {}, members = [BF] } = {}) {
   writeFileSync(join(wt, TEST), pendingTest({ run: 'run', finding, id: BF, paths: { test: TEST, reproducer: REPRODUCER } }));
   writeFileSync(join(wt, REPRODUCER), "process.stderr.write('still broken\\n'); process.exit(1);\n");
   const acceptance = freezeAcceptance([{ id: 'AC1', covers: 'regression-test', text: 'the reproducer passes un-marked', check: { command: CRITERION, expected_exit: 0 } }], wt);
-  // A nested node --test that inherits the runner's NODE_TEST_CONTEXT reports to it instead of running.
-  const env = { HOME: home, PATH: process.env.PATH };
+  // A nested node --test that inherits the runner's NODE_TEST_CONTEXT reports to it instead of running. The launches are
+  // the initiative's own drain's (ORBIT_DRAIN_ID, as ops/drain.mjs sets it): the only place the ladder runs.
+  const env = { HOME: home, PATH: process.env.PATH, ORBIT_DRAIN_ID: EN.toLowerCase() };
   const offered = [...new Set([...LADDER, ...full.ladder, ...Object.values(RECOVERY).flat()])].filter(profileById)
     .map((id) => ({ ...profileConfig(profileById(id)), admission: 'incumbent', qualification: `activation-${id}`, authority: 'operator-exception', reference: 'fixture-only' }));
   const decision = { outcome: 'selected', choice: offered.find((c) => c.profile === 'fable-medium') ?? offered[0], eligible: offered, reasons: [] };
@@ -63,4 +66,29 @@ export function ciFailed(cmd, args, opts) {
 export function ciPending(cmd, args, opts) {
   if (cmd === 'gh') return { status: 0, stdout: JSON.stringify({ state: 'OPEN', url: 'https://example.invalid/pull/1', statusCheckRollup: [{ name: 'ci-ok', status: 'IN_PROGRESS' }] }), stderr: '' };
   return spawnSync(cmd, args, opts);
+}
+
+/** One launch through the dispatch's routing and its attempt record, as launchActivated makes it: { decision, attempt }. */
+export function launched(f, id, { task = BF, now = Date.now(), env = f.env } = {}) {
+  const { decision } = recoveryRoute({ main: f.main, task, artifact: f.artifact(task), dir: f.wt, decision: f.decision, activation: f.activation, env, now, gatesFor: f.gatesFor });
+  if (decision.outcome !== 'selected') return { decision, attempt: null };
+  const attempt = beginRouted({ main: f.main, task, artifact: f.artifact(task), id, choice: decision.choice, acceptance: f.acceptance, branch: 'fix', grant: 'grant',
+    recovery: decision.recovery, rung: decision.bugbash?.rung ?? null, env, now });
+  return { decision, attempt };
+}
+
+/** A worker's state record (orbit dispatch record), every key filled; `next_action` as given. */
+export const stateRecord = (next_action) => ({ facts: ['ran'], numbers: {}, uncertainty: [], conclusion: 'stopped', next_action, changed_paths: [], ac_results: {},
+  pr: null, decisions: [], left_undone: [], confidence: { value: 40, reason: 'fixture' } });
+
+/** One worker's end, as the monitor publishes it: exit.json first, then completeWorker records it and hands off or not. */
+export function ended(f, runId, { code = 0, cost = 1, execute = ciFailed, challenge = null, now = Date.now(), task = BF, env = f.env } = {}) {
+  const runDir = join(f.home, 'runs', runId), launches = [];
+  mkdirSync(runDir, { recursive: true });
+  if (challenge) writeFileSync(join(runDir, STATE_RECORD_FILE), JSON.stringify(stateRecord(challenge)));
+  const run = { id: runId, task, provider: 'claude', worktree: f.wt, requested: { harness: 'codex', pinned: false }, requested_flags: ['--dangerously-bypass-approvals-and-sandbox'],
+    recovery: { main: f.main, artifact: f.artifact(task), id: runId, acceptance: f.acceptance } };
+  completeWorker(runDir, run, 'Fix the bug.', { code, signal: null, usage: { input: 1 }, cost_usd: cost, env, execute, relaunch: (args) => launches.push(args), now });
+  const stderr = existsSync(join(runDir, 'stderr.log')) ? readFileSync(join(runDir, 'stderr.log'), 'utf8') : '';
+  return { launches, stderr };
 }

@@ -3,13 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decideRecovery, handoff, recoveryOptions } from '../lib/router/recovery.mjs';
 import { DispatchController } from '../lib/router/dispatch-keys.mjs';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { beginAttempt, bugbashContext, completeAttempt, drainPinnedRecoveryDecision, readAttempts, recoveryNote } from '../lib/router/attempts.mjs';
+import { beginAttempt, bugbashContext, completeAttempt, drainPinnedRecoveryDecision, readAttempts, recoveryNote, rungsOf } from '../lib/router/attempts.mjs';
 import { profileById, profileConfig } from '../lib/router/profiles.mjs';
-import { STATE_RECORD_FILE } from '../lib/state-record.mjs';
-import { beginRouted, completeWorker, recoveryRoute } from '../ops/dispatch_headless.mjs';
-import { BF, ORDINARY, ciFailed, ciPending, ladderProject } from './helpers/bugbash-ladder.mjs';
+import { beginRouted, recoveryRoute } from '../ops/dispatch_headless.mjs';
+import { BF, ORDINARY, ciPending, ended, ladderProject, launched } from './helpers/bugbash-ladder.mjs';
 
 const codes = (r) => r.reasons.map((x) => x.code);
 const failure = (cls, inputs = 'in-1') => ({ class: cls, inputs });
@@ -86,24 +83,6 @@ test('T20: a fenced writer or an unverifiable lease cannot hand off', () => {
 // ── The bugbash ladder (T-MXAB59JRSQSG; docs/BUGBASH.md, "Bash"). A scoped operator exception, never a pass: these prove
 // the controller climbs only under it and stops where it must, not that a higher rung rescues.
 
-/** One worker's end, as the monitor publishes it: exit.json first, then completeWorker hands off or stops. */
-function ended(f, runId, { code = 0, cost = 1, execute = ciFailed, challenge = null, now = Date.now() } = {}) {
-  const runDir = join(f.home, 'runs', runId), launches = [];
-  mkdirSync(runDir, { recursive: true });
-  if (challenge) writeFileSync(join(runDir, STATE_RECORD_FILE), JSON.stringify(challenge));
-  const run = { id: runId, task: BF, provider: 'claude', worktree: f.wt, requested: { harness: 'codex', pinned: false }, requested_flags: ['--dangerously-bypass-approvals-and-sandbox'],
-    recovery: { main: f.main, artifact: f.artifact(), id: runId, acceptance: f.acceptance } };
-  completeWorker(runDir, run, 'Fix the bug.', { code, signal: null, usage: { input: 1 }, cost_usd: cost, env: f.env, execute, relaunch: (args) => launches.push(args), now });
-  const stderr = existsSync(join(runDir, 'stderr.log')) ? readFileSync(join(runDir, 'stderr.log'), 'utf8') : '';
-  return { launches, stderr };
-}
-/** One launch through the dispatch's routing and its attempt record, as launchActivated makes it. */
-function launched(f, id, { now = Date.now() } = {}) {
-  const { decision } = recoveryRoute({ main: f.main, task: BF, artifact: f.artifact(), dir: f.wt, decision: f.decision, activation: f.activation, env: f.env, now, gatesFor: f.gatesFor });
-  if (decision.outcome !== 'selected') return { decision, attempt: null };
-  const attempt = beginRouted({ main: f.main, task: BF, artifact: f.artifact(), id, choice: decision.choice, acceptance: f.acceptance, branch: 'fix', grant: 'grant', recovery: decision.recovery, env: f.env, now });
-  return { decision, attempt };
-}
 const held = (d) => d.reasons.map((r) => `${r.code}${r.stop ? `/${r.stop}` : ''}`).join(', ');
 
 test('a third rung launches after two verified failures', (t) => {
@@ -111,28 +90,41 @@ test('a third rung launches after two verified failures', (t) => {
   f.except();
   const one = launched(f, 'r1');
   assert.deepEqual([one.attempt.rung, one.attempt.profile], [1, 'sonnet-high'], 'the first attempt runs on rung 1, whatever the Router preferred');
+  // The rung fails, verified by the independent check: its reproducer is still pending and still failing.
   const afterOne = ended(f, 'r1');
   assert.equal(afterOne.stderr, '');
-  assert.equal(afterOne.launches.length, 1, 'a verified failure hands off to the next rung');
-  assert.equal(afterOne.launches[0].routerHarness, true, '--provider auto lets the Router move the harness');
-  assert.match(afterOne.launches[0].brief, /Bugbash rung 2 of 3: if this rung fails with a verified failure, the next rung continues/);
-  assert.match(afterOne.launches[0].brief, /pending-reproducer-still-marked/, 'the successor is given the earlier rung\'s diagnostics');
+  assert.deepEqual(afterOne.launches, [], 'the monitor records the rung and leaves the next to the drain');
+  assert.deepEqual(rungsOf(readAttempts(f.main, f.artifact())).map((r) => [r.rung, r.failure.class, r.failure.source, r.cost_usd]), [[1, 'local-code-error', 'pending-reproducer-still-marked', 1]]);
+  // The drain's next dispatch: the Router hands rung 2 the same branch and pull request with rung 1's diagnostics.
   const two = launched(f, 'r2');
-  assert.deepEqual([two.attempt.rung, two.attempt.profile, two.decision.recovery.authority], [2, 'opus-high', 'bugbash-exception']);
-  const afterTwo = ended(f, 'r2');
-  assert.equal(afterTwo.launches.length, 1);
-  assert.match(afterTwo.launches[0].brief, /Bugbash rung 3 of 3: this is the top rung/);
-  assert.equal(afterTwo.launches[0].brief.match(/Bounded recovery: the predecessor has stopped/g).length, 1, 'each brief names one rung');
+  assert.deepEqual([two.attempt.rung, two.attempt.profile, two.decision.recovery.authority, two.decision.recovery.pr], [2, 'opus-high', 'bugbash-exception', 'https://example.invalid/pull/1']);
+  const brief = recoveryNote({ attempt: two.decision.recovery.attempt, cap: two.decision.recovery.cap, bugbash: true, diagnostics: two.decision.recovery.diagnostics });
+  assert.match(brief, /Bugbash rung 2 of 3: if this rung fails with a verified failure, the next rung continues from here/);
+  assert.match(brief, /pending-reproducer-still-marked/, 'the successor is given the earlier rung\'s diagnostics');
+  assert.equal(ended(f, 'r2').launches.length, 0);
   const three = launched(f, 'r3');
   assert.deepEqual([three.attempt.rung, three.attempt.profile, three.attempt.choice.harness], [3, 'astra-high', 'codex'], 'the climb crosses vendors along the ladder');
   assert.deepEqual(three.decision.recovery.diagnostics.map((r) => [r.rung, r.profile, r.failure.class]), [[1, 'sonnet-high', 'local-code-error'], [2, 'opus-high', 'local-code-error']]);
-  assert.equal(three.decision.recovery.pr, 'https://example.invalid/pull/1', 'the same pull request is carried up the ladder');
-  const top = ended(f, 'r3');
-  assert.equal(top.launches.length, 0, 'the top rung hands off nothing');
+  assert.match(recoveryNote({ attempt: 3, cap: 3, bugbash: true }), /Bugbash rung 3 of 3: this is the top rung/);
+  ended(f, 'r3');
   const after = launched(f, 'r4');
   assert.equal(after.decision.outcome, 'held');
   assert.match(held(after.decision), /recovery-held\/bugbash-exhausted/);
   assert.equal(readAttempts(f.main, f.artifact()).attempts.length, 3);
+});
+
+test('an ineligible rung is skipped without spending an attempt, and the climb stops past the top eligible rung', (t) => {
+  const f = ladderProject(t);
+  f.except();
+  // opus-high is not eligible now (not activated, or not qualified for this consequence): rung 2 is passed over.
+  f.decision.eligible = f.decision.eligible.filter((c) => c.profile !== 'opus-high');
+  launched(f, 'r1');
+  ended(f, 'r1');
+  const next = launched(f, 'r2');
+  assert.deepEqual([next.attempt.rung, next.attempt.profile], [3, 'astra-high']);
+  assert.match(next.decision.reasons[0].detail, /skipped opus-high: not eligible now/);
+  ended(f, 'r2');
+  assert.match(held(launched(f, 'r3').decision), /bugbash-exhausted/, 'two attempts, and no rung is left above the top one');
 });
 
 test('bugbash ladder needs the exception', (t) => {
@@ -175,6 +167,13 @@ test('other drains keep two attempts', (t) => {
   assert.deepEqual([third.outcome, third.reasons[0].detail], ['held', 'two worker attempts used; operator report required']);
   assert.throws(() => beginRouted({ main: f.main, task: ORDINARY, artifact: f.artifact(ORDINARY), id: 'o3', choice: second.choice, acceptance: f.acceptance, branch: 'fix', grant: 'grant', env: f.env }), /two worker attempts used/);
   assert.match(recoveryNote({ diagnostics: [] }), /This is the final worker attempt\.\n\[\]$/, 'the shared allowance\'s note is unchanged');
+  // The bash's own member outside its drain: a standalone dispatch, or another drain that holds it, keeps two attempts.
+  for (const drain of [undefined, 'en-anotherdrain']) {
+    const env = { ...f.env, ORBIT_DRAIN_ID: drain };
+    const ctx = bugbashContext({ main: f.main, task: BF, env });
+    assert.deepEqual([ctx.in_force, ctx.cap], [false, 2], String(drain));
+    assert.match(ctx.reasons[0], /runs only in its initiative's own drain/);
+  }
 });
 
 test('an infrastructure failure stops the ladder', (t) => {

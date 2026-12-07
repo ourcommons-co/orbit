@@ -36,7 +36,8 @@ import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
+import { loadProject, mainCheckout, readConfig } from '../plugin/lib/config.mjs';
+import { reproducerHold } from '../plugin/lib/bugbash-reproducer.mjs';
 import { findDrainMembership, inspectSeatRecord, readLandSeatHolds, SEAT_HOLD_REASON, seatEnabledFor, tierRequiresHold } from '../plugin/lib/drain-seat.mjs';
 import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { landerState, liveLander } from '../plugin/lib/lander-state.mjs';
@@ -280,6 +281,8 @@ export function nextBatch(ctx, { ready, dropped, skipped }, now = Date.now(), ex
   for (const c of ready) {
     // Listed, then force-pushed before the fetch: the pinned commit is gone, so it was not what the head is now.
     if (git(['cat-file', '-e', `${c.head_sha}^{commit}`]).code !== 0) { dropped.push({ number: c.number, reason: 'head-moved', pinned_sha: c.head_sha, head_sha: null }); continue; }
+    const reproducer = reproducerHoldFor(ctx, c, base_sha);
+    if (reproducer) { skipped.push({ number: c.number, reason: 'bugbash-reproducer', code: reproducer.code, detail: reproducer.detail }); continue; }
     const out = exclude(c, base_sha);
     if (out) skipped.push({ number: c.number, reason: out });
     else present.push(c);
@@ -298,6 +301,18 @@ export function nextBatch(ctx, { ready, dropped, skipped }, now = Date.now(), ex
   const built = buildBatch(git, { base_sha, date, queue, size });
   const queued = new Set(queue.map((c) => c.number));
   return { ...seen, base_sha, built, id: batchId({ base_sha, ...built }), left: [...built.left, ...ordered.filter((c) => !queued.has(c.number)).map((c) => c.number)] };
+}
+
+/**
+ * Bugbash reproducer hold for one ready pull request (docs/BUGBASH.md, "Bash"; plugin/lib/bugbash-reproducer.mjs): its
+ * head may not land while it closes a bugbash member, or touches a pending reproducer, with that reproducer still marked
+ * pending, edited beyond its marker, or out of reach of the project's test command. A ready head has passed ci-ok
+ * (triage), which runs that command: a test it reaches, un-marked, ran and passed there. Null when nothing holds it.
+ */
+export function reproducerHoldFor(ctx, pr, baseSha) {
+  let backlogDir = 'backlog';
+  try { backlogDir = readConfig(ctx.main)?.backlog?.dir ?? backlogDir; } catch { /* the default folder */ }
+  return reproducerHold({ git: ctx.git, baseRef: baseSha, head: pr.head_sha, backlogDir, passing: () => true });
 }
 
 /**

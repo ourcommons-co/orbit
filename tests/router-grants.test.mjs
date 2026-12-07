@@ -891,7 +891,7 @@ test('withdrawn bugbash exception stops the next rung', (t) => {
   const route = () => recoveryRoute({ main: g.main, task: 'BF-BUGBASHBUG01', artifact: g.artifact(), dir: g.wt, decision: g.decision, activation: g.activation, env: g.env, gatesFor: g.gatesFor });
   for (const n of [1, 2]) {
     const { decision } = route();
-    beginRouted({ main: g.main, task: 'BF-BUGBASHBUG01', artifact: g.artifact(), id: `r${n}`, choice: decision.choice, acceptance: g.acceptance, branch: 'fix', grant: 'grant', recovery: decision.recovery, env: g.env });
+    beginRouted({ main: g.main, task: 'BF-BUGBASHBUG01', artifact: g.artifact(), id: `r${n}`, choice: decision.choice, acceptance: g.acceptance, branch: 'fix', grant: 'grant', recovery: decision.recovery, rung: decision.bugbash?.rung ?? null, env: g.env });
     completeAttempt({ main: g.main, artifact: g.artifact(), id: `r${n}`, failure: { verified: true, class: 'local-code-error' }, pending_ci: false, usage: { cost_usd: 1 } });
   }
   const allowed = route().decision;

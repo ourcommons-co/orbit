@@ -91,7 +91,7 @@ import { skillEvidence } from '../lib/router/skill-refusals.mjs';
 import { sessionObservation } from '../lib/router/session-observation.mjs';
 import { jsonLines } from '../chain/codex.mjs';
 import { readAttempts, reconcilePendingAttempt, recoveryDecision, drainPinnedRecoveryDecision, beginAttempt, completeAttempt, withdrawAttempt,
-  bugbashContext, recoveryNote, rungsOf, CHALLENGE_PREFIX, RECOVERY_CLASSES } from '../lib/router/attempts.mjs';
+  bugbashContext, recoveryNote, CHALLENGE_PREFIX, RECOVERY_CLASSES } from '../lib/router/attempts.mjs';
 import { acceptanceSnapshot, verifyCompletion } from '../lib/router/completion.mjs';
 import { registerParent, revokeParent, attachParent, delegationBrief, readParent } from '../lib/router/children.mjs';
 import { siteRoute } from '../lib/router/launch-site.mjs';
@@ -446,8 +446,9 @@ function refusedRun({ root, task, dir, provider, requested, flags, now, refusal 
 
 /**
  * The Router's decision for the next attempt on `artifact` (a worktree and task): the attempts reconciled with the
- * pull request's CI, the bugbash ladder re-read now (null outside a bugbash initiative), then recoveryDecision. A first
- * attempt keeps `decision` unless a bugbash ladder is in force, which puts it on rung 1. Returns { attempts, bugbash, decision }.
+ * pull request's CI, the bugbash ladder re-read now (null outside a bugbash initiative; in force only in its own drain,
+ * ORBIT_DRAIN_ID), then recoveryDecision. A first attempt keeps `decision` unless a bugbash ladder is in force, which
+ * puts it on its lowest eligible rung. Returns { attempts, bugbash, decision }.
  */
 export function recoveryRoute({ main, task, artifact, dir, decision, activation, env = process.env, now = Date.now(),
   gatesFor = harness => activationGates(main, harness, activation, { now }), execute }) {
@@ -655,7 +656,8 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       const prior = readAttempts(context.main, artifact).attempts.at(-1);
       const acceptance = prior?.acceptance ?? acceptanceSnapshot(context, task, dir);
       const branch = spawnSync('git', ['branch', '--show-current'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
-      beginRouted({ main: context.main, task, artifact, id: launchId, choice: result.executed, acceptance, branch, grant: activation.reference, recovery: decision?.recovery, drainPinned, env, now: +now });
+      beginRouted({ main: context.main, task, artifact, id: launchId, choice: result.executed, acceptance, branch, grant: activation.reference, recovery: decision?.recovery, drainPinned,
+        rung: decision?.bugbash?.rung ?? null, env, now: +now });
       recovery = { main: context.main, artifact, id: launchId, acceptance };
     }
     // No Router children are qualified on Antigravity: it is no parent (NF-MWWRKC0OCHUR, a follow-up).
@@ -859,10 +861,11 @@ function challengeOf(runDir) {
 
 /**
  * Both monitors publish exit before transferring the same artifact to a bounded successor. `session` is the session the
- * monitor saw end. A verified implementation failure hands off while attempts remain: one more under the shared
- * allowance, or the next rung of a bugbash ladder in force (bugbashContext, re-read now). A worker that challenged its
- * reproducer, an edited reproducer, or an exhausted or unknown budget hands off nothing. `execute` and `relaunch` are
- * the process boundaries: verification's subprocesses and the next launch.
+ * monitor saw end. A verified implementation failure hands off one successor under the shared two-attempt allowance.
+ * Under a bugbash ladder in force (bugbashContext, re-read now, in force only in its initiative's own drain) the rung's
+ * outcome is recorded, a challenge included, and nothing is launched here: the drain schedules the next rung, so its
+ * note, budget, STOP and worker limit hold for every rung (ops/drain.mjs). `execute` and `relaunch` are the process
+ * boundaries: verification's subprocesses and the next launch.
  */
 export function completeWorker(runDir, run, brief, { code, signal, usage = null, paid_usd = null, cost_usd = null, env = process.env, session = null, execute, relaunch = launch, now = Date.now() } = {}) {
   if (!run.recovery) return;
@@ -874,10 +877,9 @@ export function completeWorker(runDir, run, brief, { code, signal, usage = null,
     completeAttempt({ ...run.recovery, ...verified, usage: { tokens: usage, paid_usd, cost_usd } });
     const state = readAttempts(run.recovery.main, run.recovery.artifact);
     const ladder = bugbashContext({ main: run.recovery.main, task: run.task, state, env, now });
-    const climbing = Boolean(ladder?.in_force), cap = climbing ? ladder.cap : 2;
-    if (run.requested?.profile || state.attempts.length >= cap || !verified.failure?.verified || !RECOVERY_CLASSES.includes(verified.failure.class) || verified.pending_ci !== false) return;
-    if (climbing && ladder.budget && !ladder.budget.ok) throw new Error(`${ladder.budget.code}: ${ladder.budget.detail}`);
-    const note = recoveryNote({ attempt: state.attempts.length + 1, cap, bugbash: climbing, diagnostics: climbing ? rungsOf(state) : verified.diagnostics });
+    if (ladder?.in_force) return;
+    if (run.requested?.profile || state.attempts.length >= 2 || !verified.failure?.verified || !RECOVERY_CLASSES.includes(verified.failure.class) || verified.pending_ci !== false) return;
+    const note = recoveryNote({ attempt: state.attempts.length + 1, cap: 2, diagnostics: verified.diagnostics });
     // "Let Orbit decide" recovers as it was dispatched: from the harness and flags that were asked for, with the
     // Router naming the successor, which may run on another harness. The harness that ran is only where the first
     // attempt was routed: relaunching it as --provider refused an Antigravity attempt for its missing --profile

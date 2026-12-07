@@ -122,3 +122,34 @@ export function reproducersTouched({ changed, read, baseRev, headRev, backlogDir
   }
   return [...tests].sort();
 }
+
+/** The project's test command from its package.json text: its `test` script, else bare `node --test` (bugbash approve's suite). */
+export function testCommandOf(packageJson) {
+  if (typeof packageJson !== "string") return "node --test";
+  try { return JSON.parse(packageJson)?.scripts?.test ?? "node --test"; } catch { return null; }
+}
+
+/**
+ * The landing hold for one pull request head, or null when it may land as far as its bugbash reproducers go. `git(args)`
+ * runs git in a checkout holding both commits and returns `{ code, stdout }`; `baseRef` is the base it lands on and
+ * `head` its head commit. `passing(test)` says what running the test on the head showed (true, false or null).
+ * Returns `{ ok: false, code, detail, test }` for the first reproducer that may not land, or `{ ok: false, code:
+ * 'reproducer-unreadable' }` when git cannot say; null otherwise.
+ */
+export function reproducerHold({ git, baseRef, head, backlogDir = "backlog", passing = () => null, requirePassing = true }) {
+  const show = (rev, path) => { const r = git(["show", `${rev}:${path}`]); return r.code === 0 ? r.stdout : null; };
+  const unreadable = (what) => ({ ok: false, code: "reproducer-unreadable", detail: `cannot read ${what} to check its bugbash reproducers; failing closed`, test: null });
+  const mb = git(["merge-base", baseRef, head]);
+  if (mb.code !== 0) return unreadable(`the merge base of ${head} and ${baseRef}`);
+  const base = mb.stdout.trim();
+  const diff = git(["diff", "--name-only", "--no-renames", base, head]);
+  if (diff.code !== 0) return unreadable(`the change ${base}..${head}`);
+  const tests = reproducersTouched({ changed: diff.stdout.split("\n").filter(Boolean), read: show, baseRev: base, headRev: head, backlogDir });
+  if (!tests.length) return null;
+  const testCommand = testCommandOf(show(head, "package.json"));
+  for (const test of tests) {
+    const v = landingVerdict({ test, base: (p) => show(base, p), head: (p) => show(head, p), testCommand, passing: requirePassing ? passing(test) : true, requirePassing });
+    if (!v.ok) return { ...v, test };
+  }
+  return null;
+}
