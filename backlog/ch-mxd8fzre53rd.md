@@ -2,7 +2,7 @@
 id: CH-MXD8FZRE53RD
 title: Repair T-MXAB5A9S9HAV Bugbash member specs for pre-drain Socrates findings
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Review item: backlog/{t-mxab57hovolk,t-mxab580tm4rp,t-mxab58ftr9jt,t-mxab58wcqhlk,t-mxab597njb5k,t-mxab59jrsqsg,t-mxab59tzhmu8}.md incorporate all 7 pre-drain Socrates spec repairs: nonexistent lib/config.mjs and ops/router_grant.mjs paths are replaced with plugin/lib/config.mjs and ops/router.mjs; t-mxab597njb5k uses ops/einstein_replay.mjs containment (not ops/socrates_mcp.mjs) and scopes ops/mint_land.mjs + lib/backlog-land.mjs; t-mxab58wcqhlk depends on T-MXAB597NJB5K and uses a hermetic local web-app fixture for AC5 live proof + AC4 endpoint containment; t-mxab59jrsqsg scopes drainPinnedRecoveryDecision, lib/router/modes.mjs, ops/dispatch_headless.mjs, lib/router/completion.mjs, plugin/lib/rule-guard.mjs, ops/land.mjs, unknown-cost budget handling, and per-rung rescue report counts; and node ops/backlog_cli.mjs lint and node ops/backlog_cli.mjs ready T-MXAB57HOVOLK exit 0."
     check:
@@ -71,6 +72,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { harness: antigravity, session: 102aa91f-8890-4c88-a7fe-507439d762c9 }
 ---
 
 Operator decision (2026-12-07): Repair all 7 Bugbash specs in one fast backlog-only CH- PR, re-verify critique, and drain all 7 tasks. Why: the 3-seat pre-drain Socrates critique on T-MXAB5A9S9HAV (codex, claude, carbon-sub-high) identified 5 verified deterministic code blockers across members T-MXAB57HOVOLK through T-MXAB59TZHMU8 that would cause mid-drain stalls, host-side uncontained reproducer execution, mint_land.mjs confinement refusals, parallel write collisions, and skipped todo completion digests. Alternatives: drain T-MXAB5A9S9HAV as-is without spec edits; defer browser hunting and ladder tasks.

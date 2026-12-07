@@ -26,9 +26,9 @@ acceptance_criteria:
       expected_exit: 0
   - id: AC3
     covers: docs-accurate
-    text: "Review item: docs/research/bugbash-method.md has `## False positives` and `## Escalation evidence`, citing at least five primary sources by URL: published evidence on LLM bug-finding precision and false-positive controls, and on whether a stronger model rescues a failed fix (conditional rescue, as docs/ROUTER.md 'Bounded recovery' and the routing spec's five cascade conditions frame it). Each source states its limits; 'none found' is recorded rather than invented. Bounded: stop at about ten sources, or once each section has two cited sources or a recorded none-found. Its substance is reviewed in the pull request."
+    text: "Review item: docs/research/bugbash-method.md has `## False positives` and `## Escalation evidence`, citing at least five non-repository external primary sources by URL (excluding internal `ourcommons-co/orbit` repository links): published evidence on LLM bug-finding precision and false-positive controls, and on whether a stronger model rescues a failed fix (conditional rescue, as docs/ROUTER.md 'Bounded recovery' and the routing spec's five cascade conditions frame it). Each source states its limits; 'none found' is recorded rather than invented. Bounded: stop at about ten sources, or once each section has two cited sources or a recorded none-found. Its substance is reviewed in the pull request."
     check:
-      command: "f=docs/research/bugbash-method.md; test -f $f && grep -q '^## False positives' $f && grep -q '^## Escalation evidence' $f && test $(grep -o 'https://' $f | wc -l) -ge 5"
+      command: 'f=docs/research/bugbash-method.md; test -f "$f" && grep -q "^## False positives" "$f" && grep -q "^## Escalation evidence" "$f" && test $(grep -Eo ''https://[^ )">]+'' "$f" | grep -v ''ourcommons-co/orbit'' | wc -l) -ge 5'
       expected_exit: 0
   - id: AC4
     covers: docs-accurate
@@ -64,5 +64,6 @@ Operator decision (2026-12-05): "rather than just asking an agent to find and ki
 Operator decision (2026-12-05): v1 hunt sources are all four: static repo scan, records and signals, runtime browser on a web app, and runtime CLI/API probing.
 Operator decision (2026-12-05): the hunt re-triages the project's already-open BF tasks as findings: it re-checks that they reproduce, dedupes new findings against them and proposes the eligible ones. DEFERRED, BLOCKED or operator-owned tasks are listed but excluded unless the operator includes them at approval (chosen over new findings only, and over including TODO BFs unchecked).
 Operator decision (2026-12-05): reproducer validation = cross-check + approval + challenge stop. The hunter writes each reproducer and its expectation source; a second agent on the other provider confirms during triage that it fails for the stated reason; the operator sees both at plan approval; at mint, reproducers land as pending tests (e.g. node --test `todo`); any rung may challenge a reproducer with evidence, which stops the climb and routes to the operator instead of escalating (chosen over operator approval alone, and over rung 1 writing the test under review).
+Operator decision (2026-12-07): require at least five non-repository external primary-source https:// URLs in AC3 (excluding internal ourcommons-co/orbit links) per the pre-drain Socrates critique of T-MXAB5A9S9HAV (chosen over counting any https:// URL including internal repository links).
 
 Source note: ~/orbit-dev-ideas/2026-12-05-bugbash-feature.md (revision 3; handoff from `lib/seedling-intake.mjs --handoff`). Initiative: [T-MXAB5A9S9HAV](t-mxab5a9s9hav.md).
