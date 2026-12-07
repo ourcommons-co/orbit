@@ -334,4 +334,15 @@ test('EN-MXAA9ZJ5MLGW: checkSocratesGate and readSocratesReview accept a verifie
   const drainCheck = await p.drain(['--check', '--socrates-review', panelPath, '--json']);
   assert.equal(drainCheck.status, 0, drainCheck.stderr);
   assert.equal(JSON.parse(drainCheck.stdout).socrates_gate.ok, true);
+
+  // Dual-stance panel records keep cross-family enforcement on base reviewer names (same-family claude/* refused; codex/* accepted).
+  const dualSameFamTable = [
+    '| Reviewer | Stance | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| claude | adversarial | ran |  | claude-fable-5-1[1m] | one turn | c-adv.md |',
+    '| claude | constructive | ran |  | claude-fable-5-1[1m] | one turn | c-con.md |',
+  ].join('\n');
+  const dualSameFamRecord = `# Socrates panel\n\nNormalized body SHA-256: ${bodySha}\nStances: adversarial, constructive\n\n${dualSameFamTable}\n`;
+  const dualSameFamDoc = `${v1.replace('Serial loop.', 'Parallel.')}\n## Adversarial review\n\n${dualSameFamTable}\n\nNo challenges.\n\n**Synthesis:** Ok.\n`;
+  assert.equal(checkSocratesGate({ tasks, panelRecord: dualSameFamRecord, document: dualSameFamDoc, defaultAuthor: 'claude' }).code, 'same_family_review');
 });

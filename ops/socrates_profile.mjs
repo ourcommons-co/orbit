@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { expandHome } from '../plugin/lib/config.mjs';
 
-const DEFAULT_DIR = fileURLToPath(new URL('../templates/socrates/default/', import.meta.url));
+const SHIPPED_DIRS = Object.freeze({
+  default: fileURLToPath(new URL('../templates/socrates/default/', import.meta.url)),
+  constructive: fileURLToPath(new URL('../templates/socrates/constructive/', import.meta.url)),
+});
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 export const validProfileName = name => typeof name === 'string' && NAME.test(name);
@@ -56,14 +59,14 @@ function validateSkills(files) {
   }
 }
 
-/** A profile folder, with absent parts empty. Only the name "default" falls back to Orbit's shipped method. */
+/** A profile folder, with absent parts empty. Shipped profiles ("default" and "constructive") fall back to Orbit's templates. */
 export function loadProfile({ main, config = {}, name = config.defaultProfile ?? 'default' }) {
   if (!validProfileName(name)) throw new Error('invalid profile name: use letters, digits, - or _');
   const root = config.profilesDir ?? join(main, '.orbit', 'socrates');
   let dir = join(root, name);
   if (!existsSync(dir)) {
-    if (name !== 'default') throw new Error(`no such profile: ${name}`);
-    dir = DEFAULT_DIR;
+    if (!Object.hasOwn(SHIPPED_DIRS, name)) throw new Error(`no such profile: ${name}`);
+    dir = SHIPPED_DIRS[name];
   }
   if (lstatSync(dir).isSymbolicLink()) throw new Error(`profile symlink is not allowed: ${name}`);
   if (!lstatSync(dir).isDirectory()) throw new Error(`profile is not a folder: ${name}`);
@@ -105,10 +108,10 @@ export function loadProfile({ main, config = {}, name = config.defaultProfile ??
     examples, corpusDir, skillsDir, provider: meta.provider ?? null, model: meta.model ?? null, mcpServers: meta.mcpServers ?? null, maxExampleChars };
 }
 
-/** Include the shipped default unless the project overrides it; list names and hashes without revealing contents. */
+/** Include Orbit's shipped profiles unless the project overrides them; list names and hashes without revealing contents. */
 export function listProfiles({ main, config = {} }) {
   const root = config.profilesDir ?? join(main,'.orbit','socrates');
-  const names = new Set(['default']);
+  const names = new Set(Object.keys(SHIPPED_DIRS));
   if (existsSync(root)) for (const entry of readdirSync(root,{withFileTypes:true})) {
     if ((entry.isDirectory() || entry.isSymbolicLink()) && validProfileName(entry.name)) names.add(entry.name);
   }

@@ -9,14 +9,14 @@ import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { critiquePath } from '../ops/socrates.mjs';
-import { checkPanel, extractHeadingDigests, normalizedBodyDigest, platformRequiredReviewers } from '../ops/socrates_panel.mjs';
+import { checkPanel, extractHeadingDigests, normalizedBodyDigest, platformRequiredReviewers, tallyWriteup } from '../ops/socrates_panel.mjs';
 import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
 
 const cliPath = new URL('../ops/socrates.mjs', import.meta.url).pathname;
 const panelModuleUrl = new URL('../ops/socrates_panel.mjs', import.meta.url).href;
 const profileModuleUrl = new URL('../ops/socrates_profile.mjs', import.meta.url).href;
 
-function fixture(t, { carbon = false, google = false, missing = [], failed = '', loggedOut = '', delayMs = 80, waitPeers = 1, doc = '# Findings\nInitial finding.\n', failQuotaModels = '' } = {}) {
+function fixture(t, { carbon = false, google = false, missing = [], failed = '', failTurns = '', loggedOut = '', delayMs = 80, waitPeers = 1, doc = '# Findings\nInitial finding.\n', failQuotaModels = '', stanceSentinels = false } = {}) {
   const p = project(t), bin = join(p.env.HOME, 'bin'), log = join(p.env.HOME, 'turns'), callsLog = join(p.env.HOME, 'calls.jsonl');
   const activeDir = join(p.env.HOME, 'in-flight');
   mkdirSync(bin);
@@ -33,6 +33,7 @@ function fixture(t, { carbon = false, google = false, missing = [], failed = '',
     ACTIVE_DIR: activeDir,
     WAIT_PEERS: String(waitPeers),
     FAIL_QUOTA_MODELS: failQuotaModels,
+    FAIL_TURNS: failTurns,
     ...(google ? { GEMINI_API_KEY: 'fixture-only' } : {}),
   };
   for (const reviewer of ['codex', 'claude', 'antigravity']) {
@@ -47,6 +48,12 @@ if (args[0] === 'login' || args[0] === 'auth') process.exit(${reviewer === logge
 const modelFlag = args.indexOf('${reviewer === 'codex' ? '-m' : '--model'}');
 const model = modelFlag >= 0 ? args[modelFlag + 1] : null;
 const input = '${reviewer}' === 'antigravity' ? '' : fs.readFileSync(0, 'utf8');
+const promptText = '${reviewer}' === 'antigravity' ? (args[args.indexOf('-p') + 1] || '') : input;
+const sysIdx = args.indexOf('--append-system-prompt-file');
+const sysFile = sysIdx >= 0 ? args[sysIdx + 1] : null;
+const sysText = sysFile && fs.existsSync(sysFile) ? fs.readFileSync(sysFile, 'utf8') : '';
+const detectedStance = (promptText.includes('constructive review') || (sysFile && path.basename(path.dirname(sysFile)) === 'constructive')) ? 'constructive' : 'adversarial';
+const turnKey = '${reviewer}/' + detectedStance;
 const log = ${reviewer === 'antigravity' ? "path.join(process.env.HOME, '.gemini/antigravity-cli/panel-turns')" : 'process.env.LOG'};
 const marker = path.join(process.env.ACTIVE_DIR, '${reviewer}-' + process.pid);
 const targetPeers = Number(process.env.WAIT_PEERS || '1');
@@ -59,8 +66,10 @@ fs.appendFileSync(log, '${reviewer}\\n');
 const finish = () => {
   if ('${reviewer}' !== 'antigravity') {
     concurrent = Math.max(concurrent, fs.readdirSync(process.env.ACTIVE_DIR).length);
-    fs.appendFileSync(process.env.CALLS_LOG, JSON.stringify({ reviewer: '${reviewer}', model, args, input, concurrent }) + '\\n');
+    fs.appendFileSync(process.env.CALLS_LOG, JSON.stringify({ reviewer: '${reviewer}', stance: detectedStance, model, args, input, sysFile, sysText, concurrent }) + '\\n');
     try { fs.unlinkSync(marker); } catch {}
+  } else {
+    fs.appendFileSync(path.join(process.env.HOME, '.gemini/antigravity-cli/panel-calls.jsonl'), JSON.stringify({ reviewer: 'antigravity', stance: detectedStance, model, prompt: promptText }) + '\\n');
   }
   const failQuota = (process.env.FAIL_QUOTA_MODELS || '').split(',').filter(Boolean);
   if (failQuota.includes(model)) {
@@ -71,14 +80,16 @@ const finish = () => {
     }
     process.exit(1);
   }
-  if (${reviewer === failed}) { console.error('fixture turn failed'); process.exit(1); }
+  const failTurnList = (process.env.FAIL_TURNS || '').split(',').filter(Boolean);
+  if (${reviewer === failed} || failTurnList.includes(turnKey)) { console.error('fixture turn failed: ' + turnKey); process.exit(1); }
+  const sentinel = ${stanceSentinels} ? (' SENTINEL_' + '${reviewer}'.toUpperCase() + '_' + detectedStance.toUpperCase()) : '';
   if ('${reviewer}' === 'antigravity') {
     const id = 'c13f1ece-6947-486b-ba5d-60607d34b230';
     console.log(JSON.stringify({event:'init', conversation_id:id, init:{model:'gemini-4-carbon-high',cwd:process.cwd(),permission_mode:'always-proceed'}}));
-    console.log(JSON.stringify({event:'result', result:{conversation_id:id,status:'SUCCESS',response:'Carbon critique.'}}));
+    console.log(JSON.stringify({event:'result', result:{conversation_id:id,status:'SUCCESS',response:'Carbon critique.' + sentinel}}));
   } else console.log(JSON.stringify(${reviewer === 'codex'
-    ? "{type:'item.completed',item:{type:'agent_message',text:'Codex critique from ' + model + '.'}}"
-    : "{subtype:'success',result:'Claude critique from ' + model + '.'}"}));
+    ? "{type:'item.completed',item:{type:'agent_message',text:'Codex critique from ' + model + '.' + sentinel}}"
+    : "{subtype:'success',result:'Claude critique from ' + model + '.' + sentinel}"}));
 };
 const deadline = Date.now() + Math.max(${delayMs}, targetPeers > 1 ? 2500 : 0);
 const poll = () => {
@@ -96,13 +107,14 @@ setTimeout(poll, ${delayMs});
   writeFileSync(file, doc);
   const recordPath = critiquePath(file, 'panel', { main: p.main });
   const cli = (...args) => spawnExited(process.execPath, [cliPath, 'panel', ...(args[0] === 'check' ? [args.shift()] : []), '--file', file, '--context', p.main, ...args], { env, cwd: p.main, encoding: 'utf8' });
+  const tallyCli = (...args) => spawnExited(process.execPath, [cliPath, 'panel', 'tally', ...args], { env, cwd: p.main, encoding: 'utf8' });
   const turns = () => { try { return readFileSync(log, 'utf8').trim().split('\n').filter(Boolean); } catch { return []; } };
   const calls = () => {
     let text;
     try { text = readFileSync(callsLog, 'utf8'); } catch { return []; }
     return text.split('\n').flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
   };
-  return { ...p, env, file, recordPath, cli, turns, calls, homes, record: () => readFileSync(recordPath, 'utf8') };
+  return { ...p, env, file, recordPath, cli, tallyCli, turns, calls, homes, record: () => readFileSync(recordPath, 'utf8') };
 }
 
 test('the Socrates panel runs codex, claude and antigravity in parallel once each and writes one record with frontier seats', { skip: process.platform !== 'darwin' }, t => {
@@ -422,4 +434,413 @@ test('a malformed previous panel record refuses before any model turn', t => {
   writeFileSync(f.recordPath, '');
   assert.equal(f.cli('--again', 'Rewrote the finding').status, 64);
   assert.deepEqual(f.turns(), []);
+});
+
+test('without --stances the panel record bytes are unchanged', async t => {
+  const { loadProfile } = await import(profileModuleUrl);
+  const doc = '# Findings\n\n## Scope\nInitial finding.\n';
+  const f = fixture(t, { doc, delayMs: 20 });
+  const result = f.cli('--reviewers', 'codex,claude');
+  assert.equal(result.status, 0, result.stderr);
+  const rawBytes = readFileSync(f.file);
+  const docSha = createHash('sha256').update(rawBytes).digest('hex');
+  const bodySha = normalizedBodyDigest(doc);
+  const digests = extractHeadingDigests(doc);
+  const prof = loadProfile({ main: f.main });
+  const table = [
+    '| Reviewer | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- |',
+    `| codex | ran |  | gpt-6.2-astra | codex exec, read-only, one turn, astra-62-high | ${critiquePath(f.file, 'codex', { main: f.main })} |`,
+    `| claude | ran |  | claude-fable-5-1[1m] | claude -p, read-only, one turn, fable-high | ${critiquePath(f.file, 'claude', { main: f.main })} |`,
+  ].join('\n');
+  const expected = [
+    '# Socrates panel',
+    '',
+    `Document: ${f.file}`,
+    `Document SHA-256: ${docSha}`,
+    `Normalized body SHA-256: ${bodySha}`,
+    `Profile: ${prof.name}`,
+    `Profile SHA-256: ${prof.hash}`,
+    'Pass: 1',
+    '',
+    table,
+    '',
+    '### Pre-review section digests',
+    '',
+    '| Heading | SHA-256 |',
+    '| --- | --- |',
+    ...digests.map(d => `| ${d.heading} | ${d.sha256} |`),
+    '',
+    'Paste the following section into the write-up and fill the challenge table and synthesis. Use No challenges. only when none were raised.',
+    '',
+    '## Adversarial review',
+    '',
+    table,
+    '',
+    '| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '',
+    '**Synthesis:**',
+    '',
+  ].join('\n');
+  assert.equal(f.record(), expected);
+});
+
+test('panel --stances adversarial,constructive runs isolated turns per reviewer per stance with per-stance paths, profiles and blinding', t => {
+  const f = fixture(t, { delayMs: 40, waitPeers: 4, stanceSentinels: true });
+  // Seed a prior sibling critique to verify blinding covers existing and per-stance sibling paths.
+  const priorSibling = critiquePath(f.file, 'prior', { main: f.main });
+  mkdirSync(dirname(priorSibling), { recursive: true });
+  writeFileSync(priorSibling, '# Prior\nSENTINEL_PRIOR_SIBLING\n');
+
+  const result = f.cli('--reviewers', 'codex,claude', '--stances', 'adversarial,constructive');
+  assert.equal(result.status, 0, result.stderr);
+
+  const calls = f.calls();
+  assert.equal(calls.length, 4, 'one turn per reviewer per stance (2 reviewers x 2 stances)');
+  assert.ok(calls.some(c => c.concurrent >= 2), 'dual-stance turns run concurrently in parallel');
+
+  const record = f.record();
+  assert.match(record, /^Stances: adversarial, constructive$/m);
+  assert.match(record, /^Profile \(adversarial\): default$/m);
+  assert.match(record, /^Profile SHA-256 \(adversarial\): [a-f0-9]{64}$/m);
+  assert.match(record, /^Profile \(constructive\): constructive$/m);
+  assert.match(record, /^Profile SHA-256 \(constructive\): [a-f0-9]{64}$/m);
+  assert.match(record, /^\| Reviewer \| Stance \| Status \| Reason \| Model \| How it ran \| Critique \|$/m);
+
+  const sentinels = [
+    'SENTINEL_CODEX_ADVERSARIAL',
+    'SENTINEL_CODEX_CONSTRUCTIVE',
+    'SENTINEL_CLAUDE_ADVERSARIAL',
+    'SENTINEL_CLAUDE_CONSTRUCTIVE',
+    'SENTINEL_PRIOR_SIBLING',
+  ];
+  const expectedStancePaths = ['codex', 'claude', 'antigravity'].flatMap(r =>
+    ['adversarial', 'constructive'].map(stance => critiquePath(f.file, r, { main: f.main, stance })),
+  );
+
+  for (const reviewer of ['codex', 'claude']) {
+    for (const stance of ['adversarial', 'constructive']) {
+      const path = critiquePath(f.file, reviewer, { main: f.main, stance });
+      assert.ok(existsSync(path), `expected critique written to ${path}`);
+      const text = readFileSync(path, 'utf8');
+      assert.ok(text.startsWith(`# Socrates (${reviewer}/${stance}) on findings.md\n`));
+      assert.ok(text.includes(`SENTINEL_${reviewer.toUpperCase()}_${stance.toUpperCase()}`));
+      assert.ok(record.includes(`| ${reviewer} | ${stance} | ran |`));
+      assert.ok(record.includes(path));
+    }
+  }
+
+  for (const call of calls) {
+    // Isolation: no turn's prompt may contain any other turn's critique text or prior sibling.
+    for (const s of sentinels) {
+      assert.ok(!call.input.includes(s), `${call.reviewer}/${call.stance} prompt must not contain ${s}`);
+    }
+    assert.match(call.input, /do not read or reference any \.socrates-\*\.md/);
+    if (call.reviewer === 'codex') {
+      if (call.stance === 'adversarial') assert.match(call.input, /Is the problem real/);
+      else assert.match(call.input, /What would make this work better/);
+      const fsWord = call.args.find(a => a.startsWith('permissions.orbit_review.filesystem=')) ?? '';
+      for (const denied of [...expectedStancePaths, f.recordPath, priorSibling]) {
+        assert.ok(fsWord.includes(`${JSON.stringify(denied)}="deny"`), `codex/${call.stance} must deny ${denied}`);
+      }
+    } else {
+      if (call.stance === 'adversarial') assert.match(call.sysText, /Is the problem real/);
+      else assert.match(call.sysText, /What would make this work better/);
+      const settings = JSON.parse(call.args[call.args.indexOf('--settings') + 1]);
+      for (const denied of [...expectedStancePaths, f.recordPath, priorSibling]) {
+        assert.ok(settings.permissions.deny.includes(`Read(/${denied})`), `claude/${call.stance} must deny ${denied}`);
+      }
+    }
+  }
+
+  // Repeat-pass rule (--again) still applies per document, not per stance.
+  assert.equal(f.cli('--reviewers', 'codex', '--stances', 'constructive').status, 64);
+  assert.equal(f.calls().length, 4, 'repeat pass without --again ran no turns');
+});
+
+test('panel --stances respects --profile for adversarial and project override for constructive', t => {
+  const f = fixture(t, { delayMs: 20 });
+  const advDir = join(f.main, '.orbit', 'socrates', 'strict');
+  const conDir = join(f.main, '.orbit', 'socrates', 'constructive');
+  mkdirSync(advDir, { recursive: true });
+  mkdirSync(conDir, { recursive: true });
+  writeFileSync(join(advDir, 'practices.md'), 'CUSTOM_ADVERSARIAL_METHOD: demand proof for every claim.');
+  writeFileSync(join(conDir, 'practices.md'), 'CUSTOM_CONSTRUCTIVE_METHOD: propose a smaller first milestone.');
+
+  const result = f.cli('--reviewers', 'codex,claude', '--profile', 'strict', '--stances', 'adversarial,constructive');
+  assert.equal(result.status, 0, result.stderr);
+  const record = f.record();
+  assert.match(record, /^Profile \(adversarial\): strict$/m);
+  assert.match(record, /^Profile \(constructive\): constructive$/m);
+  const calls = f.calls();
+  assert.match(calls.find(c => c.reviewer === 'codex' && c.stance === 'adversarial').input, /CUSTOM_ADVERSARIAL_METHOD/);
+  assert.match(calls.find(c => c.reviewer === 'codex' && c.stance === 'constructive').input, /CUSTOM_CONSTRUCTIVE_METHOD/);
+  assert.match(calls.find(c => c.reviewer === 'claude' && c.stance === 'adversarial').sysText, /CUSTOM_ADVERSARIAL_METHOD/);
+  assert.match(calls.find(c => c.reviewer === 'claude' && c.stance === 'constructive').sysText, /CUSTOM_CONSTRUCTIVE_METHOD/);
+});
+
+test('panel --stances runs all 3 frontier reviewers per stance on darwin', { skip: process.platform !== 'darwin' }, t => {
+  const f = fixture(t, { carbon: true, delayMs: 30, stanceSentinels: true });
+  const result = f.cli('--stances', 'adversarial,constructive', '--require-all');
+  assert.equal(result.status, 0, result.stderr);
+  const record = f.record();
+  for (const r of ['codex', 'claude', 'antigravity']) {
+    for (const s of ['adversarial', 'constructive']) {
+      assert.ok(record.includes(`| ${r} | ${s} | ran |`), `missing ran row for ${r}/${s}`);
+      const p = critiquePath(f.file, r, { main: f.main, stance: s });
+      assert.ok(readFileSync(p, 'utf8').includes(`SENTINEL_${r.toUpperCase()}_${s.toUpperCase()}`));
+    }
+  }
+  const agyCalls = readFileSync(join(f.homes['google-sub'], '.gemini/antigravity-cli/panel-calls.jsonl'), 'utf8')
+    .trim().split('\n').map(JSON.parse);
+  assert.equal(agyCalls.length, 2);
+  for (const call of agyCalls) {
+    assert.ok(!call.prompt.includes('SENTINEL_'));
+  }
+});
+
+test('panel rejects invalid, duplicate or check-time --stances before any turn', t => {
+  const f = fixture(t, { delayMs: 20 });
+  for (const bad of ['bogus', 'adversarial,adversarial', 'adversarial,unknown', 'adversarial,']) {
+    const r = f.cli('--reviewers', 'codex', '--stances', bad);
+    assert.equal(r.status, 64, bad);
+    assert.match(r.stderr, /--stances must name distinct/);
+  }
+  assert.equal(f.cli('--reviewers', 'codex', '--stances').status, 64);
+  assert.deepEqual(f.turns(), []);
+  assert.equal(f.cli('check', '--stances', 'adversarial').status, 1);
+});
+
+test('dual-stance skeleton names <reviewer>/<stance> raisers and panel check accepts ran turns while refusing stances that did not run', t => {
+  const doc = '# Design\n\n## Scope\nOriginal scope.\n';
+  const f = fixture(t, { doc, delayMs: 20, failTurns: 'claude/constructive' });
+  const run = f.cli('--reviewers', 'codex,claude', '--stances', 'adversarial,constructive');
+  assert.equal(run.status, 0, run.stderr);
+  const record = f.record();
+  const skeleton = record.split('## Adversarial review')[1];
+  assert.match(skeleton, /<reviewer>\/<stance>/);
+  assert.match(skeleton, /codex\/adversarial/);
+  assert.match(skeleton, /codex\/constructive/);
+  assert.match(skeleton, /claude\/adversarial/);
+  assert.doesNotMatch(skeleton.split('| ID |')[0].split('Name raisers')[1], /claude\/constructive/);
+
+  const rewritten = doc.replace('Original scope.', 'Tightened scope with smaller first slice.');
+  const challengeHeader = '| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |\n| --- | --- | --- | --- | --- | --- | --- |';
+  const withChallenges = (rows) => `${rewritten}\n## Adversarial review${skeleton}`
+    .replace(challengeHeader, `${challengeHeader}\n${rows}`)
+    .replace('**Synthesis:**', '**Synthesis:** Adopted constructive slice and adversarial check.');
+
+  // Accepts <reviewer>/<stance> raisers for turns that ran.
+  writeFileSync(f.file, withChallenges([
+    '| F1 | Accepted | ## Scope | Tightened scope | codex/adversarial, codex/constructive | None | Scope too broad |',
+    '| F2 | Rejected | none | Checked repository | claude/adversarial | None | Claim already verified |',
+  ].join('\n')));
+  const ok = f.cli('check', '--require-rewrite');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /panel synthesis complete/);
+
+  // Refuses a turn that failed (claude/constructive did not run).
+  writeFileSync(f.file, withChallenges('| F1 | Accepted | ## Scope | Tightened scope | claude/constructive | None | Smaller slice |'));
+  const failedStance = f.cli('check');
+  assert.equal(failedStance.status, 1);
+  assert.match(failedStance.stderr, /F1 Raised by must name only <reviewer>\/<stance> turns that ran/);
+
+  // Refuses a bare reviewer name without /<stance> when stances were used.
+  writeFileSync(f.file, withChallenges('| F1 | Accepted | ## Scope | Tightened scope | codex | None | Missing stance |'));
+  const bareRaiser = f.cli('check');
+  assert.equal(bareRaiser.status, 1);
+  assert.match(bareRaiser.stderr, /F1 Raised by must name only <reviewer>\/<stance> turns that ran/);
+
+  // Single-stance panel (--stances adversarial) refuses constructive raiser because that stance did not run.
+  const fSingle = fixture(t, { doc, delayMs: 20 });
+  assert.equal(fSingle.cli('--reviewers', 'codex', '--stances', 'adversarial').status, 0);
+  const singleSkel = fSingle.record().split('## Adversarial review')[1];
+  writeFileSync(fSingle.file, `${rewritten}\n## Adversarial review${singleSkel}`
+    .replace(challengeHeader, `${challengeHeader}\n| F1 | Accepted | ## Scope | Adopted | codex/constructive | None | Unrun stance |`)
+    .replace('**Synthesis:**', '**Synthesis:** Done.'));
+  const unrunStance = fSingle.cli('check');
+  assert.equal(unrunStance.status, 1);
+  assert.match(unrunStance.stderr, /F1 Raised by must name only <reviewer>\/<stance> turns that ran/);
+
+  // --require antigravity enforces every recorded stance for antigravity.
+  const partialCarbonRecord = [
+    '# Socrates panel',
+    '',
+    'Stances: adversarial, constructive',
+    '',
+    '| Reviewer | Stance | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| antigravity | adversarial | ran |  | gemini-4-carbon-high | sandbox-exec | a-adv.md |',
+    '| antigravity | constructive | failed | fixture fail | gemini-4-carbon-high | not run | a-con.md |',
+  ].join('\n');
+  const partialCarbonDoc = `# Design\n\n## Adversarial review\n\n${partialCarbonRecord.split('\n\n')[2]}\n\nNo challenges.\n\n**Synthesis:** Checked.\n`;
+  assert.ok(checkPanel(partialCarbonDoc, partialCarbonRecord, ['antigravity']).some(g => /antigravity\/constructive must have run on gemini-4-carbon-high/.test(g)));
+});
+
+test('tallyWriteup counts per-stance dispositions, deduplicates same-stance reviewers, counts both-stance overlap, and skips unsynthesised write-ups', () => {
+  const dualRecord = [
+    '# Socrates panel',
+    '',
+    'Stances: adversarial, constructive',
+    '',
+    '| Reviewer | Stance | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| codex | adversarial | ran |  | gpt-6.2-astra | one turn | a.md |',
+    '| codex | constructive | ran |  | gpt-6.2-astra | one turn | b.md |',
+    '| claude | adversarial | ran |  | claude-fable-5-1[1m] | one turn | c.md |',
+    '| claude | constructive | ran |  | claude-fable-5-1[1m] | one turn | d.md |',
+  ].join('\n');
+  const legacyRecord = [
+    '# Socrates panel',
+    '',
+    '| Reviewer | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| codex | ran |  | gpt-6.2-astra | one turn | a.md |',
+  ].join('\n');
+
+  const doc = [
+    '# Note',
+    '',
+    '## Adversarial review',
+    '',
+    '| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| F1 | Accepted | ## Scope | Fixed | codex/adversarial | None | Boundary bug |',
+    '| F2 | Accepted | ## Scope | Smaller v1 | claude/constructive | None | Trim first slice |',
+    '| F3 | Accepted | ## API | Reused helper | codex/adversarial, claude/constructive | None | Existing helper under-used |',
+    '| F4 | Rejected | none | Checked code | codex/adversarial, claude/adversarial | None | Not a defect |',
+    '| F5 | Deferred | none | Later | codex/constructive | None | Optional metric |',
+    '',
+    '**Synthesis:** Accepted F1-F3, rejected F4, deferred F5.',
+  ].join('\n');
+
+  const tallied = tallyWriteup(doc, dualRecord);
+  assert.equal(tallied.kind, 'counted');
+  assert.equal(tallied.challenges, 5);
+  assert.deepEqual(tallied.stances.adversarial, { accepted: 2, rejected: 1, deferred: 0, total: 3 });
+  assert.deepEqual(tallied.stances.constructive, { accepted: 2, rejected: 0, deferred: 1, total: 3 });
+  assert.deepEqual(tallied.both, { accepted: 1, rejected: 0, deferred: 0, total: 1 });
+
+  assert.equal(tallyWriteup(doc, legacyRecord).kind, 'ignored');
+  assert.equal(tallyWriteup('# Note\nNo review section yet.\n', dualRecord).kind, 'skipped');
+  assert.equal(tallyWriteup('# Note\n\n## Adversarial review\n\nNo challenges.\n\n**Synthesis:**\n', dualRecord).kind, 'skipped');
+  const zeroClean = tallyWriteup('# Note\n\n## Adversarial review\n\nNo challenges.\n\n**Synthesis:** Verified clean.\n', dualRecord);
+  assert.equal(zeroClean.kind, 'counted');
+  assert.equal(zeroClean.challenges, 0);
+});
+
+test('socrates panel tally --dir aggregates dual-stance write-ups, lists unsynthesised write-ups as skipped, and refuses bad dirs', t => {
+  const f = fixture(t, { delayMs: 20 });
+  const dir = join(f.main, 'notes');
+  mkdirSync(join(dir, 'nested'), { recursive: true });
+
+  const dualRecord = (docPath) => [
+    '# Socrates panel',
+    '',
+    `Document: ${docPath}`,
+    'Stances: adversarial, constructive',
+    '',
+    '| Reviewer | Stance | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| codex | adversarial | ran |  | gpt-6.2-astra | one turn | c-adv.md |',
+    '| codex | constructive | ran |  | gpt-6.2-astra | one turn | c-con.md |',
+    '| claude | adversarial | ran |  | claude-fable-5-1[1m] | one turn | l-adv.md |',
+    '| claude | constructive | ran |  | claude-fable-5-1[1m] | one turn | l-con.md |',
+  ].join('\n');
+
+  const legacyRecord = (docPath) => [
+    '# Socrates panel',
+    '',
+    `Document: ${docPath}`,
+    '',
+    '| Reviewer | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| codex | ran |  | gpt-6.2-astra | one turn | c.md |',
+  ].join('\n');
+
+  // 1. Synthesised dual-stance write-up A
+  const noteA = join(dir, 'a.md');
+  writeFileSync(noteA, [
+    '# Note A',
+    '',
+    '## Adversarial review',
+    '',
+    '| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| F1 | Accepted | ## Scope | Fixed | codex/adversarial | None | Defect |',
+    '| F2 | Rejected | none | Checked | claude/constructive | None | Alternative |',
+    '| F3 | Deferred | none | Later | codex/adversarial, claude/constructive | None | Overlap |',
+    '',
+    '**Synthesis:** Weighted both stances.',
+  ].join('\n'));
+  writeFileSync(join(dir, 'a.socrates-panel.md'), dualRecord(noteA));
+  writeFileSync(join(dir, 'a.socrates-codex-adversarial.md'), '# Critique\n');
+
+  // 2. Synthesised dual-stance write-up B in nested folder (constructive-only accepted + both accepted)
+  const noteB = join(dir, 'nested', 'b.md');
+  writeFileSync(noteB, [
+    '# Note B',
+    '',
+    '## Adversarial review',
+    '',
+    '| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| F1 | Accepted | ## API | Simpler | codex/constructive | None | Smaller v1 |',
+    '| F2 | Accepted | ## API | Reused | claude/adversarial, codex/constructive | None | Reuse existing |',
+    '',
+    '**Synthesis:** Adopted both improvements.',
+  ].join('\n'));
+  writeFileSync(join(dir, 'nested', 'b.socrates-panel.md'), dualRecord(noteB));
+
+  // 3. Unsynthesised dual-stance write-up C (no ## Adversarial review) -> must be listed as skipped, never counted as zero
+  const noteC = join(dir, 'c-unsynthesised.md');
+  writeFileSync(noteC, '# Note C\nDraft only.\n');
+  writeFileSync(join(dir, 'c-unsynthesised.socrates-panel.md'), dualRecord(noteC));
+
+  // 4. Unsynthesised dual-stance write-up D (empty **Synthesis:**) -> must be listed as skipped
+  const noteD = join(dir, 'd-empty-synth.md');
+  writeFileSync(noteD, '# Note D\n\n## Adversarial review\n\n| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |\n| --- | --- | --- | --- | --- | --- | --- |\n\n**Synthesis:**\n');
+  writeFileSync(join(dir, 'd-empty-synth.socrates-panel.md'), dualRecord(noteD));
+
+  // 5. Legacy single-stance write-up E -> must be ignored (neither counted nor skipped)
+  const noteE = join(dir, 'e-legacy.md');
+  writeFileSync(noteE, '# Note E\nLegacy draft.\n');
+  writeFileSync(join(dir, 'e-legacy.socrates-panel.md'), legacyRecord(noteE));
+
+  // 6. Plain note with no panel record -> ignored
+  writeFileSync(join(dir, 'f-plain.md'), '# Plain\n');
+
+  const jsonRun = f.tallyCli('--dir', dir, '--json');
+  assert.equal(jsonRun.status, 0, jsonRun.stderr);
+  const data = JSON.parse(jsonRun.stdout);
+  assert.deepEqual(data.writeups, [noteA, noteB]);
+  assert.deepEqual(data.skipped.map(s => s.path), [noteC, noteD]);
+  assert.equal(data.challenges, 5);
+  assert.deepEqual(data.stances.adversarial, { accepted: 2, rejected: 0, deferred: 1, total: 3 });
+  assert.deepEqual(data.stances.constructive, { accepted: 2, rejected: 1, deferred: 1, total: 4 });
+  assert.deepEqual(data.both, { accepted: 1, rejected: 0, deferred: 1, total: 2 });
+
+  // Human-readable output prints per-stance table, both-stances overlap, skipped paths, and quality caveat.
+  const textRun = f.tallyCli('--dir', dir);
+  assert.equal(textRun.status, 0, textRun.stderr);
+  assert.match(textRun.stdout, /\| adversarial \| 2 \| 0 \| 1 \| 3 \|/);
+  assert.match(textRun.stdout, /\| constructive \| 2 \| 1 \| 1 \| 4 \|/);
+  assert.match(textRun.stdout, /Both stances: 2 \(Accepted: 1, Rejected: 0, Deferred: 1\)/);
+  assert.ok(textRun.stdout.includes(noteC));
+  assert.ok(textRun.stdout.includes(noteD));
+  assert.match(textRun.stdout, /not a measure of quality/i);
+
+  // Checkout-based .orbit/reviews discovery works end-to-end with a real panel --stances run.
+  assert.equal(f.cli('--reviewers', 'codex', '--stances', 'adversarial,constructive').status, 0);
+  const checkoutTally = f.tallyCli('--dir', f.main, '--json');
+  assert.equal(checkoutTally.status, 0, checkoutTally.stderr);
+  const checkoutData = JSON.parse(checkoutTally.stdout);
+  assert.ok(checkoutData.skipped.some(s => s.path === f.file), 'unsynthesised checkout doc found via .orbit/reviews and listed as skipped');
+
+  // Failure modes: missing --dir, nonexistent dir, file path instead of dir, unknown flag.
+  assert.equal(f.tallyCli().status, 64);
+  assert.equal(f.tallyCli('--dir', join(f.main, 'does-not-exist')).status, 64);
+  assert.equal(f.tallyCli('--dir', noteA).status, 64);
+  assert.equal(f.tallyCli('--dir', dir, '--bogus').status, 64);
 });
