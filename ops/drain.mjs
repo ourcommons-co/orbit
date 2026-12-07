@@ -1306,18 +1306,32 @@ function liveLoop(meta, initiative) {
   return r.status === 0 && r.stdout.includes('drain') && r.stdout.toUpperCase().includes(initiative) ? meta.pid : null;
 }
 
+/** Resolve the current base commit SHA from the main checkout (preferring origin/<base>, else <base>, else HEAD). */
+function baseCommitSha(main, base, env) {
+  for (const ref of [base ? `origin/${base}` : null, base || null, 'HEAD'].filter(Boolean)) {
+    const r = spawnSync('git', ['-C', main, 'rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`], { encoding: 'utf8', env });
+    if (r.status === 0 && /^[0-9a-f]{40}$/i.test(r.stdout.trim())) return r.stdout.trim().toLowerCase();
+  }
+  return null;
+}
+
 /**
  * What follows a drain's end other than a signal (the restart path). Post-exit reconciliation runs read-only
  * (`dryRun: true`) and writes its summary to `<state>/drain/<id>/reconcile.json` so an unattended drain never dirties
  * tracked files in the main checkout. With the Einstein schedule on, `einstein outcomes --replay` starts detached
- * (docs/EINSTEIN.md, "Falsifier replay"); it never holds the end up.
+ * (docs/EINSTEIN.md, "Falsifier replay"); with the independent seat on and two or more members landed by this drain,
+ * one detached post-drain integration-review starts (`ops/drain_integration_review.mjs`). Neither holds the end up.
  */
-async function drainEnded({ id, main, dir, env }, endedBy, say, deps, attempts = null) {
+async function drainEnded({ id, initiative, main, base, dir, env }, endedBy, say, deps, attempts = null, { meta = null, report = null } = {}) {
   if (endedBy === 'signal') return;
   try {
     const { replayAfterDrain } = await import('./einstein_replay.mjs');
     replayAfterDrain(main, { drain: id, reason: endedBy, state: join(stateRoot(main, env), 'einstein'), env }, deps);
   } catch (e) { say(`einstein outcomes --replay not started: ${e.message}`); }
+  try {
+    const { integrationReviewAfterDrain } = await import('./drain_integration_review.mjs');
+    integrationReviewAfterDrain(main, { drain: id, initiative, reason: endedBy, dir, base, meta, attempts, report, env }, deps);
+  } catch (e) { say(`integration-review not started: ${e.message}`); }
   if (attempts) {
     try {
       const { reconcileDrain } = await import('./reconcile_actuals.mjs');
@@ -1424,7 +1438,12 @@ export async function main(argv, env = process.env, deps = {}) {
 
   mkdirSync(join(dir, 'notes'), { recursive: true });
   mkdirSync(join(dir, 'plans'), { recursive: true });
+  const startBaseSha = baseCommitSha(main_, ctx.base, env);
+  const firstBaseSha = prior
+    ? (prior.base_sha ?? (attempts.rows().some((a) => a.outcome === 'landed') ? null : startBaseSha))
+    : startBaseSha;
   const meta = { id, initiative: args.initiative, land_routes: args.landRoutes, grant: grant.file, grant_sha256: grant.sha256, limits: args.limits,
+    base_sha: firstBaseSha, ended_base_sha: null,
     started: prior?.started ?? iso(), started_by: prior?.started_by ?? startedBy, resumed: prior ? [...(prior.resumed ?? []), iso()] : [], ticks: prior?.ticks ?? 0, last_tick: prior?.last_tick ?? null, ended: null, ended_by: null, pid: process.pid, phases: prior?.phases ?? {}, inbox: prior?.inbox ?? {} };
   writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
   writeAtomic(join(dir, 'authorisation.md'), grant.text);
@@ -1515,8 +1534,10 @@ export async function main(argv, env = process.env, deps = {}) {
     writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
     if (!facts.scope) {
       // The initiative's file left the base mid-run: there is no scope to report on. The runs it launched carry on.
+      meta.ended_base_sha = baseCommitSha(main_, ctx.base, env);
+      writeAtomic(join(dir, 'drain.json'), `${JSON.stringify({ ...meta, ended: iso(), ended_by: 'initiative-missing', pid: null }, null, 2)}\n`);
       log('end', { ended_by: 'initiative-missing' });
-      await drainEnded(ctx, 'initiative-missing', say, deps);
+      await drainEnded(ctx, 'initiative-missing', say, deps, attempts, { meta });
       return refuse(`${args.initiative} is no longer in the backlog or its archive: the loop has stopped; its runs are in ${ctx.dispatch}`);
     }
     const synced = facts.problems.join('; ');
@@ -1668,13 +1689,14 @@ export async function main(argv, env = process.env, deps = {}) {
     Object.assign(report, publishRoutes(ctx, report));
     writeReport(ctx, report);
   }
-  writeAtomic(join(dir, 'drain.json'), `${JSON.stringify({ ...meta, ended: report.ended, ended_by: endedBy, pid: null }, null, 2)}\n`);
+  const finalMeta = { ...meta, ended: report.ended, ended_by: endedBy, ended_base_sha: baseCommitSha(main_, ctx.base, env), pid: null };
+  writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(finalMeta, null, 2)}\n`);
   log('end', { ended_by: endedBy, complete: report.complete, counts: report.counts });
   const c = report.counts;
   process.stdout.write(args.json ? `${JSON.stringify(report, null, 2)}\n`
     : `drain ${id} ${report.complete ? 'complete' : 'not complete'} (${endedBy}): ${c.landed} landed, ${c.blocked} blocked, ${c.failed} failed, ${c.pending} pending\n${join(dir, 'REPORT.md')}\n`);
   triggerCleanup(main_, { force: true, env: childEnv, logFile: join(dir, 'log.jsonl'), phase: 'end' });
-  await drainEnded(ctx, endedBy, say, deps, attempts);
+  await drainEnded(ctx, endedBy, say, deps, attempts, { meta: finalMeta, report });
   return report.complete ? 0 : 1;
   } finally {
     releaseLease?.(); updateFreeze?.release(); releaseActivation(); releaseStartup();
