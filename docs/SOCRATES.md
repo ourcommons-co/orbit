@@ -10,7 +10,9 @@ weights. The default profile preserves the existing five-question review.
 orbit socrates --reviewer codex --file <document.md> --context <checkout> --profile careful
 orbit socrates --reviewer antigravity --file <document.md> --context <checkout>
 orbit socrates panel --file <document.md> --context <checkout> --require-all
+orbit socrates panel --file <document.md> --context <checkout> --stances adversarial,constructive
 orbit socrates panel check --file <document.md> --context <checkout> --require-all --require-rewrite
+orbit socrates panel tally --dir <folder> [--json]
 orbit socrates profiles --context <checkout>
 orbit socrates profiles --context <checkout> --json
 ```
@@ -135,11 +137,11 @@ Set `"socrates": { "carbonFirst": false }` in `.orbit/config.json` to turn Carbo
 restore the `codex`/`claude` default.
 
 Profiles normally live at `<main checkout>/.orbit/socrates/<name>/`. Create your own by copying
-`templates/socrates/default/` into that location and editing the files. A project profile named `default` overrides
-the shipped one. Only the missing `default` folder falls back to Orbit's template; a missing named profile is an
-error. Names contain letters, digits, `_` and `-`, beginning with a letter or digit. Missing files and directories
-mean empty parts; a partial or empty profile is valid. Invalid JSON, unknown settings, special files and symlinks
-inside a profile are refused before the reviewer runs.
+`templates/socrates/default/` (or `templates/socrates/constructive/`) into that location and editing the files. A project
+profile named `default` or `constructive` overrides the shipped template of that name. Only those missing shipped profile
+folders fall back to Orbit's templates; any other missing named profile is an error. Names contain letters, digits, `_`
+and `-`, beginning with a letter or digit. Missing files and directories mean empty parts; a partial or empty profile is
+valid. Invalid JSON, unknown settings, special files and symlinks inside a profile are refused before the reviewer runs.
 
 ```text
 careful/
@@ -564,6 +566,63 @@ Research tasks (`type: RS`) get the panel step in their dispatch brief, and sett
 antigravity` for the minter to sharpen to the write-up's path. Existing tasks are not
 retrofitted. Set `socrates.researchPanel: false` in `.orbit/config.json` to disable
 both defaults. Other task types keep their existing briefs and kind criteria.
+
+### Dual-stance panel (`--stances`) and stance tally
+
+Run adversarial and constructive reviews in the same blinded panel pass with `--stances`:
+
+```sh
+orbit socrates panel --file findings.md --context "$PWD" --stances adversarial,constructive
+orbit socrates panel check --file findings.md --context "$PWD"
+orbit socrates panel tally --dir docs/research
+orbit socrates panel tally --dir docs/research --json
+```
+
+Leaving `--stances` off keeps today's single-stance panel behaviour and record bytes unchanged.
+Passing `--stances` (any non-empty distinct subset of `adversarial,constructive`) runs **one turn
+per requested reviewer per stance** in parallel (`Promise.all`), doubling turn count when both
+stances are requested; narrow reviewers with `--reviewers` when needed. The repeat-pass rule
+(`--again`) still applies per document, not per stance.
+
+- **Profiles per stance:** `adversarial` uses the profile named by `--profile` (or
+  `socrates.defaultProfile`, defaulting to `default`). `constructive` uses the shipped
+  `constructive` profile (`templates/socrates/constructive/practices.md`), overridable by a
+  project profile at `<profilesDir>/constructive/`. The shipped constructive practices ask
+  concretely and briefly what would make the work better, a stronger alternative or smaller
+  version worth building first, what existing code/tasks/patterns the note under-uses (citing
+  files and task ids), and the single change with the largest upside — without hunting for faults
+  (the adversarial stance's job).
+- **Isolation rule:** every turn sees only the document and its own stance profile, never another
+  reviewer's or another stance's critique. Each turn writes to its own per-stance critique path
+  (`critiquePath(file, reviewer, { stance })`, `<name>.socrates-<reviewer>-<stance>.md`), every
+  sibling `.socrates-*.md` path (including all `<reviewer>-<stance>` paths and the panel record)
+  is denied via per-reviewer read denials (`permissions.orbit_review.filesystem` on Codex,
+  `--settings` `permissions.deny` on Claude, Seatbelt read denials and scratch exclusions on
+  Antigravity), and prompts forbid reading sibling critiques. Reviewers never debate each other
+  (debate does not reliably beat independent samples, https://arxiv.org/html/2502.08788v3, and a
+  weaker voice can pull a stronger one off course, https://arxiv.org/html/2509.05396v1); the
+  author synthesises after the panel finishes.
+- **Record format and `panel check`:** the `.socrates-panel.md` record lists `Stances:`, each
+  stance's profile name and SHA-256, and a `Stance` column (`| Reviewer | Stance | Status |
+  Reason | Model | How it ran | Critique |`). The `## Adversarial review` skeleton instructs
+  naming raisers as `<reviewer>/<stance>` (listing the turns that ran, such as
+  `codex/adversarial`, `claude/constructive`). `orbit socrates panel check` verifies the
+  per-stance reviewer table and accepts `<reviewer>/<stance>` raisers only for turns that ran,
+  refusing any reviewer or stance that did not run (or a bare reviewer name without a stance).
+- **Stance tally (`panel tally`):** `orbit socrates panel tally --dir <folder> [--json]` scans
+  `<folder>` for every write-up whose `.socrates-panel.md` record used stances (matching sibling
+  panel records or `<main>/.orbit/reviews/` records for checkout files; ignoring non-stance
+  panels) and prints, per stance, the counts of `Accepted`, `Rejected` and `Deferred` challenges
+  from the `## Adversarial review` table (`parseDispositions` format) plus how many challenges
+  both stances raised. Multiple reviewers in the same stance on one challenge count once for that
+  stance; a challenge raised by both stances counts under each stance and under `Both stances`.
+  A dual-stance write-up with no completed synthesis is listed as skipped with its path and
+  reason, never counted as zero.
+- **Not a quality measure:** the tally counts the author's dispositions (`Accepted`, `Rejected`,
+  `Deferred`) during synthesis, which is **not** a measure of critique quality. It records what
+  the author adopted from each stance rather than grading against ground truth (unlike
+  `socrates eval`, which scores planted fault-finding and would penalise constructive feedback by
+  construction).
 
 ### The `socrates-panel` skill (6-step protocol)
 

@@ -132,7 +132,7 @@ for (const reviewer of ['claude', 'codex']) test(`${reviewer} launches a complet
 test('profile provider works without --reviewer; listings and private roots select the same profile', t => {
   const f = fixture(t); assert.equal(f.cli('--file',f.file).status,0);
   let r = f.cli('profiles','--json'); assert.equal(r.status,0,r.stderr);
-  const listed = JSON.parse(r.stdout); assert.deepEqual(listed.map(p=>p.name),['careful','default']);
+  const listed = JSON.parse(r.stdout); assert.deepEqual(listed.map(p=>p.name),['careful','constructive','default']);
   assert.deepEqual(listed[0].parts,['practices','examples','corpus','skills','mcpServers','model']);
   r = f.cli('profiles'); assert.match(r.stdout,/careful\s+[a-f0-9]{64}/);
   const privateRoot = join(f.root,'private'); mkdirSync(privateRoot); mkdirSync(join(privateRoot,'quiet'));
@@ -141,6 +141,16 @@ test('profile provider works without --reviewer; listings and private roots sele
   assert.equal(p.practices,'Private method.'); assert.equal(p.dir,join(privateRoot,'quiet'));
   const builtin = profiles.loadProfile({main:f.main}); assert.equal(builtin.name,'default');
   assert.match(builtin.practices,/Is the problem real/);
+  const shippedConstructive = profiles.loadProfile({main:f.main,name:'constructive'});
+  assert.equal(shippedConstructive.name,'constructive');
+  assert.match(shippedConstructive.practices,/make this work better/i);
+  assert.match(shippedConstructive.practices,/Do not hunt for faults/i);
+  const overrideDir = join(f.main,'.orbit','socrates','constructive');
+  mkdirSync(overrideDir,{recursive:true});
+  writeFileSync(join(overrideDir,'practices.md'),'Project constructive practices.');
+  const overridden = profiles.loadProfile({main:f.main,name:'constructive'});
+  assert.equal(overridden.practices,'Project constructive practices.');
+  assert.notEqual(overridden.hash,shippedConstructive.hash);
 });
 
 test('project config validates and resolves Socrates settings', () => {
