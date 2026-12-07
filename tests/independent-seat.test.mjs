@@ -888,7 +888,7 @@ test('AC3: heavy local review runs through the load slot (priority side) and rec
   const readyMarker = join(f.root, 'holder-ready');
   const holder = spawn(
     process.execPath,
-    [OPS_LOAD, 'run', '--priority', 'program', '--wait', '1', '--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(readyMarker)}, '1'); setTimeout(() => {}, 15000);`],
+    [OPS_LOAD, 'run', '--priority', 'program', '--wait', '1', '--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(readyMarker)}, '1'); setTimeout(() => {}, 60000);`],
     { env: f.makeEnv(), stdio: 'ignore' },
   );
   t.after(() => { try { holder.kill('SIGTERM'); } catch {} });
