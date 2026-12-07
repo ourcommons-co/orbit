@@ -2,9 +2,9 @@
 id: T-MXAB57HOVOLK
 title: "Research a bug-hunt and triage method for Orbit's bugbash: hunt practices per source, a triage rubric and false-positive controls"
 type: RS
-status: TODO
-owner: operator
-stream: needs_operator
+status: DONE
+owner: agent
+stream: implement
 kind: docs
 points: 3
 depends_on: []
@@ -41,6 +41,7 @@ acceptance_criteria:
       command: "f=docs/research/bugbash-method.md; test -f $f && grep -q '^## Verdict' $f && grep -q 'packs/bughunt.md' $f && grep -q 'lib/router/profiles.mjs' $f"
       expected_exit: 0
   - id: AC5
+    done: true
     covers: docs-accurate
     text: "Before opening the pull request, run `node \"$ORBIT_HOME/ops/socrates.mjs\" panel --file docs/research/bugbash-method.md --context <checkout>` on the research findings. Write the write-up's `## Adversarial review` section from the record: each reviewer and how it ran, each challenge with its Accepted, Rejected or Deferred disposition and reason, who raised it and where reviewers disagree. Re-test a challenge that would change the verdict. Fill `**Synthesis:**` with what changed after weighing all reviewers. Run `node \"$ORBIT_HOME/ops/socrates.mjs\" panel check --file docs/research/bugbash-method.md --require antigravity`. The synthesis is reviewed in the pull request."
     check:
@@ -52,7 +53,6 @@ acceptance_criteria:
     check:
       command: "npm test"
       expected_exit: 0
-route: { class: ops, detail: "access: AC5 requires running ops/socrates.mjs panel (with antigravity on gemini-4-carbon-high), but this headless run executes under the isolated google-sub worker HOME where codex has no login, claude is logged out, and no Router activation file exists under HOME/.orbit/router/ naming a Carbon worker home. V1 draft docs/research/bugbash-method.md passes AC1-AC4; re-run AC5 from a session with operator-home Router activation and Codex/Claude logins (clearing or superseding the all-unavailable Pass 1 panel record), incorporate the critiques, un-route, mark AC5 and done, and open the PR." }
 ---
 
 Bounded research that gives the bugbash its method, as docs/research/einstein-method.md gives Einstein its own. The operator wants the hunt to be "a systematic approach" with "skills to load, practices to adopt (scanning the repo, triage, how to apply fixes, retry attempts, and router controls)". The bughunt pack, the plan format and the drain policy's default ladder are derived from this write-up.
@@ -72,3 +72,15 @@ Operator decision (2026-12-05): reproducer validation = cross-check + approval +
 Operator decision (2026-12-07): require at least five non-repository external primary-source https:// URLs in AC3 (excluding internal ourcommons-co/orbit links) per the pre-drain Socrates critique of T-MXAB5A9S9HAV (chosen over counting any https:// URL including internal repository links).
 
 Source note: ~/orbit-dev-ideas/2026-12-05-bugbash-feature.md (revision 3; handoff from `lib/seedling-intake.mjs --handoff`). Initiative: [T-MXAB5A9S9HAV](t-mxab5a9s9hav.md).
+
+## Agent decisions
+
+Agent decision (2026-12-08, yolo): supersede the all-unavailable pass-1 panel record with `socrates panel --again` (pass 2, all three seats ran) rather than deleting it. Why: the tool keeps both passes and records why the second ran. Alternatives: delete the pass-1 record in the main checkout's `.orbit/reviews/` (rejected: destroys the audit trail, outside this worktree); review a copy under a new path (rejected: AC5 names this file).
+Agent decision (2026-12-08, yolo): place `## Adversarial review` immediately before `## Verdict`. Why: the panel checker reads the section anywhere, and AC4 requires the note to end with the Verdict. Alternatives: append it after the Verdict (rejected: breaks AC4's text); edit AC4 (rejected: changes a criterion after the work).
+Agent decision (2026-12-08, yolo): write the reviewer table's critique paths relative to the main checkout (`.orbit/reviews/...`). Why: tests/scan.test.mjs refuses a home-folder path, and the checker does not compare that column. Alternatives: keep the absolute paths (rejected: scan test fails); drop the column (rejected: the table must mirror the record's columns).
+Agent decision (2026-12-08, yolo): set default budgets `rungReserveUsd: 10` per rung, `budgetUsdPerBug: 30` and `budgetUsdPerBash: max(30, 15 × bugfix members)` with an 8-member soft cap, counted in list-price dollars. Why: these answer panel challenges A6–A9 within observed Opus cost. Alternatives: keep $25 per bash (rejected: covers three Rung-2 bugs against 8 eligible BFs); tie the bash to the paid ledger's ceiling (rejected: subscription launches reserve nothing there).
+Agent decision (2026-12-08, yolo): record the contract changes downstream tasks must pick up in a final Verdict subsection instead of editing T-MXAB580TM4RP, T-MXAB58FTR9JT, T-MXAB58WCQHLK, T-MXAB597NJB5K and T-MXAB59JRSQSG here. Why: each derives from this Verdict, which the task body says, and editing five tasks' criteria is outside this research task. Alternatives: rewrite their criteria in this PR (rejected: scope, and their own runs re-read the Verdict); mint replacement tasks (rejected: duplicates).
+
+## Found work
+
+- T-MXDBB1M0W7U4: Count Codex, Antigravity and Mirror tokens in the drain --budget-tokens limit (panel challenge A15, verified in `ops/drain.mjs` `tokensOf` and `ops/dispatch_headless.mjs`).
