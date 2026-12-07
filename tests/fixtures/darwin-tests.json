@@ -3,6 +3,7 @@
   "tests/agent-deck.test.mjs": "the AppleScript deck: its compile checks skip off Darwin",
   "tests/antigravity-adapter.test.mjs": "Seatbelt confinement: the Socrates review wall around a fixture agy under sandbox-exec",
   "tests/aristotle-session.test.mjs": "Seatbelt confinement: runs its profile under sandbox-exec",
+  "tests/bugbash-hunt.test.mjs": "Seatbelt confinement: the bugbash hunt's walls in the real Claude and Codex sandboxes",
   "tests/bootstrap.test.mjs": "install.sh: the bootstrap that hands over to it, on BSD userland",
   "tests/brainstorm-codex-walls.test.mjs": "Seatbelt confinement: the walls differ by platform",
   "tests/einstein-outcomes.test.mjs": "Seatbelt confinement: falsifier replay under sandbox-exec, its write, network and credential walls skipped off Darwin",

@@ -1,0 +1,1 @@
+- After the next `orbit update`, `orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]` runs a headless bug hunter over the static, records and open-BF sources in the seedling sandbox. It writes a proposed `PLAN.md` and one row in `<state>/bugbash/runs.jsonl`, and mints nothing. It runs only when you start it; there is nothing to opt out of.

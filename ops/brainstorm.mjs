@@ -10,9 +10,11 @@
 //   node brainstorm.mjs agent-guard              PreToolUse hook: a subagent may not ask for a worktree
 //   node brainstorm.mjs backlog-wt --main M --root R --topic T
 //       on Orbit's built-in backlog, cuts the session's backlog worktree and prints its path; else prints nothing
-//   node brainstorm.mjs edit-guard --allow P [--allow P2]
+//   node brainstorm.mjs edit-guard --allow P [--allow P2] [--open P3]
 //       PreToolUse hook (Edit|Write|MultiEdit|NotebookEdit): refuses a file path not directly in one of the allowed
-//       folders (symlinks resolved; as written, no folder beneath it and no .. step), and any file that is not a .md file
+//       folders (symlinks resolved; as written, no folder beneath it and no .. step), and any file that is not a .md file;
+//       --open names a folder the sandboxed shell writes any file in (a bugbash hunt's reproducers/ and evidence/,
+//       ops/bugbash.mjs), which a refusal points to
 //
 // The session has the open web, reads everything but credentials, and writes Markdown files in the ideas folder
 // only, by mechanism rather than by asking it nicely (the brief says the same in words). The same walls stand in
@@ -58,7 +60,11 @@
 // in the character classes both sandboxes compile; names without a dot, which nothing executes or imports, pass),
 // and the edit guard refuses the Claude edit tools any path that is not a .md file. Claude Code applies write globs
 // on macOS and skips them on Linux (its sandbox mounts concrete paths there); Codex applies deny globs on macOS and
-// warns that they are less portable elsewhere. The folder grants hold everywhere.
+// warns that they are less portable elsewhere. The folder grants hold everywhere. A bugbash hunt (ops/bugbash.mjs)
+// opens two folders of its run folder, reproducers/ and evidence/, to any file: its Markdown-only patterns then cover
+// files directly in the run folder and every other first-level folder (segmentsBeside), and only its sandboxed shell
+// writes files directly in those two, since the edit tools, outside the sandbox, still write only Markdown directly in
+// the run folder (the edit guard; editNestedDenyRules says why the deny rules alone cannot hold that).
 //
 // The backlog worktree. When the project's backlog is Orbit's built-in file backlog (backlog.cli is
 // ops/backlog_cli.mjs or a shim to it), every open first cuts, outside the sandbox, a chore/mint-brainstorm-<topic
@@ -283,7 +289,52 @@ export function seedlingServers(project = {}) {
  * case-insensitively, so the classes are lowercase and `-` leads each one (a trailing `-` is read as a range).
  * A name with no dot passes: nothing executes or imports one.
  */
-export const markdownOnlyDenies = (dir) => ['*.*[-a-ce-z0-9_]', '*.*[-a-ln-z0-9_]d', '*.*[-a-z0-9_]md'].map((p) => `${dir}/**/${p}`);
+const MARKDOWN_ONLY = ['*.*[-a-ce-z0-9_]', '*.*[-a-ln-z0-9_]d', '*.*[-a-z0-9_]md'];
+/**
+ * except: names of first-level folders of dir where any file may be written (a bugbash hunt's reproducers/ and
+ * evidence/, ops/bugbash.mjs). A deny wins over an allow beneath it in both sandboxes, so with an except the patterns
+ * are not recursive from dir: they cover files directly in dir and, beneath it, every first-level folder whose name
+ * segmentsBeside matches (every name but the excepted ones). Without one, the whole tree is Markdown-only, as before.
+ */
+export const markdownOnlyDenies = (dir, { except = [] } = {}) => (except.length
+  ? [...MARKDOWN_ONLY.map((p) => `${dir}/${p}`), ...segmentsBeside(except).flatMap((s) => MARKDOWN_ONLY.map((p) => `${dir}/${s}/**/${p}`))]
+  : MARKDOWN_ONLY.map((p) => `${dir}/**/${p}`));
+
+// The characters segmentsBeside tells apart: the Markdown-only classes' own, and `.` so a dot-folder is covered. A name
+// whose distinguishing character is outside them (`@x`, say) is not matched; it gains nothing an excepted folder does not
+// already grant, and the edit guard refuses it to the edit tools.
+const SEGMENT_CHARS = '-abcdefghijklmnopqrstuvwxyz0123456789_.';
+const charClass = (chars) => {
+  // `-` leads (a trailing one would read as a range); runs of three or more letters or digits become ranges
+  const rest = [...chars].filter((c) => c !== '-');
+  let out = chars.includes('-') ? '-' : '';
+  for (let i = 0; i < rest.length;) {
+    let j = i;
+    while (j + 1 < rest.length && /[a-z0-9]/.test(rest[j + 1]) && rest[j + 1].charCodeAt(0) === rest[j].charCodeAt(0) + 1 && /[a-z0-9]/.test(rest[i])) j++;
+    out += j - i >= 2 ? `${rest[i]}-${rest[j]}` : rest.slice(i, j + 1).join('');
+    i = j + 1;
+  }
+  return `[${out}]`;
+};
+
+/**
+ * Globs that together match one path segment of any name but the given ones (lower-case, in SEGMENT_CHARS), with no
+ * negated class, which neither sandbox's compiler is known to read: over a trie of the names, at each prefix, the prefix
+ * itself (unless it is one of the names) and the prefix followed by any character that leads to none of them.
+ */
+export function segmentsBeside(names) {
+  for (const n of names) if (!n || [...n].some((c) => !SEGMENT_CHARS.includes(c))) throw new Error(`cannot except folder name ${JSON.stringify(n)}`);
+  const out = [];
+  const walk = (prefix) => {
+    const next = [...new Set(names.filter((n) => n.length > prefix.length && n.startsWith(prefix)).map((n) => n[prefix.length]))].sort();
+    if (prefix && !names.includes(prefix)) out.push(prefix);
+    const others = [...SEGMENT_CHARS].filter((c) => !next.includes(c));
+    if (others.length) out.push(`${prefix}${charClass(others)}*`);
+    for (const c of next) walk(prefix + c);
+  };
+  walk('');
+  return out;
+}
 
 // Codex features that act outside its sandbox: connector apps (a database app can run SQL with
 // auto-approval), browser and computer control, and legacy sub-agents (a repo's .codex/agents roles may set
@@ -362,18 +413,19 @@ export function besideThePath(root, rel) {
  * it, the worktrees folder is not denied whole: every other worktree in it is, with everything in the backlog
  * worktree beside its backlog dir (its .git file among them). Outside the working directory and allowWrite nothing
  * is writable anyway: the denies keep it so whatever the defaults become. In each writable folder, every file that
- * is not a .md file is denied too (markdownOnlyDenies), and the credential files are denied to reads.
+ * is not a .md file is denied too (markdownOnlyDenies), and the credential files are denied to reads. open: names of
+ * folders directly in the ideas folder where any file may be written (a bugbash hunt's reproducers/ and evidence/).
  */
-export function sandboxFilesystem({ dir, main, wt, ideas, backlog = null, env = process.env, home = env.HOME || homedir() }) {
+export function sandboxFilesystem({ dir, main, wt, ideas, backlog = null, open = [], env = process.env, home = env.HOME || homedir() }) {
   const denyRead = credentialFiles({ env, home });
-  if (!backlog) return { allowWrite: [ideas], denyWrite: [...new Set([dir, wt, main]), ...markdownOnlyDenies(ideas)], denyRead };
+  if (!backlog) return { allowWrite: [ideas], denyWrite: [...new Set([dir, wt, main]), ...markdownOnlyDenies(ideas, { except: open })], denyRead };
   const inWt = relative(wt, backlog.worktree);
   const others = inWt.startsWith('..') ? [wt] : besideThePath(wt, inWt);
   return {
     allowWrite: [ideas, backlog.dir],
     denyWrite: [
       ...new Set([dir, main, ...others, ...besideThePath(backlog.worktree, relative(backlog.worktree, backlog.dir))]),
-      ...markdownOnlyDenies(ideas), ...markdownOnlyDenies(backlog.dir),
+      ...markdownOnlyDenies(ideas, { except: open }), ...markdownOnlyDenies(backlog.dir),
     ],
     denyRead,
   };
@@ -384,7 +436,13 @@ export function sandboxFilesystem({ dir, main, wt, ideas, backlog = null, env = 
 const editDenyRules = (p) => [`Edit(/${p})`, ...(p.includes('*') ? [] : [`Edit(/${p}/**)`])];
 // Beneath each writable folder, every path in a folder of its own: the edit tools write files directly in the folder
 // only (editAllowed says why), judged on the path as written, so no link swapped in later can carry a write elsewhere.
-const editNestedDenyRules = (f) => [...new Set([f, realish(f)])].map((d) => `Edit(/${d}/*/*)`);
+// Claude Code also gives its sandbox these Edit deny rules, so a folder's open folders (sandboxFilesystem) are left out
+// of them, one level deep, for the shell to write files directly in. The edit tools stay out of them all the same: the
+// edit guard refuses them there, and a launch with open folders keeps its permission check (ops/bugbash.mjs), which
+// resolves a folder swapped for a link to a path no allow rule covers.
+const editNestedDenyRules = (f, open = []) => [...new Set([f, realish(f)])].flatMap((d) => (open.length
+  ? [...segmentsBeside(open).map((s) => `Edit(/${d}/${s}/*)`), ...open.map((o) => `Edit(/${d}/${o}/*/*)`)]
+  : [`Edit(/${d}/*/*)`]));
 
 // A guard hook. `|| exit 2` refuses when the guard exits non-zero (only exit 2 blocks a tool, so a guard that crashes
 // or cannot load, exit 1, would let the call through); onFailure: 'block' also refuses when the guard times out or
@@ -400,13 +458,13 @@ const GUARD_TIMEOUT_SEC = 10;
  * guard. The edit guard's folders, the edit pre-approvals and the Edit deny rules all come from sandboxFilesystem's
  * lists, so the shell's walls and the edit tools' walls cannot drift apart.
  */
-export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, backlog = null, review = null, research = {}, env = process.env, home = env.HOME || homedir(), allow = [] }) {
+export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, backlog = null, open = [], review = null, research = {}, env = process.env, home = env.HOME || homedir(), allow = [] }) {
   const guard = (sub) => `node ${sq(join(ops, 'brainstorm.mjs'))} ${sub}`;
-  const filesystem = sandboxFilesystem({ dir, main, wt, ideas, backlog, env, home });
+  const filesystem = sandboxFilesystem({ dir, main, wt, ideas, backlog, open, env, home });
   const writable = filesystem.allowWrite;
   const hooks = [
     { matcher: 'Agent|Task', hooks: [guardHook(guard('agent-guard'))] },
-    { matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [guardHook(guard(`edit-guard ${writable.map((f) => `--allow ${sq(f)}`).join(' ')}`))] },
+    { matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [guardHook(guard(`edit-guard ${[...writable.map((f) => `--allow ${sq(f)}`), ...open.map((o) => `--open ${sq(join(ideas, o))}`)].join(' ')}`))] },
   ];
   return {
     sandbox: {
@@ -427,7 +485,7 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
       // A deny rule holds in every permission mode, yolo's included, and with hooks off: the credential files to the
       // Read tool, and the sandbox's denied write paths (the Markdown-only globs among them) to the edit tools, the
       // second barrier beside the edit guard on tools that do not run in the sandbox.
-      deny: [...filesystem.denyRead.map(readDenyRule), ...filesystem.denyWrite.flatMap(editDenyRules), ...writable.flatMap(editNestedDenyRules)],
+      deny: [...filesystem.denyRead.map(readDenyRule), ...filesystem.denyWrite.flatMap(editDenyRules), ...writable.flatMap((f) => editNestedDenyRules(f, f === ideas ? open : []))],
     },
     // A project's or user's disableAllHooks: true would otherwise turn both guards off, yolo or not.
     disableAllHooks: false,
@@ -439,12 +497,12 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
  * argv for claude (after the word claude). yolo adds the flag that removes prompts and drops no wall. review
  * ({ note, reviewer }): the session's socrates server.
  */
-export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env, deny = [], allow = [] }) {
+export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, open = [], yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env, deny = [], allow = [] }) {
   const mcp = Object.fromEntries(Object.entries(mcpServers({ main, ops, servers })).map(([k, v]) => [k, { type: 'stdio', ...v }]));
   mcp[GITHUB_READ] = { type: 'stdio', ...githubReadServer({ main, ops }) };
   if (review) mcp[SOCRATES] = { type: 'stdio', ...socratesServer({ main, ideas, ops, review }) };
   const research = researchServers({ ui, config: uiDesign });
-  const settings = claudeSettings({ dir, main, wt, ideas, ops, servers, backlog, review, research, env, allow });
+  const settings = claudeSettings({ dir, main, wt, ideas, ops, servers, backlog, open, review, research, env, allow });
   return [
     '-n', `brainstorm: ${topic}`, '--model', model, '--no-chrome',
     ...(resume ? ['--resume', resume] : session ? ['--session-id', session] : []),
@@ -531,12 +589,12 @@ export const codexLoginFiles = ({ env = process.env, home = env.HOME || homedir(
 const filesystemWord = (entries) => `{${entries.map(([path, mode]) => `${JSON.stringify(path)}=${JSON.stringify(mode)}`).join(',')}}`;
 
 /**
- * Codex's filesystem rules: the writable folders, their non-Markdown files denied, the session's temporary folder
- * (tmp, any file), the credential files denied.
+ * Codex's filesystem rules: the writable folders, their non-Markdown files denied (beside the ideas folder's open
+ * folders, sandboxFilesystem), the session's temporary folder (tmp, any file), the credential files denied.
  */
-export function codexFilesystem({ ideas, backlog = null, env = process.env, home = env.HOME || homedir(), tmp = null }) {
+export function codexFilesystem({ ideas, backlog = null, open = [], env = process.env, home = env.HOME || homedir(), tmp = null }) {
   const folders = backlog ? [ideas, backlog.dir] : [ideas];
-  const denies = [...new Set([...folders.flatMap(markdownOnlyDenies), ...credentialFiles({ env, home }).map((p) => p.replace(/^~\//, `${home}/`)), ...codexLoginFiles({ env, home })])];
+  const denies = [...new Set([...markdownOnlyDenies(ideas, { except: open }), ...(backlog ? markdownOnlyDenies(backlog.dir) : []), ...credentialFiles({ env, home }).map((p) => p.replace(/^~\//, `${home}/`)), ...codexLoginFiles({ env, home })])];
   return `{${[...folders, ...(tmp ? [tmp] : [])].map((f) => `${JSON.stringify(f)}="write"`).concat(denies.map((d) => `${JSON.stringify(d)}="deny"`)).join(',')}}`;
 }
 
@@ -545,7 +603,7 @@ export function codexFilesystem({ ideas, backlog = null, env = process.env, home
  * yolo changes nothing: the profile prompts for nothing (approvals are off), so there is no prompt to remove.
  * review ({ note, reviewer }): the session's socrates server. tmp: the session's temporary folder (seedlingTmp).
  */
-export function codexArgs({ main, dir = main, ideas, brief, names = [], configured = names, ops = OPS, servers = {}, backlog = null, yolo = false, resume = null, env = process.env, home = env.HOME || homedir(), review = null, ui = false, uiDesign = undefined, tmp = null }) {
+export function codexArgs({ main, dir = main, ideas, brief, names = [], configured = names, ops = OPS, servers = {}, backlog = null, open = [], yolo = false, resume = null, env = process.env, home = env.HOME || homedir(), review = null, ui = false, uiDesign = undefined, tmp = null }) {
   const toml = (v) => JSON.stringify(v);   // a JSON string is a TOML basic string
   const c = (kv) => ['-c', kv];
   const mcp = mcpServers({ main, ops, servers });
@@ -556,7 +614,7 @@ export function codexArgs({ main, dir = main, ideas, brief, names = [], configur
   return [
     ...c(`default_permissions=${toml(PROFILE)}`),
     ...c(`permissions.${PROFILE}.extends=":read-only"`),
-    ...c(`permissions.${PROFILE}.filesystem=${codexFilesystem({ ideas, backlog, home, tmp, env })}`),
+    ...c(`permissions.${PROFILE}.filesystem=${codexFilesystem({ ideas, backlog, open, home, tmp, env })}`),
     ...c(`permissions.${PROFILE}.network.enabled=true`),
     ...c('approval_policy="never"'),
     ...c('model_reasoning_effort="high"'),
@@ -974,11 +1032,14 @@ export const realish = resolvePath;
  * folder beneath the allowed one: the edit tools do not run in the sandbox, and the session's shell could swap such
  * a folder for a link to elsewhere between this judgement and the write (a symlinked file itself Claude Code's Write
  * and Edit refuse). The extension is judged on the path as written and on the resolved one (a symlink named x.md to a
- * file of another name is a way round, so both must end in .md).
+ * file of another name is a way round, so both must end in .md). open: the run folder's open folders (a bugbash hunt's
+ * reproducers/ and evidence/), named in a refusal only: the shell writes them, the edit tools never do.
  */
-export function editAllowed(target, { cwd = process.cwd(), allow = [] } = {}) {
+export function editAllowed(target, { cwd = process.cwd(), allow = [], open = [] } = {}) {
   if (typeof target !== 'string' || !target) return { ok: false, why: 'the edit names no file path to judge' };
   const places = allow.length > 1 ? "the idea note's folder and the backlog worktree's backlog folder, the only places" : "the idea note's folder, the only place";
+  // open folders are the sandboxed shell's (sandboxFilesystem): name them, so a refused edit there finds its one route
+  const shell = open.length ? ` Files in ${open.join(' and ')} are written with the shell, which the sandbox confines; the edit tools write Markdown directly in the run folder only.` : '';
   let real, direct;
   try {
     real = realish(target, cwd);
@@ -990,10 +1051,10 @@ export function editAllowed(target, { cwd = process.cwd(), allow = [] } = {}) {
     direct = !target.split(sep).includes('..') && allow.some((a, i) => dirname(real) === roots[i] && (written === roots[i] || written === resolve(a)));
   } catch { return { ok: false, why: 'cannot resolve the edit path safely' }; }
   if (!direct) {
-    return { ok: false, why: `${target} is not directly in ${places} this session writes: write a file directly in the folder, by a path with no .. step and no folder beneath it. Do not retry it another way.` };
+    return { ok: false, why: `${target} is not directly in ${places} this session writes: write a file directly in the folder, by a path with no .. step and no folder beneath it.${shell} Do not retry it with an edit tool.` };
   }
   if (!/\.md$/.test(basename(target)) || !/\.md$/.test(basename(real))) {
-    return { ok: false, why: `${target} is not a .md file: this session writes Markdown files only. Do not retry it another way.` };
+    return { ok: false, why: `${target} is not a .md file: this session writes Markdown files only.${shell} Do not retry it with an edit tool.` };
   }
   return { ok: true };
 }
@@ -1132,9 +1193,10 @@ if (isMain(import.meta.url)) {
     } catch (e) { console.error(`brainstorm backlog-wt: ${e.message}`); process.exit(1); }
   } else if (cmd === 'edit-guard') {
     const allow = rest.filter((_, i) => rest[i - 1] === '--allow');
+    const open = rest.filter((_, i) => rest[i - 1] === '--open');
     let input = null;
     try { input = JSON.parse(readFileSync(0, 'utf8') || 'null'); } catch { /* judged below: no path, refused */ }
-    const verdict = editAllowed(input?.tool_input?.file_path ?? input?.tool_input?.notebook_path, { cwd: input?.cwd || process.cwd(), allow });
+    const verdict = editAllowed(input?.tool_input?.file_path ?? input?.tool_input?.notebook_path, { cwd: input?.cwd || process.cwd(), allow, open });
     if (!verdict.ok) { console.error(`Brainstorm sandbox: ${verdict.why}`); process.exit(2); }
   } else if (cmd === 'model') {
     try { console.log(brainstormProject(loadProject(opt('--main') || process.cwd())).model); } catch { console.log(DEFAULT_MODEL); }

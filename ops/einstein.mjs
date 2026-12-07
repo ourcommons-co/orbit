@@ -26,13 +26,13 @@ const OPS = dirname(fileURLToPath(import.meta.url));
 
 // What a person watching the run sees: phase lines, the run folder's notes as they appear, an outcome line. Stdout
 // keeps its one JSON ledger row; this goes to stderr, so a scheduled job's log holds it too.
-const say = line => process.stderr.write(`${line}\n`);
-const HOST_NOTES = new Set(['BRIEF.md', 'AGENT.md']);
-const notesIn = dir => { try { return readdirSync(dir).filter(n => n.endsWith('.md') && !HOST_NOTES.has(n)).sort(); } catch { return []; } };
-const elapsed = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
+export const say = line => process.stderr.write(`${line}\n`);
+const HOST_NOTES = ['BRIEF.md', 'AGENT.md'];
+const notesIn = (dir, host = HOST_NOTES) => { try { return readdirSync(dir).filter(n => n.endsWith('.md') && !host.includes(n)).sort(); } catch { return []; } };
+export const elapsed = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
 
 /** The Ops page's live record: written whole while this process holds the run lock, removed before it releases it. */
-function publishLive(file, record) {
+export function publishLive(file, record) {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   renameSync(tmp, file);
@@ -49,17 +49,20 @@ export function outcomeLine(row, ms) {
   return `${row.outcome === 'skipped' ? '○' : '✗'} Einstein · ${row.outcome}${reason ? ` · ${reason}` : ''}${cost} · ${elapsed(ms)}`;
 }
 
-/** Print each note the investigator adds while the turn runs, a heartbeat every five minutes, then the full list. */
-async function watchNotes(runDir, t0, turn) {
-  const seen = new Set(notesIn(runDir));
-  const report = () => { for (const name of notesIn(runDir)) if (!seen.has(name)) { seen.add(name); say(`  note written: ${name}`); } };
+/**
+ * Print each note the investigator adds while the turn runs, a heartbeat every five minutes, then the full list.
+ * host: the host's own notes in the run folder, which are not reported.
+ */
+export async function watchNotes(runDir, t0, turn, { host = HOST_NOTES, doing = 'investigating' } = {}) {
+  const seen = new Set(notesIn(runDir, host));
+  const report = () => { for (const name of notesIn(runDir, host)) if (!seen.has(name)) { seen.add(name); say(`  note written: ${name}`); } };
   let watcher = null;
   try { watcher = watch(runDir, report); watcher.on('error', () => {}); } catch { /* the heartbeat and the final list still report */ }
-  const heartbeat = setInterval(() => { report(); say(`  still investigating · ${elapsed(Date.now() - t0)}`); }, 300000);
+  const heartbeat = setInterval(() => { report(); say(`  still ${doing} · ${elapsed(Date.now() - t0)}`); }, 300000);
   try { return await turn(); }
   finally {
     watcher?.close(); clearInterval(heartbeat); report();
-    say(`  notes: ${notesIn(runDir).join(', ') || 'none'}`);
+    say(`  notes: ${notesIn(runDir, host).join(', ') || 'none'}`);
   }
 }
 
@@ -74,11 +77,13 @@ export function readRuns(file) {
  * provider, so the one critique runs with that provider's login, which the sandboxed shell cannot read. The server
  * starts before the shortlist exists and refuses a call until it is written. tmp: a Codex run's own temporary folder
  * (seedlingTmp), which its profile writes and its shells' TMPDIR and TMPPREFIX name, as a Codex seedling's.
+ * The same launcher serves a bugbash hunt (ops/bugbash.mjs): topic names the session, review: null starts no Socrates
+ * server, and open names the run folder's folders where any file may be written (sandboxFilesystem).
  */
-export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budgetUsd, agentMinutes, socratesProfile = null, session, project, yolo, env = process.env, names = null, tmp = null }) {
+export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budgetUsd, agentMinutes, socratesProfile = null, session, project, yolo, env = process.env, names = null, tmp = null, topic = 'Einstein', review: reviewed, open = [] }) {
   const servers = project.servers ?? {};
-  const review = { note: join(runDir, 'SHORTLIST.md'), reviewer: otherProvider(provider), profile: socratesProfile };
-  const base = { topic: 'Einstein', dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, review, env };
+  const review = reviewed === undefined ? { note: join(runDir, 'SHORTLIST.md'), reviewer: otherProvider(provider), profile: socratesProfile } : reviewed;
+  const base = { topic, dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, review, env, open };
   let argv, inventory = null;
   if (provider === 'claude') {
     argv = claudeArgs({ ...base, model: project.model, allow: [`Write(/${runDir}/**)`] });
@@ -93,7 +98,7 @@ export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budge
 }
 
 /** Retain the whole process group until close; a cap or interrupt kills descendant critics as well. */
-function agentTurn(launch, env, signal) {
+export function agentTurn(launch, env, signal) {
   return new Promise(resolveTurn => {
     const child = spawn(launch.provider, launch.argv, { cwd: launch.cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '', failure = null, killTimer, deadline;
@@ -114,7 +119,8 @@ function agentTurn(launch, env, signal) {
   });
 }
 
-function resultOf(provider, turn) {
+/** A finished turn's outcome ({ outcome, reason } when it failed or was capped) and its Claude cost, or null. */
+export function resultOf(provider, turn) {
   let r = null;
   if (provider === 'claude') { try { r = JSON.parse(turn.stdout); } catch { /* nonzero exits may have no JSON */ } }
   const cost_usd = provider === 'claude' && Number.isFinite(r?.total_cost_usd) && r.total_cost_usd >= 0 ? r.total_cost_usd : null;
@@ -130,6 +136,47 @@ function resultOf(provider, turn) {
   if (failed) return { outcome: 'failed', reason: JSON.stringify(failed).slice(0, 1500), cost_usd: null };
   if (!events.some(e => e.type === 'item.completed' && e.item?.type === 'agent_message')) throw new Error('Codex returned no final message');
   return { cost_usd: null };
+}
+
+/**
+ * The agent's environment: the run's ideas folder, the worktree guard skipped (it works in no worktree), and every
+ * CHAIN_* and credential variable gone but github.com's token variables. The agent keeps those, as a seedling's does:
+ * it starts the GitHub door (github_read_mcp.mjs) with its own environment, and the door's gh may have no other login.
+ * Its shells still lose them (the sandbox's credential scrub, Codex's shell_environment_policy.exclude).
+ */
+export function agentEnv(env, { ideas }) {
+  const childEnv = { ...env, ORBIT_IDEAS: ideas, ORBIT_WORKTREE_GUARD_SKIP: '1', AGENT_SHARE: '1', ORBIT_SESSION_ROLE: 'scoping' };
+  for (const key of Object.keys(childEnv)) if (key.startsWith('CHAIN_') || (CREDENTIAL_VARS.includes(key) && !GITHUB_TOKEN_VARS.includes(key))) delete childEnv[key];
+  return childEnv;
+}
+
+/** `orbit chain headroom` for the provider: the reason it blocks, or null. A failed or unreadable reading throws. */
+export async function headroomBlock({ provider, main, env, signal }) {
+  const headroom = await agentTurn({ provider: 'orbit', argv: ['chain', 'headroom', '--json', '--provider', provider], cwd: main, timeoutMs: 30000 }, env, signal);
+  if (headroom.failure) throw new Error(headroom.failure);
+  const reading = JSON.parse(headroom.stdout);
+  if (!Array.isArray(reading.block)) throw new Error('headroom returned no block verdict');
+  if (reading.block.length || headroom.code === 1) return reading.block.map(b => b.detail || b.code).join('; ') || 'headroom blocked';
+  if (headroom.code !== 0) throw new Error(`headroom exited ${headroom.code}`);
+  return null;
+}
+
+/**
+ * A Codex launch checked before any model turn: Codex's MCP inventory under the launch's words, a rebuilt launch
+ * (rebuild(names)) that disables every server it reported, then the seedling's own preflight on those final words:
+ * the policy Codex reports must be the profile they define, with no sub-agent tools, and only the servers `allowed`
+ * accepts may start. Any other answer throws, so the model never starts.
+ */
+export async function checkedCodexLaunch({ launch, rebuild, main, env, signal, allowed, phase = () => {} }) {
+  phase('checking the Codex MCP inventory');
+  const result = await agentTurn({ provider: 'codex', argv: [...launch.inventory, 'mcp', 'list', '--json'], cwd: main, timeoutMs: 60000 }, env, signal);
+  if (result.failure || result.code !== 0) throw new Error(`codex mcp list failed: ${result.failure || result.stderr || result.code}`);
+  const list = JSON.parse(result.stdout);
+  if (!Array.isArray(list)) throw new Error('Codex MCP inventory is not a list');
+  const checked = rebuild(list.filter(s => s.enabled !== false).map(s => s.name));
+  phase('checking the Codex policy');
+  codexPreflight({ config: checked.inventory, dir: main, env, allowed });
+  return checked;
 }
 
 export async function main(argv, { env = process.env } = {}) {
@@ -196,19 +243,11 @@ export async function main(argv, { env = process.env } = {}) {
       }
     }
     phase('checking headroom');
-    const headroom = await agentTurn({ provider: 'orbit', argv: ['chain', 'headroom', '--json', '--provider', row.provider], cwd: main, timeoutMs: 30000 }, env, cancellation.signal);
-    if (headroom.failure) throw new Error(headroom.failure);
-    const reading = JSON.parse(headroom.stdout);
-    if (!Array.isArray(reading.block)) throw new Error('headroom returned no block verdict');
-    if (reading.block.length || headroom.code === 1) { row.outcome = 'skipped'; row.reason = reading.block.map(b => b.detail || b.code).join('; ') || 'headroom blocked'; return 1; }
-    if (headroom.code !== 0) throw new Error(`headroom exited ${headroom.code}`);
+    const blocked = await headroomBlock({ provider: row.provider, main, env, signal: cancellation.signal });
+    if (blocked) { row.outcome = 'skipped'; row.reason = blocked; return 1; }
     mkdirSync(pool, { recursive: true }); mkdirSync(runDir, { mode: 0o700 });
     writeFileSync(join(runDir, 'BRIEF.md'), brief, { flag: 'wx', mode: 0o600 });
-    const childEnv = { ...env, ORBIT_IDEAS: dirname(pool), ORBIT_WORKTREE_GUARD_SKIP: '1', AGENT_SHARE: '1', ORBIT_SESSION_ROLE: 'scoping' };
-    // The agent keeps github.com's token variables, as a seedling's does: it starts the GitHub door (github_read_mcp.mjs)
-    // with its own environment, and the door's gh may have no other login. Its shells still lose them (the sandbox's
-    // credential scrub, Codex's shell_environment_policy.exclude); every other credential variable goes here.
-    for (const key of Object.keys(childEnv)) if (key.startsWith('CHAIN_') || (CREDENTIAL_VARS.includes(key) && !GITHUB_TOKEN_VARS.includes(key))) delete childEnv[key];
+    const childEnv = agentEnv(env, { ideas: dirname(pool) });
     const args = launch ? launch.argv.slice(0, -1) : ['exec', '--json', '-C', main];
     routed = options.scheduled ? prepareUnattended({ dir: main, run: id, role: 'investigate',
       fixed: { harness: row.provider, model: project.model ?? null, effort: null }, args,
@@ -221,21 +260,8 @@ export async function main(argv, { env = process.env } = {}) {
       launch = buildLaunch(routed.env);
     }
     if (launch.inventory) {
-      phase('checking the Codex MCP inventory');
-      const inventory = async config => {
-        const result = await agentTurn({ provider: 'codex', argv: [...config, 'mcp', 'list', '--json'], cwd: main, timeoutMs: 60000 }, routed.env, cancellation.signal);
-        if (result.failure || result.code !== 0) throw new Error(`codex mcp list failed: ${result.failure || result.stderr || result.code}`);
-        const list = JSON.parse(result.stdout);
-        if (!Array.isArray(list)) throw new Error('Codex MCP inventory is not a list');
-        return list;
-      };
-      const initial = await inventory(launch.inventory);
-      const checked = buildLaunch(routed.env, initial.filter(s => s.enabled !== false).map(s => s.name));
-      // The seedling's own preflight, on the words the run will start under: the policy Codex reports must be the
-      // profile those words define, with no sub-agent tools, and only known MCP servers may start.
-      phase('checking the Codex policy');
-      codexPreflight({ config: checked.inventory, dir: main, env: routed.env, allowed: brainstormServers({ main, servers: project.servers }) });
-      launch = checked;
+      launch = await checkedCodexLaunch({ launch, rebuild: names => buildLaunch(routed.env, names), main, env: routed.env, signal: cancellation.signal,
+        allowed: brainstormServers({ main, servers: project.servers }), phase });
     }
     phase('investigating');
     const prompt = launch.argv.at(-1);
