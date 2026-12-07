@@ -507,7 +507,7 @@ A drain's id is its initiative's id in lower case, so the same command always fi
 
 | File | What it holds |
 |---|---|
-| `drain.json` | `id`, `initiative`, `grant` and `grant_sha256`, `limits` (workers, provider, profile, budget_usd, wall_clock_hours, hard), `started`, `started_by` (`pm` for an interactive PM session, else `operator`; kept on resume), `resumed` (each later start), `ticks` and `last_tick` (the heartbeat: a running loop moves them each minute), `ended`, `ended_by`, the loop's `pid` while it runs, `phases` (the [phase stash](#the-phase-stash)), `member_prs` (durable map of PR number to `{ pr, task, branch, head_sha, base_sha, url, state, tier, recorded_at }` for the [High-tier seat hold](#high-tier-independent-seat-hold)) and `projected_plans` ([in shadow](#the-projected-plans)); `inbox`: run to `{ tip, worker }`, the base each run was last told about and the worker messages already logged |
+| `drain.json` | `id`, `initiative`, `grant` and `grant_sha256`, `limits` (workers, provider, profile, budget_usd, wall_clock_hours, hard), `base_sha` (the base commit at the drain's first start, kept on resume), `ended_base_sha` (the base commit when the drain ended), `started`, `started_by` (`pm` for an interactive PM session, else `operator`; kept on resume), `resumed` (each later start), `ticks` and `last_tick` (the heartbeat: a running loop moves them each minute), `ended`, `ended_by`, the loop's `pid` while it runs, `phases` (the [phase stash](#the-phase-stash)), `member_prs` (durable map of PR number to `{ pr, task, branch, head_sha, base_sha, url, state, tier, recorded_at }` for the [High-tier seat hold](#high-tier-independent-seat-hold)) and `projected_plans` ([in shadow](#the-projected-plans)); `inbox`: run to `{ tip, worker }`, the base each run was last told about and the worker messages already logged |
 | `authorisation.md` | the grant as it stood when the drain started or last resumed |
 | `attempts.jsonl` | one row per launch: `task`, `attempt` (1 or 2), `at`, `provider`, `profile` (when pinned), `base_sha`, `run`, `run_dir`, `worktree`, `branch`, `outcome`, and `ended`, `exit_code` and `report_back` ([the state record](#the-state-record)) once the run is over |
 | `log.jsonl` | append-only events: `start`, `resume`, `prelaunch`, `launched`, `refused`, `outcome`, `hold`, `hold-cleared`, `limit-warning`, `stop`, `sync-failed`, `unsure`, `inbox`, `inbox-failed`, `gates-check`, `pinned_no_lander`, `seat-started`, `seat-failed`, `seat-disable-auto`, `seat_rejected`, `seat_unavailable`, `seat_bypassed`, `end`. A `launched` row carries `replan`, the changed inputs, when `orbit plan validate` said `replan-required` |
@@ -516,6 +516,7 @@ A drain's id is its initiative's id in lower case, so the same command always fi
 | `plans/<task>-<attempt>.json` | the plan that dispatch creates unless its worktree has one |
 | `STOP` | the operator's: see below |
 | `REPORT.md`, `report.json` | written as each attempt settles and when the loop ends; `live` marks a running snapshot |
+| `integration-review.json`, `integration-review.md`, `integration-review.log` | post-drain integration review record, its Markdown companion and detached trigger log ([After the end](#after-the-end)) |
 
 An attempt's `outcome` is `launching` (the row is written before the dispatch starts), then `live`, then `landed`
 or `ended`; `refused` and `not-launched` are launches that started no run and count as no attempt.
@@ -728,12 +729,29 @@ base and there is no report):
   daily|weekly`), it starts `einstein outcomes --replay` in the background, which re-runs each Einstein proposal's
   falsifier under containment into its run's `OUTCOMES.md` (docs/EINSTEIN.md, "Falsifier replay"), and appends a line
   to `<state>/einstein/drain-end.log`, which then takes the replay's output. With the schedule off nothing starts;
-  `orbit einstein schedule off` opts a project out.
+  `orbit einstein schedule off` opts a project out;
+- when the independent seat is on (`router.seat.enabled: true` in the main checkout's `.orbit/config.json`) and **two
+  or more members were landed by this drain** (tasks already `DONE` before the drain started do not count), it starts
+  one detached **post-drain integration review** (`ops/drain_integration_review.mjs`, built on `orbit router seat run
+  --range`) and logs its start to `<state>/drain/<id>/integration-review.log`. The review inspects the combined change
+  from `base_sha` (recorded at the drain's first start) to the base commit at the drain's end, restricted strictly to
+  the landed members' merge commits (excluding unrelated commits that landed in between), on a read-only reviewer from
+  a provider other than the majority of those members' authors, under the seat's spend, time, concurrency and load-slot
+  caps ([ROUTER.md](ROUTER.md#independent-seat)). It is report-only (holds nothing) and visible to the PM: it writes
+  `<state>/drain/<id>/integration-review.json` and `integration-review.md` (verdict `clean`, `findings`, or
+  `unavailable`, range, reviewer, findings with deterministic `IR-<12-hex>` identifiers and the landed `member_prs`
+  each finding touches), records `unavailable` with its reason whenever it cannot run (failed reviewer, missing base
+  commit, no eligible cross-provider reviewer, cap hit), and returns the first record when asked again for the same
+  range. `orbit pm status --json` surfaces finished reviews with findings under Needs you (`integration-review`) and
+  unavailable or unreadable reviews as a separate `low` item (`integration-review-unavailable`; [PM.md](PM.md)). With
+  `router.seat.enabled` off (`false` or unset, the default), fewer than two members landed by this drain, or
+  `ended_by: signal`, nothing starts; setting `"router": { "seat": { "enabled": false } }` (or leaving `router.seat`
+  unset) in the main checkout's `.orbit/config.json` opts a project out.
 
-A signal starts nothing, since it is the restart path: run the command again, and the replay starts when that loop
-ends. The replay is detached, so it never holds the end up or changes the exit code or the report; one that cannot
-start is a line on stderr. It refuses while an Einstein run is live (it shares Einstein's `live.lock`), which shows in
-that log. The trigger is a convenience: tasks also close outside drains, and the replay can always be run by hand.
+A signal starts nothing, since it is the restart path: run the command again, and any follow-on starts when that loop
+ends. Both the replay and the integration review are detached, so neither holds the end up or changes the exit code or
+the report; one that cannot start is a line on stderr. The replay refuses while an Einstein run is live (it shares
+Einstein's `live.lock`), which shows in its log. Both triggers are conveniences and can also be run by hand.
 
 ## In Ops
 
@@ -773,6 +791,7 @@ Tests: `tests/drain.test.mjs` (order, the cap, spacing, resume, the retry and th
 `tests/drain-report-back.test.mjs` (the state record, its plan status and the report),
 `tests/drain-pm-socrates-gate.test.mjs` (PM default pre-drain Socrates gate, `.orbit/pm/critique/` discovery, stale/same-family/`--skip-socrates` refusals and `started_by` resume semantics),
 `tests/drain-seat-hold.test.mjs` (High-tier drain seat hold across rule guard, durable membership, `--disable-auto`, `orbit land` `seat-hold`, `seat_rejected`/`seat_unavailable`/`seat_bypassed` reporting and `orbit pm status --json`),
+`tests/drain-integration-review.test.mjs` (post-drain integration review trigger rules, restricted merge-commit range, cross-provider majority pairing, record/idempotency/failure modes and `orbit pm status` reporting),
 `tests/plan-select.test.mjs` (the projected plans and their replay) and
 `tests/drain-view.test.mjs` (the Ops view over a real drain's files, and STOP from it). Each
 runs the command as a child process on a scratch repository, with stubs on PATH for `orbit dispatch`,

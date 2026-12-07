@@ -56,7 +56,7 @@ import { runManagedChild, managedChildText } from '../lib/router/managed-child.m
 import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { severityText } from '../lib/router/severity.mjs';
 import { severity } from './router_severity.mjs';
-import { redactSeatResult, runSeat, seatText } from '../lib/router/seat.mjs';
+import { integrationReviewText, redactSeatResult, runSeat, runSeatRange, seatText } from '../lib/router/seat.mjs';
 import { pollSeat, pollText, watchSeat } from '../lib/router/seat-trigger.mjs';
 
 const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> [--ledger-cached] [--harness <h>] [--boundary manual|headless|batch-plan|child] [--input <child-contract.json>] [--session <id>] [--declare <field>=<value>]... [--tool <name>]... [--permission <name>]... [--dispatch <file.json>]
@@ -71,6 +71,7 @@ const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> 
        orbit router report [--since <days>] [--fresh] [--json]
        orbit router severity <base> <head> [--task <id>]... [--json]
        orbit router seat run <pr> [--task <id>]... [--author <harness>] [--reviewer <harness>] [--no-load-slot] [--json]
+       orbit router seat run --range <base>..<head> [--commit <sha>]... [--author <harness>]... [--member <json>]... [--drain <id>] [--initiative <id>] [--out <file>] [--reviewer <harness>] [--no-load-slot] [--json]
        orbit router seat poll [--no-load-slot] [--json]
        orbit router seat watch [--once] [--interval <seconds>] [--no-load-slot] [--json]
        orbit router gate record <G1..G7> pass|fail|inconclusive --evidence <ref> --expires <date> [--surface <s>]
@@ -457,13 +458,56 @@ async function seat(verb, rest, { env, cwd, out, err, now }) {
         allowPositionals: true,
         options: {
           task: many,
-          author: string,
+          author: many,
           reviewer: string,
+          range: string,
+          commit: many,
+          member: many,
+          drain: string,
+          initiative: string,
+          out: string,
           'no-load-slot': { type: 'boolean' },
           json: { type: 'boolean' },
         },
       }));
     } catch (e) { err(`router: ${e.message}\n${USAGE}\n`); return 2; }
+    if (values.range !== undefined) {
+      if (positionals.length !== 0 || (values.task ?? []).length > 0) return usage();
+      if (values.range.includes('...')) return usage();
+      const parts = values.range.split('..');
+      if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) return usage();
+      const [baseSha, headSha] = parts.map((p) => p.trim());
+      const members = [];
+      for (const rawMember of values.member ?? []) {
+        let parsed;
+        try { parsed = JSON.parse(rawMember); } catch (e) { err(`orbit router seat: --member must be valid JSON (${e.message})\n`); return 2; }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { err('orbit router seat: --member must be a JSON object\n'); return 2; }
+        members.push(parsed);
+      }
+      try {
+        const result = await runSeatRange({
+          cwd,
+          env,
+          now,
+          baseSha,
+          headSha,
+          commits: values.commit ?? [],
+          members,
+          authors: values.author ?? [],
+          drainId: values.drain ?? null,
+          initiative: values.initiative ?? null,
+          outFile: values.out ?? null,
+          requestedReviewer: values.reviewer ?? null,
+          useLoadSlot: values['no-load-slot'] ? false : null,
+        });
+        out(values.json
+          ? `${JSON.stringify({ ...result.record, file: result.file, markdown_file: result.markdownFile, cached: result.cached }, null, 2)}\n`
+          : integrationReviewText(result.record, { file: result.file, cached: result.cached }));
+        return 0;
+      } catch (e) { err(`orbit router seat: ${e.message}\n`); return 2; }
+    }
+    if (values.commit?.length || values.member?.length || values.drain || values.initiative || values.out) return usage();
+    if ((values.author ?? []).length > 1) return usage();
     if (positionals.length !== 1) return usage();
     const rawPr = positionals[0].replace(/^#/, '');
     if (!/^[1-9]\d*$/.test(rawPr)) return usage();
@@ -474,7 +518,7 @@ async function seat(verb, rest, { env, cwd, out, err, now }) {
         env,
         now,
         tasks: values.task ?? [],
-        authorHarness: values.author ?? null,
+        authorHarness: values.author?.[0] ?? null,
         requestedReviewer: values.reviewer ?? null,
         useLoadSlot: values['no-load-slot'] ? false : null,
       });

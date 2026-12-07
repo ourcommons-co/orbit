@@ -906,6 +906,8 @@ held High-tier drain verdicts are surfaced to the operator through the drain rep
   `orbit load run --priority side` when `useLoadSlot` is `true` (default), while Routine, cached and preflight-unavailable
   checks skip the load slot.
 
+- **Range mode (post-drain integration review).** `orbit router seat run --range <base>..<head> [--commit <sha>]... [--author <harness>]... [--member <json>]... [--drain <id>] [--initiative <id>] [--out <file>] [--reviewer <harness>] [--no-load-slot] [--json]` reuses the seat's cross-provider reviewer pairing, read-only snapshot, load-slot handoff, and spend/time/concurrency caps to review a combined range restricted to the landed members' merge commits on a provider other than the majority of those members' authors. Unlike per-PR seat records (which stay hidden under `.orbit/router/seat/`), post-drain integration reviews are report-only and visible to the PM, writing `<state>/drain/<id>/integration-review.json` and `.md` with deterministic `IR-<12-hex>` finding identifiers and `member_prs` ([DRAIN.md](DRAIN.md#after-the-end)).
+
 ## Persisted assignments: select, revalidate, revise
 `resolveStage(plan, stage, ctx)` in `lib/router/assignments.mjs` decides one stage of a stored durable plan
 ([routing extension v1](DURABLE-PLAN.md#routing-reference-extension-v1-d3)) with S1's `route` and returns the decision
