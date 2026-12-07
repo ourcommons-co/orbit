@@ -3,8 +3,8 @@ id: T-MXAB57HOVOLK
 title: "Research a bug-hunt and triage method for Orbit's bugbash: hunt practices per source, a triage rubric and false-positive controls"
 type: RS
 status: TODO
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: docs
 points: 3
 depends_on: []
@@ -13,24 +13,28 @@ created: 2026-12-05
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-05-bugbash-feature.md", session: f2a80755-2045-4bf2-957c-0503a11d4537 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/bugbash-method.md has `## Hunt practices` with one subsection per v1 source (static repo scan; records and signals; runtime browser on a web app; runtime CLI/API probing), each giving the practices a hunter follows, what evidence a finding from that source must carry, and the Orbit inputs it reads (for records: ops/einstein_scan.mjs, drain reports, CI runs, open and archived BF tasks). Every path and command it names exists as written. Its substance is reviewed in the pull request."
     check:
       command: "f=docs/research/bugbash-method.md; test -f $f && grep -q '^## Hunt practices' $f && grep -q 'einstein_scan.mjs' $f && test -f ops/einstein_scan.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/bugbash-method.md has `## Triage rubric`: reproducibility, severity (separate from impact and urgency, as the Seedling bug playbook keeps them), confidence, clustering by suspected cause, dedupe against open and archived tasks (the re-triage of already-open BF tasks included), and when a finding becomes an investigation (RS) task instead of a BF. It defines what an adequate reproducer and expectation source are, and what the cross-check agent must confirm. Its substance is reviewed in the pull request."
     check:
       command: "f=docs/research/bugbash-method.md; test -f $f && grep -q '^## Triage rubric' $f && grep -qi 'expectation source' $f && grep -qi 'cross-check' $f"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/bugbash-method.md has `## False positives` and `## Escalation evidence`, citing at least five non-repository external primary sources by URL (excluding internal `ourcommons-co/orbit` repository links): published evidence on LLM bug-finding precision and false-positive controls, and on whether a stronger model rescues a failed fix (conditional rescue, as docs/ROUTER.md 'Bounded recovery' and the routing spec's five cascade conditions frame it). Each source states its limits; 'none found' is recorded rather than invented. Bounded: stop at about ten sources, or once each section has two cited sources or a recorded none-found. Its substance is reviewed in the pull request."
     check:
       command: 'f=docs/research/bugbash-method.md; test -f "$f" && grep -q "^## False positives" "$f" && grep -q "^## Escalation evidence" "$f" && test $(grep -Eo ''https://[^ )">]+'' "$f" | grep -v ''ourcommons-co/orbit'' | wc -l) -ge 5'
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/bugbash-method.md ends with `## Verdict`: the numbered rules packs/bughunt.md must pin, the plan fields the format must require (T-MXAB580TM4RP), and a recommended default escalation ladder and per-bug and per-bash budgets drawn from lib/router/profiles.mjs (`PREFERENCES`, `RECOVERY`) for the drain policy (T-MXAB59JRSQSG). Its substance is reviewed in the pull request."
     check:
@@ -48,6 +52,7 @@ acceptance_criteria:
     check:
       command: "npm test"
       expected_exit: 0
+route: { class: ops, detail: "access: AC5 requires running ops/socrates.mjs panel (with antigravity on gemini-4-carbon-high), but this headless run executes under the isolated google-sub worker HOME where codex has no login, claude is logged out, and no Router activation file exists under HOME/.orbit/router/ naming a Carbon worker home. V1 draft docs/research/bugbash-method.md passes AC1-AC4; re-run AC5 from a session with operator-home Router activation and Codex/Claude logins (clearing or superseding the all-unavailable Pass 1 panel record), incorporate the critiques, un-route, mark AC5 and done, and open the PR." }
 ---
 
 Bounded research that gives the bugbash its method, as docs/research/einstein-method.md gives Einstein its own. The operator wants the hunt to be "a systematic approach" with "skills to load, practices to adopt (scanning the repo, triage, how to apply fixes, retry attempts, and router controls)". The bughunt pack, the plan format and the drain policy's default ladder are derived from this write-up.
