@@ -2,7 +2,7 @@
 id: T-MXAB59JRSQSG
 title: "Drain a bugbash initiative under its own policy: more attempts, an escalation ladder to the frontier model, then the operator"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -131,6 +131,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: consequential
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 20.146064, session: b31937e8-3b55-43a6-a3dc-27208942b195, usage: { input: 334, cache_creation: 512446, cache_read: 57801101, output: 224247 }, context_pct: 52.7 }
 ---
 
 The bash phase's policy. Today a drain continues a failed task once, then fails it (docs/DRAIN.md, 'Retry is its own rule'). The Router's controller hard-holds at two attempts across `recoveryDecision`, `drainPinnedRecoveryDecision`, and `beginAttempt` in `lib/router/attempts.mjs`, `isException` (`G5` `max_attempts === 2`) in `lib/router/modes.mjs`, and `completeWorker` in `ops/dispatch_headless.mjs`. So a policy block or a grant alone cannot enable the ladder; the controller and headless dispatch handoff must change, behind a scoped operator exception, alongside reproducer `todo` digest handling (`lib/router/completion.mjs`), landing enforcement (`plugin/lib/rule-guard.mjs`, `ops/land.mjs`), unknown-cost budget holds (`cost-unknown-budget-hold`), and per-rung rescue report metrics.

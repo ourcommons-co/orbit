@@ -887,7 +887,7 @@ export function completeWorker(runDir, run, brief, { code, signal, usage = null,
     const open = run.requested?.pinned === false;
     const forms = open ? readJson(join(runDir, 'briefs.json')) : null;
     if (open) handOver(run.worktree, session ?? run.session ?? null);
-    // A rung's brief carries its own recovery note: the next rung's replaces it, so each brief names one rung.
+    // A brief that already carries a recovery note has it replaced, never stacked.
     const fresh = text => `${String(text).split('\n\nBounded recovery: the predecessor has stopped.')[0]}${note}`;
     relaunch({ task: run.task, provider: open ? run.requested.harness : run.provider, dir: run.worktree, flags: open ? run.requested_flags ?? run.flags : run.flags,
       routerHarness: open, root: resolve(runDir, '..'), env, brief: fresh(forms?.[run.requested.harness] ?? brief),
