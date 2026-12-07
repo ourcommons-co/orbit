@@ -351,6 +351,27 @@ listed under Failed, with that detail, when STOP, a cap, an interruption or anot
 The report lists each failed task with its run folders and the route to record: `orbit backlog route <id> ops --detail "..."`. Without `--land-routes`, the loop writes
 only that report and does not edit the task file; a rerun never launches the task a third time.
 
+**The bugbash exception.** One kind of task is continued past one: a member of a bugbash initiative (an EN carrying a
+`bugbash:` policy block, minted by `orbit bugbash approve`) whose regression criterion is its pending reproducer, drained
+by that initiative's own drain, while the operator's bugbash exception for it is in force (`orbit router grant
+bugbash`, [BUGBASH.md](BUGBASH.md#bash)). Then the task is continued up the policy's ladder to its `maxAttempts`, each
+continuation on the next eligible rung with the earlier rungs' diagnostics, branch and pull request. Its limits:
+
+- The exception is the operator's, recorded at a terminal, at most 30 days, and shown `excepted`, never `pass`. A
+  withdrawn or expired exception, or the policy's own `exceptionExpires` passing, returns the task to two attempts at
+  its next rung, including in a restarted drain.
+- The climb stops, and the task goes to the operator, on a challenged or edited reproducer (`reproducer_challenged`,
+  `reproducer_altered`), an exhausted budget (`budget_exhausted`) or a rung whose cost is unknown
+  (`cost_unknown_budget_hold`). It is never relaunched past those.
+- A spent ladder fails the task with `bugbash_exhausted` and a failure packet, `packets/<task>.json` in the drain's
+  state folder, listing every rung: profile, failure class, pull request and cost.
+- An RS member, a re-triaged BF whose criteria do not name its reproducer, the same member in another drain, and
+  every ordinary initiative keep "continue once, then fail" unchanged.
+
+`--check` lists each bugbash member's current rung, the next rung's profile, attempts left and budget left; the
+report's `bugbash.rungs` (and `## Bugbash rungs` in REPORT.md) counts, per rung, attempts, landings, eligible
+failures, attempted escalations and verified rescues by the next rung.
+
 Pass `--land-routes` to authorize one backlog-only pull request for the drain. It carries twice-failed tasks
 and a task that failed once and was not continued. Before its first launch, a later start publishes an interrupted
 loop’s routes from the earlier report of the same initiative when that report has no `routes_pr` or

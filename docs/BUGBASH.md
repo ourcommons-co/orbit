@@ -10,8 +10,9 @@ Currently shipped:
 - `ops/bugbash_format.mjs` (pure plan parser, validator, and `validate` CLI)
 - `orbit bugbash hunt` (`ops/bugbash.mjs`, `ops/bugbash_brief.mjs`): the hunt over the static, records and open-BF sources ([Hunt](#hunt))
 - `orbit bugbash approve` (`ops/bugbash_approve.mjs`): the cross-check, the operator's review and the mint of the bugbash initiative ([Approve](#approve))
+- the bash: `orbit drain <EN>` over the minted initiative, under its bugbash policy and the operator's scoped exception (`orbit router grant bugbash`): more attempts, an escalation ladder, then the operator ([Bash](#bash))
 
-The runtime browser and CLI/API sources, bash drain escalation policy, and Ops entry are tracked as subsequent tasks in the bugbash initiative.
+The runtime browser and CLI/API sources and the Ops entry are tracked as subsequent tasks in the bugbash initiative.
 
 ## Pack and skill
 
@@ -218,6 +219,89 @@ the same branch, task ids and commit. Different edits are refused while an appro
 Write a reproducer to run from the repository root (reach the code through `process.cwd()`), as one self-contained
 file, and name its `reproducers/` path in its command. That is how both the replay and the pending test run it.
 
+## Bash
+
+```sh
+orbit router grant bugbash --initiative <EN> --max-attempts <n> --ladder <profile>... --reference <decision> --expires <date>
+orbit drain <EN> --provider auto [--check]
+```
+
+The bash is the approved initiative drained under its own policy (the `bugbash:` block, [TEMPLATES.md](TEMPLATES.md#the-bugbash-policy-block)).
+It is a scoped exception to two rules every other drain keeps: the two-attempt allowance and "cascades stay off"
+([ROUTER.md](ROUTER.md#bounded-recovery), [DRAIN.md](DRAIN.md#retry-is-its-own-rule)). The operator records it, from
+their own terminal (it refuses inside an agent session), for one initiative, with the ladder the policy names, at most
+`maxAttempts` (2 to 8, and no more than the ladder's rungs) and an expiry at most 30 days out. `orbit router grant show`
+prints it `excepted, not passed`: it is permission for an unproven experiment, not evidence that a higher rung rescues.
+A later record for the initiative replaces it at once; `orbit router grant withdraw bugbash <id>` ends it.
+
+### The ladder
+
+A member climbs only when every one of these holds, and each is read again before every rung, so a withdrawal reaches
+a running or restarted drain at its next rung:
+
+- it is a member (`depends_on`) of an open initiative with a usable `bugbash:` policy, and its criteria name its
+  pending reproducer (`node --test <test> && ! grep -q bugbash-pending <test>`). An RS member, or a re-triaged BF
+  whose criteria do not, keeps the ordinary two attempts;
+- it is launched by that initiative's own drain (`orbit drain <EN>`); a standalone dispatch or another drain keeps two;
+- the exception is current and its ladder is the policy's, and the policy's `exceptionExpires` has not passed.
+
+Then attempt *n* runs on the next rung of the ladder (the policy's `ladder`, else the project's `bugbash.ladder`,
+[CONFIG.md](CONFIG.md)) above the last one run, up to the lower of the two `maxAttempts`. Under `--provider auto` the
+rungs cross vendors as the ladder orders them. A rung whose profile the Router does not find eligible now (not
+activated, not ready, or not qualified for the task's consequence) is skipped without spending an attempt; the climb
+ends when no rung above is eligible. An explicit `--profile` keeps precedence: the ladder's attempts run on the pinned
+profile and nothing climbs. The drain schedules every rung, so its note, `STOP`, worker limit and budget apply to each.
+Each rung is told its place and given the earlier rungs' diagnostics, branch and pull request; its dispatch note
+carries the policy, `packs/implement-bugfix.md` and the systematic-debugging skill
+(`plugin/skills/systematic-debugging/SKILL.md`).
+
+### Stops
+
+The climb never escalates past these. The first three hold, as for any recovery; the rest go to the operator:
+
+- a live or uncertain predecessor, a closed or merged pull request, CI pending or unknown;
+- a failure that is not a verified implementation failure (infrastructure, requirements or access);
+- `reproducer-challenged`: a rung found the reproducer wrong and said so with evidence, recording its final state
+  (`orbit dispatch record`) with a `next_action` that starts `reproducer-challenged:`;
+- `reproducer-altered`: the test's assertion or the reproducer it runs changed beyond its pending marker;
+- `budget-exhausted` or `cost-unknown-budget-hold` (below);
+- the top eligible rung failed: the task fails with `bugbash_exhausted` and a failure packet,
+  `<state>/drain/<id>/packets/<task>.json`, listing every rung's profile, failure, pull request and cost.
+
+### Reproducer integrity and landing
+
+The independent completion check (`lib/router/completion.mjs`) runs a pending reproducer itself. Its digest is taken
+with the pending marker removed, plus the reproducer the test runs, so un-marking it keeps the digest and the check
+runs: a test still marked, or un-marked but not executed and passing (todo, skipped, failing), is a verified failure
+that may climb; a changed assertion or reproducer is `reproducer-altered`. Landing refuses, through the rule guard's
+`gh pr merge` and the lander's batches (`ops/land.mjs`), a head that closes a bugbash member, or touches its pending
+test, while that test is still marked, has a changed assertion or reproducer, or is not reached by the project's test
+command (its `package.json` `test` script, else `node --test`). The rule guard also runs the test on the head, in the
+worktree at that head, and requires it executed and passing; the lander takes the head's green `ci-ok`, whose run
+includes every changed test file. Both live in `plugin/lib/bugbash-reproducer.mjs`.
+
+### Budget
+
+Each rung reserves its `rungReserveUsd` in list-price dollars, checked before it launches:
+
+- the bug's spend plus the reserve must fit `budgetUsdPerBug`;
+- the bash's spend across every member, with each rung still running counted at its reserve, plus the reserve must fit
+  `budgetUsdPerBash`;
+- a rung on a paid profile must also fit the machine's paid allowance left (`lib/router/budget.mjs`: the US$25 daily
+  target and the US$75 ceiling stay in force, and its launch still reserves there).
+
+A rung's spend is its paid cost, else the list-price `cost_usd` its harness reported (Claude and Antigravity report it,
+subscriptions included). A rung that reported none, a Codex rung today, has no rate to price its tokens: the bug's next
+rung is held (`cost-unknown-budget-hold`) rather than counting it as $0, and the bash's total counts it at its
+reserve. So put an unpriced profile on the top rung. Neither stop escalates; both route to the operator.
+
+### Watching it
+
+`orbit drain <EN> --check` lists each member's current rung, the next rung's profile, attempts left and budget left
+(bug and bash), and what would stop it. The drain report's `bugbash.rungs` (`## Bugbash rungs` in REPORT.md) counts,
+for each rung: attempts, landings, verified failures eligible to climb, escalations attempted, and verified rescues by
+the next rung. That is how the experiment's rescue rate is measured.
+
 ## Plan format
 
 `ops/bugbash_format.mjs` exports `parsePlan(markdown)`, `validatePlan(plan, { now })`, and `formatPlan(plan)`, and exposes a CLI validator:
@@ -226,7 +310,7 @@ file, and name its `reproducers/` path in its command. That is how both the repl
 node ops/bugbash_format.mjs validate <PLAN.md> [--json]
 ```
 
-`validate` exits `0` when the plan is valid and `1` otherwise, printing every parse or validation failure on stderr (or `{ ok, errors }` JSON with `--json`). `validatePlan` is pure and reads no machine state; `orbit bugbash approve` checks the on-disk reproducer digests when it cross-checks ([Approve](#approve)). The checks against paid `remaining_usd` (`lib/router/budget.mjs`) and current profile readiness are not built yet: they belong to the bash drain policy, a later task.
+`validate` exits `0` when the plan is valid and `1` otherwise, printing every parse or validation failure on stderr (or `{ ok, errors }` JSON with `--json`). `validatePlan` is pure and reads no machine state; `orbit bugbash approve` checks the on-disk reproducer digests when it cross-checks ([Approve](#approve)). Paid `remaining_usd` (`lib/router/budget.mjs`) and current profile eligibility are checked by the bash at each rung ([Bash](#bash)), not at validation.
 
 ### Document layout
 
@@ -250,7 +334,7 @@ A `PLAN.md` file begins with YAML front matter (`--- ... ---`), followed by:
 | `policy.ladder` | Non-empty ordered list of Router profile ids; every id must exist in `PROFILES` and be absent from `RETIRED_PROFILES` in `lib/router/profiles.mjs` ([ROUTER.md](ROUTER.md)). |
 | `policy.rungReserveUsd` | Mapping from every id in `policy.ladder` to a positive finite list-price dollar reservation. |
 | `policy.budgetUsdPerBug` | Positive finite list-price dollars; must be at least the largest `rungReserveUsd` entry and at most `policy.budgetUsdPerBash`. |
-| `policy.budgetUsdPerBash` | Positive finite list-price dollars. If any rung runs on paid auth, it is to be bounded by the machine's paid `remaining_usd` in `lib/router/budget.mjs` (not yet checked; see `validate` above). |
+| `policy.budgetUsdPerBash` | Positive finite list-price dollars. A rung on paid auth must also fit the machine's paid `remaining_usd` in `lib/router/budget.mjs`, checked by the bash before it launches ([Bash](#bash)). |
 | `policy.exceptionExpires` | Valid ISO-8601 date or timestamp in the future (defaults to 7 days from approval, capped at 30 days). |
 
 ### Finding fields
