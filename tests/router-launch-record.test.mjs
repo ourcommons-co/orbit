@@ -47,9 +47,11 @@ async function headless(t, router, { spec = SPEC, env: extra = {}, task = true, 
 }
 
 test('Orbit selects practical automatic routing; machine-local activation is still required', () => {
-  // The severity lists are a review signal, no part of the routing selection (docs/ROUTER.md, "Severity tiers").
-  const { severity: _lists, ...routing } = JSON.parse(readFileSync(join(ROOT, '.orbit/config.json'), 'utf8')).router;
+  // The severity lists are a review signal and the seat an independent review hold, no part of the routing selection
+  // (docs/ROUTER.md, "Severity tiers"). Orbit holds its own High-tier pull requests for the seat (EN-MXD3VYB8VWEG).
+  const { severity: _lists, seat, ...routing } = JSON.parse(readFileSync(join(ROOT, '.orbit/config.json'), 'utf8')).router;
   assert.deepEqual(routing, { mode: 'automatic', policy: 'orbit-best-guess-v1' });
+  assert.deepEqual(seat, { enabled: true, maxBudgetUsd: 5, maxCostShare: 0.5, timeoutSeconds: 900 });
 });
 
 test('a headless launch records its boundary, phase, auth mode and tag, and its end the cache counters and the worker\'s confidence', async t => {

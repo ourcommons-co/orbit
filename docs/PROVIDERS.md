@@ -728,9 +728,12 @@ one file, walled or not.
 Unwalled dispatch on the same home still finds the sign-in. `agy -p /usage` under the home answered with the
 subscription's quota three ways: inside a wall that denies `/usr/bin/security` (agy logged "Failed to load stored
 token from keyring, falling back to file"), unwalled without the switch, and unwalled with it. Each loaded the file's
-token, the one whose expiry matched the new sign-in. The interactive resume tab (`_gemini_resume`, ops/agents.zsh)
-passes no switch and still reads the file, as the second check found. Where an unwalled run without the switch
-writes a refreshed token was not checked.
+token, the one whose expiry matched the new sign-in. Where an unwalled run without the switch writes a refreshed
+token was not checked, so the interactive resume tab (`_gemini_resume`, ops/agents.zsh) sets the switch too:
+`geminiResumePlan` (ops/router_dispatch_choice.mjs) reports `forceFileTokenStorage: true` for a subscription home
+holding a file-store refresh token (`fileStoreSignedIn`), and the tab then runs `agy --resume` with
+`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so an unwalled interactive refresh stays in the file store. An API-key home, or a
+subscription home without that sign-in, gets no switch.
 
 The token is a credential in a plain file, so `CREDENTIAL_FILES` (ops/brainstorm.mjs) denies
 `~/**/antigravity-oauth-token` to every sandboxed reader: seedlings, Aristotle, `--deny-credentials` reviews and the

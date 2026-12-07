@@ -125,7 +125,7 @@ release):
   Carbon's. When Carbon refuses or fails, the same tool call runs one fallback turn and writes
   `**Carbon did not run:** <reason>` as the first line after the critique's `# ...` title. If the fallback also fails,
   no critique is written and both reasons are returned.
-- **`orbit pm critique <note.md | EN-id>` (`ops/pm.mjs`):** with no `--reviewer`, runs the **parallel frontier panel**
+- **`orbit pm critique <note.md | initiative-id>` (`ops/pm.mjs`):** with no `--reviewer`, runs the **parallel frontier panel**
   (`ops/socrates.mjs panel`) by default, reporting `mode: "panel"`, `reviewers`, `reviewers_ran`, and `carbon_refusal`
   under `--json`. Pass `--reviewer antigravity|claude|codex` to run only that reviewer with no fallback, or `--single`
   for the single-reviewer Carbon-first-with-cross-family-fallback path (writing `**Carbon did not run:** <reason>` when

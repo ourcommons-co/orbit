@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { fixtureActivation, practicalFixture } from './helpers/practical-router.mjs';
@@ -13,6 +13,7 @@ import { activationFile } from '../lib/router/activation.mjs';
 import { appendGateRecord, gateRecord, gateStore } from '../lib/router/gates.mjs';
 import { POLICY_VERSION, PROFILES } from '../lib/router/profiles.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
+import { FILE_STORE } from '../lib/antigravity-adapter.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const ID = 'T-FIXTURE00001';
@@ -308,4 +309,52 @@ _gemini_resume ${JSON.stringify(worktree)} "Resume Gemini" "run-agy-1"
   const held = runResume(`printf 'AGENT\\tagy:1\\t\\t\\t\\t\\trunning\\nHOLD\\t%s\\tagy:1\\tcwd\\n' ${JSON.stringify(worktree)}`);
   assert.notEqual(held.status, 0);
   assert.doesNotMatch(held.stdout, /^TAB:/m);
+});
+
+test('a resumed agy tab keeps a file-store subscription home refreshing in the file store, and only that home', { skip: NO_ZSH }, t => {
+  const f = zshFixture(t);
+  const { root, dir } = routerProject(t, { mode: 'automatic', policy: POLICY_VERSION });
+  const { env, homes } = fixtureActivation(root, dir, { google: true, googleSub: true });
+  const session = '7fb910de-2a7a-4fa9-b31b-c6a114a267fd';
+  const worktree = join(dir, 'wt-agy-file-store');
+  mkdirSync(worktree, { recursive: true });
+  const record = (id, provider, workerHome, authMode) => {
+    const runDir = join(root, '.orbit', 'dispatch', id);
+    mkdirSync(runDir, { recursive: true });
+    const run = { id, task: ID, provider: 'antigravity', worktree, session, started: '2026-12-07T00:00:00Z',
+      launched: { harness: 'antigravity', model: 'gemini-4-neon-xhigh', effort: 'xhigh', model_provider: provider },
+      route: { workerHome, authMode } };
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify(run));
+    return run;
+  };
+  const sub = record('run-agy-sub', 'google-sub', homes['google-sub'], 'subscription');
+  const key = record('run-agy-key', 'google', homes.google, 'api-key');
+  const resume = id => f.run(`
+ORBIT_MAIN=${JSON.stringify(root)}
+_agent_holds() { true; }
+_agent_guard() { return 0; }
+_agent_tab() { print -r -- "TAB:$1|$2|$3|$4"; }
+_gemini_resume ${JSON.stringify(worktree)} "Resume Gemini" ${JSON.stringify(id)}
+`, { HOME: env.HOME, GEMINI_API_KEY: env.GEMINI_API_KEY, PATH: env.PATH });
+  const tab = id => {
+    const r = resume(id);
+    assert.equal(r.status, 0, r.stderr);
+    const line = r.stdout.split('\n').find(l => l.startsWith('TAB:'));
+    assert.ok(line, r.stdout);
+    assert.match(line, new RegExp(`agy --resume ${session}$`));
+    return line;
+  };
+
+  // A subscription home signed in through agy's file store: the plan says so and the tab carries the switch.
+  assert.equal(geminiResumePlan(root, sub, { env }).forceFileTokenStorage, true);
+  assert.match(tab('run-agy-sub'), / AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 /);
+
+  // An API-key home never gets it.
+  assert.equal(geminiResumePlan(root, key, { env }).forceFileTokenStorage, false);
+  assert.doesNotMatch(tab('run-agy-key'), /AGY_CLI_FORCE_FILE_TOKEN_STORAGE/);
+
+  // A subscription home without a file-store refresh token (signed in to the keychain, or not yet) gets no switch.
+  rmSync(join(homes['google-sub'], FILE_STORE.token));
+  assert.equal(geminiResumePlan(root, sub, { env }).forceFileTokenStorage, false);
+  assert.doesNotMatch(tab('run-agy-sub'), /AGY_CLI_FORCE_FILE_TOKEN_STORAGE/);
 });

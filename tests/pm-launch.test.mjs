@@ -26,11 +26,24 @@ status: TODO
 owner: agent
 stream: implement
 points: 1
-depends_on: []
+depends_on: [T-AAA111222333]
 created: 2026-11-28
 ---
 
 Fixture initiative specification.
+`);
+  writeFileSync(join(main, 'backlog', 't-aaa111222333.md'), `---
+id: T-AAA111222333
+title: Fixture member
+status: TODO
+owner: agent
+stream: implement
+points: 1
+depends_on: []
+created: 2026-11-28
+---
+
+Fixture member task.
 `);
   const bin = join(base, 'bin');
   mkdirSync(bin);
@@ -91,11 +104,24 @@ status: TODO
 owner: agent
 stream: implement
 points: 1
-depends_on: []
+depends_on: [T-AAA111222333]
 created: 2026-12-05
 ---
 
 Fixture initiative specification.
+`);
+  writeFileSync(join(main, 'backlog', 't-aaa111222333.md'), `---
+id: T-AAA111222333
+title: Fixture member
+status: TODO
+owner: agent
+stream: implement
+points: 1
+depends_on: []
+created: 2026-12-05
+---
+
+Fixture member task.
 `);
   const note = join(ideas, '2026-12-06-panel-default.md');
   writeFileSync(note, '# Panel default note\n\n## Architecture\nUses serial loops.\n');

@@ -81,7 +81,8 @@ function carbonFixture(t, { google = false, googleSub = true, activate = true, c
     ...(carbonFirst !== undefined ? { socrates: { carbonFirst } } : {}),
   };
   adoptFixture(main, { base: 'main', backlog: false, chain: false, adapter: false, extra });
-  writeFileSync(join(main, 'backlog', 'en-aaa111222333.md'), `---\nid: EN-AAA111222333\ntitle: Carbon fixture initiative\ntype: EN\nstatus: TODO\nowner: agent\nstream: implement\npoints: 1\ndepends_on: []\ncreated: 2026-12-05\n---\n\nFixture initiative specification.\n`);
+  writeFileSync(join(main, 'backlog', 'en-aaa111222333.md'), `---\nid: EN-AAA111222333\ntitle: Carbon fixture initiative\ntype: EN\nstatus: TODO\nowner: agent\nstream: implement\npoints: 1\ndepends_on: [T-AAA111222333]\ncreated: 2026-12-05\n---\n\nFixture initiative specification.\n`);
+  writeFileSync(join(main, 'backlog', 't-aaa111222333.md'), `---\nid: T-AAA111222333\ntitle: Carbon fixture member\nstatus: TODO\nowner: agent\nstream: implement\npoints: 1\ndepends_on: []\ncreated: 2026-12-05\n---\n\nFixture member task.\n`);
   writeFileSync(join(main, '.gitignore'), '.orbit/\n');
 
   const gitEnv = { ...withoutOrbitEnv(), HOME: home, PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, GIT_CONFIG_NOSYSTEM: '1' };
