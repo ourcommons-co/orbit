@@ -2,7 +2,7 @@
 id: EN-MXD3VYB8VWEG
 title: Accept non-EN initiative umbrellas in orbit pm critique, set file-store env in _gemini_resume, and enable router.seat
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
@@ -87,6 +87,9 @@ spec:
       - changelog.d/*.md
       - docs/PM.md
       - docs/SOCRATES.md
+      - tests/pm-launch.test.mjs
+      - tests/socrates-mcp-carbon.test.mjs
+      - tests/router-launch-record.test.mjs
     changes:
       - cli-surface
   capabilities:
@@ -96,6 +99,7 @@ spec:
     tier_hint: standard
   consequence: high
   complexity: ordinary
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 3.30733, session: a1caee75-b07d-406d-a8b4-0b3b7ae5f22d, usage: { input: 142, cache_creation: 141935, cache_read: 7746609, output: 31098 }, context_pct: 15.6 }
 ---
 
 Operator decision (2026-12-07): Approve the 3-step sequence — land one cohesive pre-Bugbash setup PR (`ops/pm.mjs` non-`EN-` initiative critique support, `ops/agents.zsh` `_gemini_resume` `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, and `.orbit/config.json` `router.seat.enabled: true`), then drain `T-MXAB5A9S9HAV` (*Bugbash*), then wrap and drain the Session Identity wave (`EN-MX5G8FBIK237` + 3 children).
@@ -121,4 +125,4 @@ Agent decision (2026-12-07, yolo): docs/PM.md and docs/SOCRATES.md also move to 
 Agent decision (2026-12-07, yolo): T-MX992IFWT8SY's closed decision log (backlog/t-mx992ifwt8sy.md:131) is left as written; this task's change supersedes it, as docs/PROVIDERS.md now says. Why: a DONE task's decisions record what was decided then, and the zsh layer still never spells the file-store path (the plan's `forceFileTokenStorage` carries a boolean), which was that decision's concern. Alternatives: edit the old decision line (rejected: rewrites a closed task's history); add a superseded-by note there (rejected: a second file to keep in step for no reader the docs do not already serve).
 Agent decision (2026-12-07, yolo): existing-file precedence is proven with a file named exactly like a task id, which `orbit pm critique` hands to Socrates as a note (Socrates refuses it as not Markdown) and writes no initiative record. Why: an id-shaped name cannot end in `.md` and still match TASK_ID, so the refusal is the observable outcome of the precedence. Alternatives: no precedence test (rejected: the criterion names it); stub Socrates (rejected: stubs the module under test's own path).
 Agent decision (2026-12-07, yolo): no Socrates panel rerun at execution (R-spg1). Why: the scope is the operator's approved, already-minted spec, and the panel applies to drafting it. Alternatives: run the panel on the diff (rejected: reviews code, not a spec, at paid cost); route for a panel (rejected: nothing in the spec is open).
-
+Agent decision (2026-12-07, yolo): the member-less `EN-AAA111222333` fixtures in tests/pm-launch.test.mjs and tests/socrates-mcp-carbon.test.mjs gain one member task, and tests/router-launch-record.test.mjs pins Orbit's new `router.seat` beside its routing selection. Why: the criterion refuses a 0-member umbrella, which those fixtures were, and the routing test pinned the whole `router` block. Alternatives: let a 0-member EN through (rejected: contradicts AC1); drop the routing assertion's exactness (rejected: loses the pin on routing).
