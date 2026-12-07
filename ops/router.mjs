@@ -83,6 +83,7 @@ const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> 
        orbit router grant bound --harness <h> --reference <ref>
        orbit router grant fallback --harness <h> --model <m> [--effort <e>] --role <r>... --consequence low|high --reference <ref> --expires <date>
        orbit router grant boundary --harness <h> --mechanism native|managed --build <v> --reference <probes section>
+       orbit router grant bugbash --initiative <EN> --max-attempts <n> --ladder <profile>... --reference <decision> --expires <date>
        orbit router grant show [--json]
        orbit router grant withdraw <kind> <id> --reference <why>`;
 const REQUEST_BOUNDARIES = ['manual', 'headless', 'batch-plan', 'child'];
@@ -399,6 +400,7 @@ const GRANT_FLAGS = Object.freeze({
   bound: { harness: string, reference: string },
   fallback: { harness: string, model: string, effort: string, role: many, consequence: string, reference: string, expires: string },
   boundary: { harness: string, mechanism: string, build: string, reference: string },
+  bugbash: { initiative: string, 'max-attempts': string, ladder: many, reference: string, expires: string },
 });
 
 const configText = (r) => `${r.harness}/${r.model}@${r.effort ?? 'default'}`;
@@ -410,6 +412,8 @@ const GRANT_TEXT = Object.freeze({
   bound: () => 'quota unknown is approved',
   fallback: (r) => `${configText(r)}: ${r.authority}; roles ${joined(r.roles)}; consequence ${r.consequence}; valid until ${r.valid_until}`,
   boundary: (r) => `${r.harness} ${r.mechanism} children on build ${r.build}: ${r.reference}`,
+  // Never `pass`: the ladder is the operator's scoped exception to the two-attempt allowance, an unproven experiment.
+  bugbash: (r) => `${r.initiative}: G5 excepted, not passed (bugbash ladder): up to ${r.maxAttempts} attempts on ${r.ladder.join(' > ')}; authorized by ${r.authorized_by} (${r.reference}); expires ${r.expires_at}`,
 });
 
 function showGrants(main, json, out) {
@@ -437,7 +441,7 @@ function grant(verb, rest, { env, cwd, out, err, now }) {
     if (session) throw new Error(`a grant is the operator's act: run orbit router grant from your own terminal, not inside an agent session (${session})`);
     if (verb !== 'withdraw') {
       const record = recordGrant(project(cwd), verb, values, { now });
-      out(`router: granted ${verb} ${record.id ?? record}${record.authority ? `, authority ${record.authority}` : ''}\n`);
+      out(`router: granted ${verb} ${record.id ?? record}${record.authority ? `, authority ${record.authority}` : ''}${record.verdict === 'excepted' ? `, excepted, not passed: expires ${record.expires_at}` : ''}\n`);
       return 0;
     }
     if (positionals.length !== 2 || !Object.hasOwn(KINDS, positionals[0])) return usage();

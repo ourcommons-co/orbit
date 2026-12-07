@@ -17,8 +17,11 @@ import { appendGateRecord, gateRecord } from '../lib/router/gates.mjs';
 import { boundaryCheck, characterize, eligibility } from '../lib/router/eligibility.mjs';
 import { driftCheck } from '../lib/router/drift.mjs';
 import { launchGuard, tupleHash, validFallback } from '../lib/router/fallback.mjs';
-import { BOUNDARY_EVIDENCE, KINDS, grantHistory, recordProblems, recordGrant, readStore, grantView, withdrawGrant } from '../lib/router/grants.mjs';
-import { inspect } from '../lib/router/modes.mjs';
+import { BOUNDARY_EVIDENCE, KINDS, bugbashException, grantHistory, recordProblems, recordGrant, readStore, grantView, withdrawGrant } from '../lib/router/grants.mjs';
+import { inspect, isException } from '../lib/router/modes.mjs';
+import { bugbashContext, completeAttempt } from '../lib/router/attempts.mjs';
+import { beginRouted, recoveryRoute } from '../ops/dispatch_headless.mjs';
+import { ladderProject } from './helpers/bugbash-ladder.mjs';
 import { STORES } from '../lib/router/request.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { actor } from './helpers/durable-plan-fixture.mjs';
@@ -43,6 +46,9 @@ const qualificationFlags = (c, over = {}) => {
   return [...config(c), ...Object.entries(flags).flatMap(([k, v]) => [`--${k}`, v])];
 };
 const qualify = (f, c, over) => granted(f, 'qualification', ...qualificationFlags(c, over));
+const WEEK = () => new Date(Date.now() + 7 * 86_400_000).toISOString();
+const bugbashFlags = (over = {}) => ['--initiative', over.initiative ?? 'EN-BUGBASHINIT1', '--max-attempts', over.max ?? '3', ...(over.ladder ?? ['sonnet-high', 'opus-high', 'astra-high']).flatMap((p) => ['--ladder', p]),
+  '--reference', over.reference ?? 'seedling 2026-12-05', '--expires', over.expires ?? WEEK()];
 const incumbent = (f, c) => granted(f, 'incumbent', ...config(c), '--reference', 'runs:today');
 const except = (f, c, role = 'implement') => granted(f, 'exception', ...config(c), '--role', role, '--reference', 'amendment:3');
 const stored = (f, name) => JSON.parse(readFileSync(join(f.stores, STORES[name].file), 'utf8'));
@@ -350,7 +356,8 @@ test('T48: a grant from an agent session is refused and writes nothing, for ever
     nothingWritten(f, JSON.stringify(session));
   }
   for (const verb of [['incumbent', ...config(OPUS), '--reference', 'r'], ['exception', ...config(OPUS), '--role', 'implement', '--reference', 'r'], ['bound', '--harness', 'codex', '--reference', 'r'],
-    ['fallback', ...config(OPUS), '--role', 'implement', '--consequence', 'low', '--reference', 'r', '--expires', FUTURE], ['boundary', '--harness', 'claude', '--mechanism', 'native', '--build', '1', '--reference', V2], ['withdraw', 'incumbent', 'incumbent-1', '--reference', 'r']]) {
+    ['fallback', ...config(OPUS), '--role', 'implement', '--consequence', 'low', '--reference', 'r', '--expires', FUTURE], ['boundary', '--harness', 'claude', '--mechanism', 'native', '--build', '1', '--reference', V2],
+    ['bugbash', ...bugbashFlags()], ['withdraw', 'incumbent', 'incumbent-1', '--reference', 'r']]) {
     const r = f.orbit(['router', 'grant', ...verb], { env: { CLAUDECODE: '1' } });
     assert.equal(r.status, 1, verb[0]);
     assert.match(r.stderr, /not inside an agent session/, verb[0]);
@@ -367,12 +374,14 @@ test('a missing field is refused by name and writes nothing, for every kind', (t
     bound: { flags: ['--harness', 'codex', '--reference', 'r'], names: ['harness', 'reference'] },
     fallback: { flags: [...config(OPUS), '--role', 'implement', '--consequence', 'low', '--reference', 'r', '--expires', FUTURE], names: ['harness', 'model', 'role', 'consequence', 'reference', 'expires'] },
     boundary: { flags: ['--harness', 'claude', '--mechanism', 'native', '--build', '1', '--reference', V2], names: ['harness', 'mechanism', 'build', 'reference'] },
+    bugbash: { flags: bugbashFlags(), names: ['initiative', 'max-attempts', 'ladder', 'reference', 'expires'] },
   };
   assert.deepEqual(Object.keys(required), Object.keys(KINDS));
   for (const [kind, { flags, names }] of Object.entries(required)) {
     for (const name of names) {
-      const at = flags.indexOf(`--${name}`);
-      const r = grant(f, kind, ...flags.slice(0, at), ...flags.slice(at + 2));
+      // Every use of the flag goes: a repeatable flag (bugbash's --ladder) is missing only when none is left.
+      const without = flags.filter((x, i) => x !== `--${name}` && flags[i - 1] !== `--${name}`);
+      const r = grant(f, kind, ...without);
       assert.equal(r.status, 1, `${kind} --${name}: ${r.stderr}`);
       assert.match(r.stderr, new RegExp(`--${name} is required`), `${kind} --${name}`);
       nothingWritten(f, `${kind} --${name}`);
@@ -835,4 +844,62 @@ test('reflection is optional like google, and settings naming the retired deepse
     assert.match(said, /DeepSeek is retired from Orbit/, args.join(' '));
   }
   assert.equal(existsSync(join(all.home, '.orbit', 'router', 'workers', 'deepseek')), false, 'no DeepSeek worker home is written');
+});
+
+// ── The bugbash exception (T-MXAB59JRSQSG; docs/BUGBASH.md, "Bash"): a scoped operator exception, excepted, never pass ──
+
+test('bugbash exception expires', (t) => {
+  const f = empty(t);
+  const r = granted(f, 'bugbash', ...bugbashFlags());
+  assert.match(r.stdout, /^router: granted bugbash bugbash-1, excepted, not passed: expires /);
+  const text = f.orbit(['router', 'grant', 'show']);
+  assert.match(text.stdout, /^bugbash bugbash-1 EN-BUGBASHINIT1: G5 excepted, not passed \(bugbash ladder\): up to 3 attempts on sonnet-high > opus-high > astra-high; authorized by operator \(seedling 2026-12-05\); expires /m);
+  const [record] = JSON.parse(f.orbit(['router', 'grant', 'show', '--json']).stdout).kinds.find((k) => k.kind === 'bugbash').records;
+  assert.deepEqual([record.record.verdict, record.record.surface, record.record.gate, record.current], ['excepted', 'bugbash', 'G5', true]);
+  assert.ok(isException('G5', record.record), 'the record is a G5 exception, so gateGaps checks its expiry');
+  // Its expiry ends it: past it, the ladder is closed and the shared two attempts are what remain.
+  const g = ladderProject(t);
+  const now = Date.now();
+  const ex = g.except({ expires: new Date(now + 3_600_000).toISOString() }, now);
+  assert.equal(bugbashException(g.main, 'EN-BUGBASHINIT1', { now }).in_force, true);
+  const later = now + 2 * 3_600_000;
+  const lapsed = bugbashException(g.main, 'EN-BUGBASHINIT1', { now: later });
+  assert.deepEqual([lapsed.in_force, lapsed.reason], [false, `bugbash exception ${ex.id} expired at ${ex.expires_at}`]);
+  const ctx = bugbashContext({ main: g.main, task: 'BF-BUGBASHBUG01', env: g.env, now: later });
+  assert.deepEqual([ctx.in_force, ctx.cap], [false, 2]);
+  // Scoped and short: more than 30 days, more attempts than rungs, or a retired or unknown profile are refused.
+  for (const [over, why] of [[{ expires: new Date(Date.now() + 40 * 86_400_000).toISOString() }, /more than 30 days away/], [{ max: '4' }, /more than the ladder's 3 rungs/],
+    [{ max: '1' }, /--max-attempts takes a whole number from 2 to 8/], [{ ladder: ['opus-high', 'pro-high'] }, /pro-high is not a current Router profile/], [{ initiative: 'not an id' }, /is not a task id/]]) {
+    const refused = grant(empty(t), 'bugbash', ...bugbashFlags(over));
+    assert.equal(refused.status, 1, JSON.stringify(over));
+    assert.match(refused.stderr, why);
+  }
+});
+
+test('withdrawn bugbash exception stops the next rung', (t) => {
+  // From the operator's terminal: a later record replaces the earlier at once, withdraw ends it; both keep their history.
+  const f = empty(t);
+  granted(f, 'bugbash', ...bugbashFlags());
+  granted(f, 'bugbash', ...bugbashFlags({ max: '2', reference: 'operator: fewer attempts' }));
+  assert.deepEqual(JSON.parse(readFileSync(join(f.stores, 'bugbash-exceptions.json'), 'utf8')).map((r) => [r.id, r.maxAttempts]), [['bugbash-2', 2]]);
+  granted(f, 'withdraw', 'bugbash', 'bugbash-2', '--reference', 'operator: stop the ladder');
+  assert.deepEqual(JSON.parse(readFileSync(join(f.stores, 'bugbash-exceptions.json'), 'utf8')), []);
+  assert.deepEqual(historyLines(f).map((l) => [l.action, l.id]), [['grant', 'bugbash-1'], ['grant', 'bugbash-2'], ['withdraw', 'bugbash-2']]);
+  // A drain climbing the ladder: two rungs failed, the exception is withdrawn, and the third rung does not start.
+  const g = ladderProject(t);
+  const ex = g.except();
+  const route = () => recoveryRoute({ main: g.main, task: 'BF-BUGBASHBUG01', artifact: g.artifact(), dir: g.wt, decision: g.decision, activation: g.activation, env: g.env, gatesFor: g.gatesFor });
+  for (const n of [1, 2]) {
+    const { decision } = route();
+    beginRouted({ main: g.main, task: 'BF-BUGBASHBUG01', artifact: g.artifact(), id: `r${n}`, choice: decision.choice, acceptance: g.acceptance, branch: 'fix', grant: 'grant', recovery: decision.recovery, rung: decision.bugbash?.rung ?? null, env: g.env });
+    completeAttempt({ main: g.main, artifact: g.artifact(), id: `r${n}`, failure: { verified: true, class: 'local-code-error' }, pending_ci: false, usage: { cost_usd: 1 } });
+  }
+  const allowed = route().decision;
+  assert.equal(allowed.recovery.rung, 3, 'rung 3 was allowed until the withdrawal');
+  g.withdraw(ex.id);
+  const after = route().decision;
+  assert.deepEqual([after.outcome, after.reasons[0].detail], ['held', 'two worker attempts used; operator report required']);
+  // The decision made before the withdrawal cannot start its rung either: the launch re-reads the exception.
+  assert.throws(() => beginRouted({ main: g.main, task: 'BF-BUGBASHBUG01', artifact: g.artifact(), id: 'r3', choice: allowed.choice, acceptance: g.acceptance, branch: 'fix', grant: 'grant', recovery: allowed.recovery, env: g.env }),
+    /two worker attempts used/);
 });

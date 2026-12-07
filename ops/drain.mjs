@@ -47,7 +47,10 @@
 // Retry eligibility is its own rule, apart from the hand-out rule (hand_out.mjs), which refuses the IN_PROGRESS,
 // IN_REVIEW and held states an unfinished attempt leaves: a task this drain launched, whose run ended without landing
 // and whose pull request is not open, is continued once in its worktree (the dispatch does that) and is failed after
-// a second such end. An open pull request is waited on and never relaunched.
+// a second such end. An open pull request is waited on and never relaunched. A member of a bugbash initiative under the
+// operator's current bugbash exception (docs/BUGBASH.md, "Bash") is continued up its ladder instead, to the policy's
+// maxAttempts, unless a reproducer challenge, an edited reproducer or its budget stops it: then it goes to the operator
+// with a failure packet (packets/<task>.json) listing every rung.
 //
 // Test knobs, read from the environment: ORBIT_DRAIN_TICK_SECONDS (60), ORBIT_DRAIN_SPACING_SECONDS (5),
 // ORBIT_DRAIN_PR_WAIT_MINUTES (90).
@@ -76,6 +79,8 @@ import { readLaunches } from '../lib/router/launch-log.mjs';
 import { readActivation, readActivationRecord } from '../lib/router/activation.mjs';
 import { budgetSummary } from '../lib/router/budget.mjs';
 import { POLICY_VERSION, profileById } from '../lib/router/profiles.mjs';
+import { bugbashContext, readAttempts, REPRODUCER_STOPS, rungMetrics, rungsOf } from '../lib/router/attempts.mjs';
+import { pendingCriterion } from '../plugin/lib/bugbash-reproducer.mjs';
 import { refusalText, refusedSkills } from '../lib/router/skill-refusals.mjs';
 import { appendEnvelope, changedUnder, INBOX_DELIVERY, mainMovedText, orbitNotice, planRevision, readInbox, WORKER_KINDS } from '../lib/inbox.mjs';
 import { ciState } from '../lib/status.mjs';
@@ -165,6 +170,33 @@ const PIN_LABEL = 'ready-to-land';
 // A readiness reason's front-matter field, for the code incomplete(<field>).
 const FIELD_OF = { readiness_unknown: 'acceptance_criteria', no_criteria: 'acceptance_criteria', kind_missing: 'kind', kind_unknown: 'kind', uncovered: 'covers', template_default: 'check', check_blank: 'check', exit_invalid: 'check' };
 
+/**
+ * A bugbash member's standing this tick (docs/BUGBASH.md, "Bash"), or null outside a bugbash initiative: from the
+ * Router's attempts on its last worktree and the ladder re-read now (lib/router/attempts.mjs bugbashContext), so a
+ * restarted drain sees a withdrawn exception at once. `cap` is the ladder's maxAttempts only while its exception is in
+ * force and the Router has recorded the rungs (a routed drain); otherwise two, as for every drain. `stop` is what ends
+ * the climb for the operator whatever the pull request shows: `reproducer_challenged` or `reproducer_altered`.
+ * `budgetStop` ends it only where a climb would come next: `budget_exhausted` or `cost_unknown_budget_hold`. `rungs`
+ * lists every rung run so far, for the failure packet. `drain` is this drain's id: the ladder is in force only in the
+ * initiative's own drain.
+ */
+export function bugbashState({ main, task, drain, worktree = null, env = process.env, now = Date.now() }) {
+  let state = null;
+  if (worktree) { try { state = readAttempts(main, `${resolve(worktree)}:${task}`); } catch { state = null; } }
+  let ctx;
+  try { ctx = bugbashContext({ main, task, state, now, env, drain }); } catch { ctx = null; }
+  if (!ctx) return null;
+  const attempts = state?.attempts ?? [], last = attempts.at(-1);
+  const cap = ctx.in_force && attempts.length ? ctx.cap : 2;
+  const stop = last?.state === 'stopped' && REPRODUCER_STOPS.includes(last.failure?.class)
+    ? { code: last.failure.class.replace(/-/g, '_'), detail: `rung ${rungsOf(state).at(-1)?.rung ?? attempts.length} (${rungsOf(state).at(-1)?.profile ?? 'unknown profile'}) ${last.failure.class === 'reproducer-challenged'
+      ? `challenged the reproducer: ${last.failure.evidence ?? 'no evidence recorded'}` : 'changed the reproducer beyond its pending marker'}; the climb stops and the operator decides` } : null;
+  const budgetStop = ctx.in_force && attempts.length < ctx.cap && ctx.budget && !ctx.budget.ok ? { code: ctx.budget.code.replace(/-/g, '_'), detail: ctx.budget.detail } : null;
+  return { initiative: ctx.initiative, in_force: ctx.in_force, exception: ctx.exception, expires_at: ctx.expires_at, policy: ctx.policy, ladder: ctx.ladder, cap, used: attempts.length,
+    live: ['launching', 'running'].includes(last?.state), rung: attempts.length, next: ctx.next, attempts_left: Math.max(0, cap - attempts.length),
+    budget: ctx.budget ? { reserve: ctx.budget.reserve, bug_left_usd: ctx.budget.bug_left_usd, bash_left_usd: ctx.budget.bash_left_usd } : null, stop, budgetStop, reasons: ctx.reasons, rungs: rungsOf(state) };
+}
+
 /** Why a task's fields stop a launch (ops/readiness.mjs): [{ code: 'incomplete(<field>)', detail }], [] when it may launch. */
 export const incompleteFields = (row, options) => readiness(row, options).reasons.map((r) => ({ code: `incomplete(${FIELD_OF[r.code] ?? r.code})`, detail: r.criterion == null ? r.detail : `${r.criterion}: ${r.detail}` }));
 
@@ -188,7 +220,7 @@ export const incompleteFields = (row, options) => readiness(row, options).reason
  */
 export function classify({ scope, rows, statusOf, attempts = [], holds = () => [], prs = { error: null, open: () => [] }, merged = () => null, refusals = () => 0,
   infrastructure = () => null, planHolds = () => null, seatHolds = () => null, quarantined = null, requireSpec = false, now = Date.now(), prWaitMs = DEFAULTS.prWaitMinutes * 60_000, rule = defaultHandOut, maxRefusals = DEFAULTS.refusals,
-  landing = { authority: null, running: false } } = {}) {
+  landing = { authority: null, running: false }, bugbash = () => null } = {}) {
   const ids = [...scope.members, ...scope.folded, ...(scope.kept ?? [])], inScope = new Set(ids);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const qMap = quarantined ? quarantineClosure(quarantined, rows) : new Map();
@@ -214,6 +246,12 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
     }
     const refused = refusals(id) >= maxRefusals
       ? [{ code: 'dispatch_refused', detail: `the dispatch refused it ${refusals(id)} times in a row: ${refusals.last?.(id) ?? 'no reason given'}` }] : null;
+    // A bugbash member (bugbashState): a rung the monitor handed on is running; a challenge, an edited reproducer or the
+    // budget stops the climb for the operator. Its attempts are the Router's rungs when it counts more than the drain's.
+    const bb = bugbash(id);
+    if (bb?.live) { set(id, 'running', [{ code: 'bugbash_rung_live', detail: `rung ${bb.rung} is running` }], { bugbash: bb }); continue; }
+    if (bb?.stop) { set(id, 'blocked', [{ code: bb.stop.code, detail: bb.stop.detail, route: 'operator' }], { step: 'bugbash', bugbash: bb }); continue; }
+    const cap = bb?.cap ?? 2, used = Math.max(mine.length, bb?.used ?? 0);
     if (mine.length) {
       const last = mine.at(-1), landedPr = merged(id);
       // Open by the list of open pull requests, or by its own branch's pull request when the list missed it.
@@ -269,7 +307,7 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
           continue;
         }
         // Option 3C hybrid auto-merge: if attempt 1 exited after queueing auto-merge and CI finished red, immediately retry in its worktree.
-        const failedPrs = !unread && mine.length < 2 ? open.filter((p) => p.ci === 'failure') : [];
+        const failedPrs = !unread && used < cap ? open.filter((p) => p.ci === 'failure') : [];
         if (failedPrs.length) {
           const stops = rule(row, { statusOf, holds: [] }).reasons.filter((r) => STOPS_RETRY.has(r.code));
           const fields = incompleteFields(row, { requireSpec });
@@ -277,6 +315,7 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
           else if (fields.length) set(id, 'blocked', fields, { step: 'fields', prs: open });
           else if (planHolds(id)) set(id, 'blocked', [planHolds(id)], { step: 'plan', prs: open });
           else if (refused) set(id, 'blocked', refused, { prs: open });
+          else if (bb?.budgetStop) set(id, 'blocked', [{ ...bb.budgetStop, route: 'operator' }], { step: 'bugbash', prs: open, bugbash: bb });
           else set(id, 'retry', [{ code: 'ci_failed', detail: `pull request ${failedPrs.map((p) => `#${p.number}`).join(', ')} failed CI: retrying in worktree` }], { prs: open });
           continue;
         }
@@ -288,13 +327,18 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
       // Its pull request merged and the base still holds the task open: the work landed without its closure.
       if (landedPr?.state === 'MERGED') { set(id, 'blocked', [{ code: 'merged_not_closed', detail: `pull request #${landedPr.number} merged but the task is ${row.status} on the base: it needs the operator` }]); continue; }
       if (last.paid_bound) { set(id, 'blocked', [{ code: 'paid_bound', detail: last.paid_bound_detail ?? 'Google paid allowance depleted' }]); continue; }
-      if (mine.length >= 2) { set(id, 'failed'); continue; }
+      if (used >= cap) {
+        if (bb?.in_force) set(id, 'failed', [{ code: 'bugbash_exhausted', detail: `${used} of ${cap} attempts ended without landing (${bb.rungs.map((r) => r.profile ?? '?').join(' > ') || 'no Router rungs recorded'}): the ladder is spent`, route: 'operator' }], { bugbash: bb });
+        else set(id, 'failed');
+        continue;
+      }
       const stops = rule(row, { statusOf, holds: [] }).reasons.filter((r) => STOPS_RETRY.has(r.code));
       const fields = incompleteFields(row, { requireSpec });
       if (stops.length) set(id, 'blocked', stops);
       else if (fields.length) set(id, 'blocked', fields, { step: 'fields' });
       else if (planHolds(id)) set(id, 'blocked', [planHolds(id)], { step: 'plan' });
       else if (refused) set(id, 'blocked', refused);
+      else if (bb?.budgetStop) set(id, 'blocked', [{ ...bb.budgetStop, route: 'operator' }], { step: 'bugbash', bugbash: bb });
       else set(id, 'retry');
       continue;
     }
@@ -305,6 +349,7 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
     else if (!verdict.free) set(id, 'held', verdict.reasons, { step: verdict.reasons.every((r) => r.code === 'unmet_dependencies') ? 'dependencies' : 'existence' });
     else if (planHolds(id)) set(id, 'blocked', [planHolds(id)], { step: 'plan' });
     else if (refused) set(id, 'blocked', refused);
+    else if (bb?.budgetStop) set(id, 'blocked', [{ ...bb.budgetStop, route: 'operator' }], { step: 'bugbash', bugbash: bb });
     else set(id, 'free');
   }
   // A task held back only by dependencies waits while each of them is in scope and can still land here.
@@ -591,7 +636,7 @@ const SEAT_NOTE_TERMS = {
   lander: 'The independent seat is enabled for this project: `orbit land` holds High-tier heads until the seat accepts that exact head. Pin `ready-to-land` as usual and exit; the drain runs the seat and escalates any rejected or unavailable head to the operator.',
 };
 
-export function noteFor({ drain, task, attempt, grantFile, projectNote = '', landing = null, seatEnabled = false, dependencies = [], previous = null, replan = [] }) {
+export function noteFor({ drain, task, attempt, grantFile, projectNote = '', landing = null, seatEnabled = false, dependencies = [], previous = null, replan = [], bugbash = null }) {
   const authority = authorityOf(landing), project = noteSection(projectNote, authority);
   const lines = [
     `Drain \`${drain.id}\` dispatched this task (${task}, attempt ${attempt}) for initiative ${drain.initiative}, unattended, under the operator's recorded grant \`${grantFile}\`.`,
@@ -600,13 +645,15 @@ export function noteFor({ drain, task, attempt, grantFile, projectNote = '', lan
     `Found work you mint in this session is stamped with this drain (ORBIT_DRAIN_ID=${drain.id}) and joins its scope once your pull request lands. Mint only work that this initiative needs; list anything else under Found work without minting it.`,
   ];
   if (project) lines.push('', project);
+  if (bugbash) lines.push('', ...bugbashNote(bugbash));
   if (dependencies.length) {
     lines.push('', 'Dependencies of this task that landed in this drain. Read each change before you build on it:');
     for (const d of dependencies) lines.push(`- ${d.id}: ${d.pr?.number ? `pull request #${d.pr.number}${d.pr.url ? ` (${d.pr.url})` : ''}` : 'landed; its pull request could not be read'}`);
   }
   if (previous) {
+    const left = bugbash ? Math.max(0, bugbash.cap - attempt) : 0;
     lines.push('', `An earlier run of this task by this drain ended without landing (run folder ${previous.run_dir ?? 'unknown'}, exit ${previous.exit_code ?? 'unknown'}).`,
-      'Continue its work in this worktree: read `git status` and `git log` first, and do not start over. This is the last attempt before the task is handed to the operator.');
+      `Continue its work in this worktree: read \`git status\` and \`git log\` first, and do not start over. ${left ? `This is attempt ${attempt} of ${bugbash.cap} on the bugbash ladder: ${left} more before the task is handed to the operator.` : 'This is the last attempt before the task is handed to the operator.'}`);
     if (previous.pr?.number) {
       if (previous.pr.ci === 'failure') {
         lines.push(`Its pull request #${previous.pr.number} is open with failing CI: inspect the failed checks (\`gh pr checks ${previous.pr.number}\`), fix the cause, push to this branch, and ensure auto-merge is queued (\`gh pr merge ${previous.pr.number} --auto --merge --delete-branch\`).`);
@@ -622,6 +669,28 @@ export function noteFor({ drain, task, attempt, grantFile, projectNote = '', lan
       'Reread each of them, then record the plan with `orbit plan update` and `"replan": true`. A second mismatch holds the task.');
   }
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * A bugbash member's lines in its dispatch note (docs/BUGBASH.md, "Bash"): the policy and whether its exception is in
+ * force, the bugfix pack and the systematic-debugging skill every rung loads, the pending reproducer rule, and what the
+ * earlier rungs left. `bugbash` is bugbashState's, with `test`, the pending reproducer the task's criterion names.
+ */
+export function bugbashNote(bugbash) {
+  const p = bugbash.policy ?? {};
+  const lines = [
+    `This task is a member of bugbash initiative ${bugbash.initiative}, drained under its bugbash policy: up to ${bugbash.cap} attempts${bugbash.ladder?.length ? ` on the ladder ${bugbash.ladder.join(' > ')}` : ''}, a per-bug budget of USD ${p.budgetUsdPerBug ?? 'unknown'} and a per-bash budget of USD ${p.budgetUsdPerBash ?? 'unknown'}.`,
+    bugbash.in_force
+      ? `The ladder runs under the operator's scoped bugbash exception ${bugbash.exception} (excepted, not passed; expires ${bugbash.expires_at}): an authorized, unproven experiment, so every rung's outcome is recorded.`
+      : `No bugbash exception is in force (${bugbash.reasons?.[0] ?? 'none recorded'}): the shared two-attempt allowance applies.`,
+    'Work it as a bugfix: follow `packs/implement-bugfix.md` and load the systematic-debugging skill (`plugin/skills/systematic-debugging/SKILL.md`) before changing code.',
+    `The pending reproducer${bugbash.test ? ` \`${bugbash.test}\`` : ''} is the verifier: make it pass, then remove its todo marker; never edit its assertion or the reproducer it runs (landing refuses an edited or still-pending one). If it is wrong, stop and challenge it with evidence: record your final state with \`orbit dispatch record\` and a next_action that starts \`reproducer-challenged:\` followed by the evidence. A challenge stops the climb and goes to the operator.`,
+  ];
+  if (bugbash.rungs?.length) {
+    lines.push('Earlier rungs of this bug, each continuing the same branch and pull request:');
+    for (const r of bugbash.rungs) lines.push(`- rung ${r.rung} (${r.profile ?? 'unknown profile'}): ${r.failure ? `${r.failure.class}${r.failure.verified ? ', verified' : ''}` : r.state}${r.pr ? `, ${r.pr}` : ''}, cost ${r.cost_usd == null ? 'unknown' : `USD ${r.cost_usd}`}`);
+  }
+  return lines;
 }
 
 // ── the loop ──
@@ -1298,11 +1367,41 @@ function judge(ctx, facts, attempts, refusals) {
   const rows = attempts.rows();
   const conditionOf = (r) => guardCondition({ main: ctx.main, cwd: r.worktree ?? null, env: ctx.childEnv ?? ctx.env,
     ...(r.home ? { home: r.home } : {}), executable: r.executable?.path ?? null });
-  const states = classify({ requireSpec: project.backlog?.requireSpec === true, landing, scope: facts.scope, rows: facts.ledger.all, statusOf: facts.ledger.statusOf, attempts: rows,
+  const bugbash = bugbashOf(ctx, rows, (id) => [...facts.runs.values()].some((r) => r.task === id && !runOver(r)));
+  const states = classify({ requireSpec: project.backlog?.requireSpec === true, landing, scope: facts.scope, rows: facts.ledger.all, statusOf: facts.ledger.statusOf, attempts: rows, bugbash,
     infrastructure: (id) => infrastructureHold(rows, id, { conditionOf }),
     holds: (id) => (mine.has(id) ? [] : holds(id)), prs: { error: facts.prs.error, open }, merged, refusals: count, planHolds: (id) => ctx.planHolds.get(id) ?? null,
     seatHolds: (id) => ctx.seatHolds?.get(id) ?? null, now: Date.now(), prWaitMs: ctx.prWaitMs, rule: ctx.rule });
+  for (const s of states.values()) if (s.bugbash && s.reasons.some((r) => r.route === 'operator')) writePacket(ctx, s);
   return { states, order: launchOrder(states, facts.ledger.rows) };
+}
+
+/**
+ * Each task's bugbash standing for this tick, from its last worktree (bugbashState); memoised for the tick. A rung the
+ * Router records as launching or running counts as live only while a run of the task is (`runLive`): one whose launch
+ * died before its monitor started is left to the dispatch's own refusal, which the drain counts, never waited on forever.
+ */
+function bugbashOf(ctx, rows, runLive = () => true) {
+  const seen = new Map();
+  return (id) => {
+    if (!seen.has(id)) {
+      const worktree = rows.filter((a) => a.task === id && a.worktree).map((a) => a.worktree).pop() ?? null;
+      const b = bugbashState({ main: ctx.main, task: id, drain: ctx.id, worktree, env: ctx.env });
+      seen.set(id, b && b.live && !runLive(id) ? { ...b, live: false } : b);
+    }
+    return seen.get(id);
+  };
+}
+
+/** The failure packet a bugbash member goes to the operator with: why, and every rung it ran (packets/<task>.json). */
+function writePacket(ctx, s) {
+  const file = join(ctx.dir, 'packets', `${s.id.toLowerCase()}.json`);
+  const reason = s.reasons.find((r) => r.route === 'operator');
+  try {
+    writeAtomic(file, `${JSON.stringify({ task: s.id, drain: ctx.id, initiative: s.bugbash.initiative, exception: s.bugbash.exception, in_force: s.bugbash.in_force,
+      policy: s.bugbash.policy, reason: { code: reason.code, detail: reason.detail }, rungs: s.bugbash.rungs }, null, 2)}\n`);
+    reason.packet = file;
+  } catch { /* the report still names the reason */ }
 }
 
 /** Tasks a drain agent minted on a branch that has not landed: task files in its worktree that the base lacks, stamped with this drain. */
@@ -1411,10 +1510,12 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
     if (s.state === 'landed') {
       out.landed.push({ ...base, ...(mine.length ? {} : { note: 'DONE on the base before this drain launched it' }), merged: base.pr?.state === 'MERGED' ? true : mine.length ? (pr?.error ? 'unknown' : false) : null, ...(bypass ? { seat_bypassed: bypass } : {}) });
     } else if (s.state === 'failed' || s.state === 'retry') {
+      const packet = s.reasons?.find((r) => r.code === 'bugbash_exhausted')?.packet ?? null;
       const detail = s.state === 'retry'
         ? `drain ${ctx.id}: failed once and was not continued (${mine.map((a) => a.run_dir).join(', ')})`
-        : `drain ${ctx.id}: ${mine.length} runs ended without landing (${mine.map((a) => a.run_dir).join(', ')})`;
-      out.failed.push({ ...base, route: { class: 'ops', detail, command: `orbit backlog route ${id} ops --detail ${JSON.stringify(detail)}` } });
+        : packet ? `drain ${ctx.id}: the bugbash ladder is spent, every rung failed; failure packet ${packet}`
+          : `drain ${ctx.id}: ${mine.length} runs ended without landing (${mine.map((a) => a.run_dir).join(', ')})`;
+      out.failed.push({ ...base, ...(packet ? { packet } : {}), route: { class: 'ops', detail, command: `orbit backlog route ${id} ops --detail ${JSON.stringify(detail)}` } });
     } else {
       const reasons = s.state === 'blocked' ? s.reasons.map((r) => (r.code === 'paid_bound' ? { code: 'paid_bound', detail: paidBoundDetail(ctx, r.detail) } : r))
         : s.state === 'running' ? [{ code: 'still_running', detail: `its run is still live (${mine.at(-1)?.run_dir})` }]
@@ -1448,7 +1549,27 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
     refused_skills: skills('refused_skills'), skill_loads: skills('skill_loads'),
     limit_warnings: log.filter((e) => e.event === 'limit-warning').map((e) => ({ at: e.at, kind: e.kind, detail: e.detail, hard: Boolean(e.hard) })),
     holds,
+    ...bugbashReport(ctx, facts, attempts, scopeIds),
   };
+}
+
+/**
+ * The bugbash ladder's per-rung outcomes over the scope's Router attempts (lib/router/attempts.mjs rungMetrics): for each
+ * rung, attempts, landed, eligible failures, attempted escalations and verified rescues. Empty outside a bugbash drain.
+ * The ladder is an authorized, unproven experiment: these are how its rescues are measured, never a gate.
+ */
+function bugbashReport(ctx, facts, attempts, ids) {
+  const states = [];
+  for (const id of ids) {
+    const worktree = attempts.rows().filter((a) => a.task === id && a.worktree).map((a) => a.worktree).pop();
+    if (!worktree) continue;
+    try {
+      const state = readAttempts(ctx.main, `${resolve(worktree)}:${id}`);
+      if (state.attempts.some((a) => a.bugbash)) states.push(state);
+    } catch { /* an unreadable state shows nothing */ }
+  }
+  if (!states.length) return {};
+  return { bugbash: { members: states.length, rungs: rungMetrics(states, { landed: (id) => facts.ledger.statusOf(id) === 'DONE' }) } };
 }
 
 function writeReport(ctx, report) {
@@ -1491,6 +1612,7 @@ export function reportText(r) {
     ...section('Found work', r.found, (f) => [`- ${f.task} (${f.source}):`, ...f.lines.map((l) => `  - ${l}`)]),
     ...section('Limit warnings', r.limit_warnings, (w) => [`- ${w.at} ${w.kind}: ${w.detail}${w.hard ? ' (hard: launches stopped)' : ''}`]),
     ...section('Holds', r.holds, (h) => [`- ${h.at} to ${h.cleared_at ?? 'the end'}: ${h.reasons.join('; ')}`]),
+    ...(r.bugbash ? section('Bugbash rungs', r.bugbash.rungs, (x) => [`- rung ${x.rung} (${x.profiles.join(', ') || 'unknown'}): ${x.attempts} attempt(s), ${x.landed} landed, ${x.eligible_failures} eligible failure(s), ${x.escalations} escalation(s) attempted, ${x.rescues} verified rescue(s) by the next rung`]) : []),
   ].join('\n');
 }
 
@@ -1649,6 +1771,7 @@ async function check(ctx, json) {
     grant: grant.problem ? { problem: grant.problem } : { file: grant.file, sha256: grant.sha256, workers: grant.workers },
     scope: { members: facts.scope.members, folded_in: facts.scope.folded, missing: facts.scope.missing },
     launch: order, compiled, projected_plans: await projectedPlans(ctx, facts, states, attempts, compiled), tasks: [...states.values()].map((s) => ({ id: s.id, state: s.state, reasons: s.reasons })), stop: existsSync(join(ctx.dir, 'STOP')),
+    ...bugbashCheck(ctx, facts, attempts),
   };
   const providerLine = ctx.limits.provider === 'auto'
     ? `provider: auto (Router chooses among ${harnesses.join(', ')}; fallback codex)`
@@ -1656,8 +1779,27 @@ async function check(ctx, json) {
   process.stdout.write(json ? `${JSON.stringify(plan, null, 2)}\n`
     : `${[`drain ${plan.drain} (check only, launches nothing)`, providerLine, `would launch: ${order.join(', ') || 'nothing'}`, ...compiledLines(plan.compiled), ...projectedLines(plan.projected_plans),
       ...plan.tasks.map((t) => `  ${t.id}  ${t.state}${t.reasons.length ? `  ${t.reasons.map((r) => `${r.code}: ${r.detail}`).join('; ')}` : ''}`),
+      ...bugbashCheckLines(plan.bugbash),
       ...(grant.problem ? [`grant: ${grant.problem}`] : []), ...(facts.scope.missing.length ? [`missing: ${facts.scope.missing.join(', ')}`] : [])].join('\n')}\n`);
   return 0;
+}
+
+/**
+ * --check's view of a bugbash drain: for each member, its current rung, the next rung's profile, attempts left and
+ * budget left, and what stops it (bugbashState). Empty when no member is in a bugbash initiative.
+ */
+function bugbashCheck(ctx, facts, attempts) {
+  const rows = attempts.rows(), of = bugbashOf(ctx, rows, (id) => [...facts.runs.values()].some((r) => r.task === id && !runOver(r)));
+  const members = [...facts.scope.members, ...facts.scope.folded].map((id) => [id, of(id)]).filter(([, b]) => b)
+    .map(([id, b]) => ({ id, initiative: b.initiative, in_force: b.in_force, exception: b.exception, rung: b.rung, next: b.next, cap: b.cap, attempts_left: b.attempts_left,
+      bug_left_usd: b.budget?.bug_left_usd ?? null, bash_left_usd: b.budget?.bash_left_usd ?? null, stop: b.stop, reasons: b.reasons }));
+  return members.length ? { bugbash: members } : {};
+}
+
+function bugbashCheckLines(members) {
+  if (!members?.length) return [];
+  const usd = (n) => (n == null ? 'unknown' : `USD ${Number(n.toFixed(2))}`);
+  return ['bugbash:', ...members.map((m) => `  ${m.id}  rung ${m.rung}${m.next ? ` (next ${m.next})` : ''}, ${m.attempts_left} of ${m.cap} attempts left, bug budget ${usd(m.bug_left_usd)} left, bash budget ${usd(m.bash_left_usd)} left; ${m.in_force ? `exception ${m.exception}, excepted` : `no exception in force: ${m.reasons[0] ?? 'two attempts'}`}${m.stop ? `; stops: ${m.stop.code}: ${m.stop.detail}` : ''}`)];
 }
 
 /** Who starts a drain, for drain.json's started_by: `pm` from an interactive PM session, else `operator`. */
@@ -2126,7 +2268,10 @@ async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, p
   const lastPr = openPr ? { number: openPr.number, state: 'OPEN', ci: openPr.ci } : (facts.merged.get(task) ?? null);
   const previous = last ? { run_dir: last.run_dir, exit_code: last.exit_code ?? null, pr: lastPr && !lastPr.error ? lastPr : null, final: (last.run_dir ? readText(join(last.run_dir, 'final.md')) : '').trim(), status: last.report_back?.plan === 'replaced' || last.report_back?.plan === 'unchanged' } : null;
   const note = join(ctx.dir, 'notes', `${task.toLowerCase()}-${attempt}.md`);
-  writeAtomic(note, noteFor({ drain: { id: ctx.id, initiative: ctx.initiative }, task, attempt, grantFile: grant.file, projectNote, landing: config?.landing ?? null, seatEnabled, dependencies, previous, replan }));
+  const bb = bugbashState({ main: ctx.main, task, drain: ctx.id, worktree: last?.worktree ?? null, env: ctx.env });
+  const pendingTestOf = (row) => (row?.acceptance_criteria ?? []).map((ac) => pendingCriterion(ac?.check?.command)?.test).find(Boolean) ?? null;
+  const bugbash = bb ? { ...bb, test: pendingTestOf(facts.ledger.all.find((x) => x.id === task)) } : null;
+  writeAtomic(note, noteFor({ drain: { id: ctx.id, initiative: ctx.initiative }, task, attempt, grantFile: grant.file, projectNote, landing: config?.landing ?? null, seatEnabled, dependencies, previous, replan, bugbash }));
   // The worktree may not exist yet, so the dispatch creates the plan there, before its session starts.
   const plan = join(ctx.dir, 'plans', `${task.toLowerCase()}-${attempt}.json`);
   writeAtomic(plan, `${JSON.stringify(planInput(facts.ledger.all.find((x) => x.id === task), ctx.id), null, 2)}\n`);

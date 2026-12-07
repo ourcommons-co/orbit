@@ -124,6 +124,8 @@ export function readConfig(root) {
   }
 }
 
+/** The bugbash escalation ladder a policy without its own takes: Router profile ids, lowest rung first (docs/CONFIG.md). */
+export const BUGBASH_LADDER = Object.freeze(["hydrogen-sub-xhigh", "opus-high", "neon-sub-xhigh", "astra-high"]);
 const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "bugbash", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees", "pm"]);
 const UNKNOWN_KEY = "unknown key (docs/CONFIG.md lists them)";
 
@@ -489,9 +491,9 @@ function configProblems(config, { root } = {}) {
 
   const bugbash = config.bugbash;
   if (bugbash !== undefined) {
-    if (!isObject(bugbash)) err("bugbash", "an object: { pendingTest, app, staging }");
+    if (!isObject(bugbash)) err("bugbash", "an object: { pendingTest, ladder, app, staging }");
     else {
-      for (const k of Object.keys(bugbash)) if (!["pendingTest", "app", "staging"].includes(k)) unknown(`bugbash.${k}`, "unknown (pendingTest, app, staging)", bugbash, k);
+      for (const k of Object.keys(bugbash)) if (!["pendingTest", "ladder", "app", "staging"].includes(k)) unknown(`bugbash.${k}`, "unknown (pendingTest, ladder, app, staging)", bugbash, k);
       // The runtime hunt's targets (docs/BUGBASH.md, "Runtime sources"): a local app Orbit starts, on loopback only, and
       // the staging URLs a run may name. Production is never one; only the main checkout's list counts (bugbashRuntime).
       const app = bugbash.app;
@@ -517,6 +519,10 @@ function configProblems(config, { root } = {}) {
           if (new Set(staging).size !== staging.length) err("bugbash.staging", "a list without repeats");
         }
       }
+      // The default escalation ladder: Router profile ids, lowest rung first (docs/BUGBASH.md, "Bash"). The Router refuses a
+      // rung that names no current profile when it reaches it; here only the shape is checked, as the plugin has no profiles.
+      if (bugbash.ladder !== undefined && !(Array.isArray(bugbash.ladder) && bugbash.ladder.length > 0 && bugbash.ladder.length <= 8
+        && bugbash.ladder.every(id => isString(id) && /^[a-z0-9][a-z0-9-]*$/.test(id)) && new Set(bugbash.ladder).size === bugbash.ladder.length)) err("bugbash.ladder", "a list of 1 to 8 distinct Router profile ids, lowest rung first");
       const pending = bugbash.pendingTest;
       if (pending !== undefined) {
         if (!isObject(pending)) err("bugbash.pendingTest", "an object: { dir, marker }");
@@ -856,7 +862,7 @@ export function resolveConfig(config, main, home = homedir()) {
     chain: config.chain ?? null,
     brainstormConfig: config.brainstorm ?? {},
     einstein: { provider: config.einstein?.provider ?? "claude", budgetUsd: config.einstein?.budgetUsd ?? 5, agentMinutes: config.einstein?.agentMinutes ?? 60, socratesProfile: config.einstein?.socratesProfile ?? null, maxOpenProposals: config.einstein?.maxOpenProposals ?? 10, replay: { timeoutSeconds: config.einstein?.replay?.timeoutSeconds ?? 60, outputBytes: config.einstein?.replay?.outputBytes ?? 65536 } },
-    bugbash: { pendingTest: { dir: config.bugbash?.pendingTest?.dir ?? "tests/bugbash", marker: config.bugbash?.pendingTest?.marker ?? "todo" }, ...bugbashRuntimeOf(config.bugbash) },
+    bugbash: { pendingTest: { dir: config.bugbash?.pendingTest?.dir ?? "tests/bugbash", marker: config.bugbash?.pendingTest?.marker ?? "todo" }, ladder: [...(config.bugbash?.ladder ?? BUGBASH_LADDER)], ...bugbashRuntimeOf(config.bugbash) },
     socrates: { researchPanel: config.socrates?.researchPanel ?? true, carbonFirst: config.socrates?.carbonFirst ?? true, specPanelGate: config.socrates?.specPanelGate ?? false, profilesDir: config.socrates?.profilesDir ? expandHome(config.socrates.profilesDir, home) : join(main, ".orbit", "socrates"), defaultProfile: config.socrates?.defaultProfile ?? "default" },
     designMap: { dir: config.designMap?.dir ? resolve(main, expandHome(config.designMap.dir, home)) : join(main, ".orbit", "design-map"),
       sections: config.designMap?.sections === true,

@@ -1470,6 +1470,31 @@ gate, branch/acceptance/grant/PR-identity checks, and same-profile pinning (neve
 unpinned drains keep cross-vendor `RECOVERY[from]` escalation and standalone `--profile` dispatches remain
 single-attempt.
 
+**The bugbash exception (`authority: 'bugbash-exception'`).** The one scoped departure from the two-attempt allowance,
+the operator's decision of 2026-12-05 for bugbash drains only ([BUGBASH.md](BUGBASH.md#bash)). Recovery routing
+otherwise stays manual and cascades stay off (amendment 2026-11-05, items 1 and 4) for every other drain and dispatch.
+`bugbashContext` (`lib/router/attempts.mjs`) opens the ladder only when all of these hold, re-read at every rung:
+
+- the task is a member of an open EN whose `bugbash:` block gives a usable policy, and its criteria name its pending
+  reproducer;
+- the launch is that initiative's own drain (`ORBIT_DRAIN_ID`);
+- a current bugbash exception for that initiative is recorded (`orbit router grant bugbash`, a G5-shaped record with
+  surface `bugbash`, scope `bugbash-ladder`, `maxAttempts` 2–8 and at most the ladder's length, `ladder`,
+  `authorized_by`, `reference` and `expires_at`, at most 30 days out), its ladder is the policy's, and neither its
+  expiry nor the policy's `exceptionExpires` has passed. `modes.isException` accepts it for G5, so `gateGaps` checks its
+  shape and expiry; it is always `excepted`, never `pass`, and `grant show` says so.
+
+The predecessor's harness still needs its own G5 from the activation, and every stop above still holds. Then the cap
+is the lower of the two `maxAttempts`, and attempt *n* runs on the next eligible rung of the policy's ladder above the
+last one run, in place of the single `RECOVERY[from]` edge; a rung the Router does not find eligible is skipped
+without spending an attempt. `beginAttempt` re-verifies the exception, the rung and its profile before recording the
+launch, and records `rung`, `profile` and `bugbash` on each attempt, so per-rung outcomes are kept. Under an in-force
+ladder `completeWorker` records the rung's outcome and starts nothing: the drain schedules the next rung. An explicit
+`--profile` pin keeps precedence: `drainPinnedRecoveryDecision` allows the ladder's attempts on the pinned profile and
+never climbs. A challenged or edited reproducer (`reproducer-challenged`, `reproducer-altered`), an exhausted budget
+(`budget-exhausted`) or an unpriced rung (`cost-unknown-budget-hold`) holds the next rung for the operator. The ladder is
+an authorized, unproven experiment: `excepted` records permission, not effectiveness.
+
 `lib/router/recovery.mjs` implements the general R09 and R10 contract. Qualifying a broader cascade through E5
 still requires G1–G4 and the design baseline's
 [five applicability conditions](superpowers/specs/2026-11-02-model-routing-design.md#evaluation-acceptance-and-recovery):

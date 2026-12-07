@@ -53,6 +53,16 @@ test('einstein.replay bounds each falsifier replay: 60 s and 64 KiB by default, 
   assert.ok(validate({ ...minimal(), einstein: { replay: { network: true } } }).some(e => e.startsWith('einstein.replay.network')));
 });
 
+test('bugbash.ladder is the escalation ladder a bugbash policy without its own climbs, lowest rung first; the default ends on the frontier', () => {
+  assert.deepEqual(resolveConfig(minimal(), FIXTURE_PROJECT).bugbash.ladder, ['hydrogen-sub-xhigh', 'opus-high', 'neon-sub-xhigh', 'astra-high']);
+  const set = { ...minimal(), bugbash: { ladder: ['sonnet-high', 'opus-high'] } };
+  assert.deepEqual(validate(set), []);
+  assert.deepEqual(resolveConfig(set, FIXTURE_PROJECT).bugbash.ladder, ['sonnet-high', 'opus-high']);
+  for (const ladder of [[], 'opus-high', ['opus-high', 'opus-high'], ['Opus High'], [7], Array.from({ length: 9 }, (_, i) => `p-${i}`)]) {
+    assert.ok(validate({ ...minimal(), bugbash: { ladder } }).some(e => e.startsWith('bugbash.ladder')), JSON.stringify(ladder));
+  }
+});
+
 test('bugbash.pendingTest names where approved reproducers land and their pending marker: tests/bugbash and todo by default', () => {
   assert.deepEqual(resolveConfig(minimal(), FIXTURE_PROJECT).bugbash.pendingTest, { dir: 'tests/bugbash', marker: 'todo' });
   const set = { ...minimal(), bugbash: { pendingTest: { dir: 'test/pending', marker: 'skip' } } };
@@ -68,7 +78,8 @@ test('bugbash.pendingTest names where approved reproducers land and their pendin
 });
 
 test('bugbash.app and bugbash.staging: the runtime hunt targets, a loopback app and a list of staging URLs, validated and defaulted', () => {
-  assert.deepEqual(resolveConfig(minimal(), FIXTURE_PROJECT).bugbash, { pendingTest: { dir: 'tests/bugbash', marker: 'todo' }, app: null, staging: [] });
+  const { app: noApp, staging: noStaging } = resolveConfig(minimal(), FIXTURE_PROJECT).bugbash;
+  assert.deepEqual({ app: noApp, staging: noStaging }, { app: null, staging: [] });
   const set = { ...minimal(), bugbash: { app: { start: 'npm start', baseUrl: 'http://127.0.0.1:4173' }, staging: ['https://staging.example.com', 'https://qa.example.com:8443/'] } };
   assert.deepEqual(validate(set), []);
   assert.deepEqual(resolveConfig(set, FIXTURE_PROJECT).bugbash.app, { start: 'npm start', reset: null, baseUrl: 'http://127.0.0.1:4173', readyPath: '/', startTimeoutSeconds: 60 });
