@@ -11,7 +11,8 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "nod
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { autonomy } from "./autonomy.mjs";
-import { CONFIG_FILE, mainCheckout, readConfig } from "./config.mjs";
+import { CONFIG_FILE, mainCheckout, readConfig, routerSeatConfig } from "./config.mjs";
+import { findDrainMembership, hasAnyDrainState, inspectSeatRecord, SHA40, tierRequiresHold } from "./drain-seat.mjs";
 import { listTrees, owner, real, standing, treeAt, wasLastOwner } from "./worktree-owner.mjs";
 
 // For each segment segments() returns: the indexes of its words that carry a shell expansion ($VAR, $(...), a
@@ -107,8 +108,9 @@ const MERGE_VALUE_FLAGS = new Set(["-t", "--subject", "-b", "--body", "-F", "--b
 const existingDir = (p) => { let d = real(p); while (d !== dirname(d) && !(existsSync(d) && statSync(d).isDirectory())) d = dirname(d); return d; };
 const currentBranch = (cwd) => spawnSync("git", ["-C", cwd, "branch", "--show-current"], { encoding: "utf8" }).stdout.trim();
 
-export function ghChecks(pr, cwd, { run = spawnSync } = {}) {
-  const ask = (required) => run("gh", ["pr", "checks", ...(pr ? [pr] : []), ...(required ? ["--required"] : []), "--json", "name,bucket"], { cwd, encoding: "utf8", timeout: 5000 });
+export function ghChecks(pr, cwd, { run = spawnSync, env } = {}) {
+  const opts = { cwd, encoding: "utf8", timeout: 5000, ...(env ? { env } : {}) };
+  const ask = (required) => run("gh", ["pr", "checks", ...(pr ? [pr] : []), ...(required ? ["--required"] : []), "--json", "name,bucket"], opts);
   const parse = (r) => { try { const v = JSON.parse(r.stdout); return Array.isArray(v) ? v : null; } catch { return null; } };
   let r = ask(true), rows = parse(r);
   if (!rows?.length) { r = ask(false); rows = parse(r); }
@@ -119,30 +121,80 @@ export function ghChecks(pr, cwd, { run = spawnSync } = {}) {
 }
 
 /** The base branch has required checks for this PR, so GitHub enforces them (and auto-merge waits for them). */
-export function ghRequired(pr, cwd, { run = spawnSync } = {}) {
-  const r = run("gh", ["pr", "checks", ...(pr ? [pr] : []), "--required", "--json", "name,bucket"], { cwd, encoding: "utf8", timeout: 5000 });
+export function ghRequired(pr, cwd, { run = spawnSync, env } = {}) {
+  const r = run("gh", ["pr", "checks", ...(pr ? [pr] : []), "--required", "--json", "name,bucket"], { cwd, encoding: "utf8", timeout: 5000, ...(env ? { env } : {}) });
   try { const v = JSON.parse(r.stdout); return Array.isArray(v) && v.length > 0; } catch { return false; }
 }
 
 /** GitHub's mergeStateStatus for the PR (CLEAN, BEHIND, DIRTY, BLOCKED, UNKNOWN, ...), or null when gh cannot say. */
-export function ghMergeState(pr, cwd, { run = spawnSync } = {}) {
-  const r = run("gh", ["pr", "view", ...(pr ? [pr] : []), "--json", "mergeStateStatus"], { cwd, encoding: "utf8", timeout: 5000 });
+export function ghMergeState(pr, cwd, { run = spawnSync, env } = {}) {
+  const r = run("gh", ["pr", "view", ...(pr ? [pr] : []), "--json", "mergeStateStatus"], { cwd, encoding: "utf8", timeout: 5000, ...(env ? { env } : {}) });
   try { return JSON.parse(r.stdout).mergeStateStatus ?? null; } catch { return null; }
 }
 
 // Read the PR's base and its rules with one shared budget, in milliseconds.
-function ghBaseRules(pr, cwd, { run = spawnSync, budget = 5000, clock = Date.now } = {}) {
+function ghBaseRules(pr, cwd, { run = spawnSync, env, budget = 5000, clock = Date.now } = {}) {
   const deadline = clock() + budget;
   const read = (args) => {
     const timeout = deadline - clock();
     if (timeout <= 0) return null;
-    const r = run("gh", args, { cwd, encoding: "utf8", timeout });
+    const r = run("gh", args, { cwd, encoding: "utf8", timeout, ...(env ? { env } : {}) });
     try { return r.status === 0 ? JSON.parse(r.stdout) : null; } catch { return null; }
   };
   const base = read(["pr", "view", ...(pr ? [pr] : []), "--json", "baseRefName"])?.baseRefName;
   if (typeof base !== "string" || !base) return null;
   const rules = read(["api", `repos/{owner}/{repo}/rules/branches/${encodeURIComponent(base)}`]);
   return Array.isArray(rules) ? rules : null;
+}
+
+/** Structural PR metadata for the drain High-tier seat check; never reads PR prose. */
+export function ghPrInfo(pr, cwd, { run = spawnSync, env, repo = null } = {}) {
+  const args = ["pr", "view", ...(pr ? [pr] : []), ...(repo ? ["-R", repo] : []), "--json", "number,headRefOid,baseRefName,baseRefOid,headRefName"];
+  const r = run("gh", args, { cwd, encoding: "utf8", timeout: 5000, ...(env ? { env } : {}) });
+  if (r.error || r.status !== 0) {
+    return { ok: false, detail: `gh pr view failed (${(r.stderr || r.error?.message || `exit ${r.status}`).trim()})` };
+  }
+  let v;
+  try { v = JSON.parse(r.stdout || ""); } catch (e) {
+    return { ok: false, detail: `gh pr view returned invalid JSON (${e.message})` };
+  }
+  if (!v || typeof v !== "object" || !Number.isSafeInteger(v.number) || v.number <= 0) {
+    return { ok: false, detail: "gh pr view returned no valid pull request number" };
+  }
+  if (typeof v.headRefOid !== "string" || !SHA40.test(v.headRefOid)) {
+    return { ok: false, detail: `pull request #${v.number} has no valid headRefOid` };
+  }
+  return {
+    ok: true,
+    number: v.number,
+    headRefOid: v.headRefOid.toLowerCase(),
+    baseRefName: typeof v.baseRefName === "string" && v.baseRefName.trim() ? v.baseRefName.trim() : null,
+    baseRefOid: typeof v.baseRefOid === "string" && SHA40.test(v.baseRefOid) ? v.baseRefOid.toLowerCase() : null,
+    headRefName: typeof v.headRefName === "string" && v.headRefName.trim() ? v.headRefName.trim() : null,
+  };
+}
+
+/** Run `orbit router severity <base> <head> --json`; any failure or `unknown` tier returns `{ ok: false, tier: "unknown", detail }`. */
+export function orbitSeverity(base, head, cwd, { run = spawnSync, env, tasks = [] } = {}) {
+  const args = ["router", "severity", base, head, "--json"];
+  for (const t of tasks) args.push("--task", t);
+  const r = run("orbit", args, { cwd, encoding: "utf8", timeout: 8000, ...(env ? { env } : {}) });
+  if (r.error || r.status !== 0) {
+    return { ok: false, tier: "unknown", detail: `orbit router severity failed (${(r.stderr || r.error?.message || `exit ${r.status}`).trim()})` };
+  }
+  let v;
+  try { v = JSON.parse(r.stdout || ""); } catch (e) {
+    return { ok: false, tier: "unknown", detail: `orbit router severity returned invalid JSON (${e.message})` };
+  }
+  const tier = typeof v?.tier === "string" ? v.tier.toLowerCase() : null;
+  if (!["high", "medium", "routine", "unknown"].includes(tier)) {
+    return { ok: false, tier: "unknown", detail: `orbit router severity returned invalid tier (${JSON.stringify(v?.tier)})` };
+  }
+  if (tier === "unknown") {
+    const why = Array.isArray(v.unknown) && v.unknown.length ? v.unknown.map((u) => u.detail || u.code).join("; ") : "unknown tier";
+    return { ok: false, tier: "unknown", detail: why };
+  }
+  return { ok: true, tier };
 }
 
 /** The base branch's rules explicitly require a named check, even before it reports on this PR. */
@@ -167,7 +219,16 @@ export function ghStrict(pr, cwd, options) {
 
 // pid: the caller's Claude process (a number, or a function that finds it when a lock needs it), so a successor
 // session in it, or in place of one that has ended, owns that session's worktree (worktree-owner.mjs standing).
-export function context({ cwd, session, pid = null, env = process.env, home = env.HOME || homedir(), now = Date.now(), checks = ghChecks, required = ghRequired, mergeState = ghMergeState, strict = ghStrict, rulesRequired = ghRulesRequired }) {
+export function context({
+  cwd, session, pid = null, env = process.env, home = env.HOME || homedir(), now = Date.now(),
+  checks = (pr, c) => ghChecks(pr, c, { env }),
+  required = (pr, c) => ghRequired(pr, c, { env }),
+  mergeState = (pr, c) => ghMergeState(pr, c, { env }),
+  strict = (pr, c, opts) => ghStrict(pr, c, { env, ...opts }),
+  rulesRequired = (pr, c, opts) => ghRulesRequired(pr, c, { env, ...opts }),
+  prInfo = (pr, c, opts) => ghPrInfo(pr, c, { env, ...opts }),
+  severity = (base, head, c, opts) => orbitSeverity(base, head, c, { env, ...opts }),
+}) {
   let found;
   const me = typeof pid === "function" ? () => (found ??= pid()) : pid;
   const repos = new Map();
@@ -180,7 +241,16 @@ export function context({ cwd, session, pid = null, env = process.env, home = en
         if (existsSync(join(main, CONFIG_FILE))) {
           const config = readConfig(main);
           const a = autonomy(main, { env, home });
-          r = { main, name: config.name, protected: config.branches?.protected ?? [], yolo: a.yolo, landing: config.landing?.authority ?? null, trees: listTrees(main) };
+          r = {
+            main,
+            name: config.name,
+            base: config.branches?.base ?? null,
+            protected: config.branches?.protected ?? [],
+            yolo: a.yolo,
+            landing: config.landing?.authority ?? null,
+            seatEnabled: routerSeatConfig(config.router?.seat).enabled === true,
+            trees: listTrees(main),
+          };
         }
       } catch { r = null; }
       repos.set(main, r);
@@ -196,14 +266,28 @@ export function context({ cwd, session, pid = null, env = process.env, home = en
     return tree && !tree.main ? { path: tree.path, yolo: r.yolo } : null;
   };
   return {
-    cwd, session, now, checks, required, mergeState, strict, rulesRequired, home, start,
+    cwd, session, now, env, checks, required, mergeState, strict, rulesRequired, prInfo, severity, home, start,
+    drainId: typeof env?.ORBIT_DRAIN_ID === "string" && env.ORBIT_DRAIN_ID.trim() ? env.ORBIT_DRAIN_ID.trim() : null,
     role: env.ORBIT_SESSION_ROLE ?? null,   // the session's own role, from the hook's environment: a command cannot change it
     worktreeUnlocks: new Set(), worktreeLocks: new Set(),
     at(path) {
       const r = repoOf(path);
       if (!r) return null;
       const tree = treeAt(r.trees, path);
-      return { isStart: !!tree && tree.path === start()?.path, standing: standing(tree, session, now, me), kind: owner(tree, now).kind, yolo: r.yolo, path: tree?.path ?? path, reason: tree?.locked ?? null, protected: r.protected, landing: r.landing, main: r.main, name: r.name };
+      return {
+        isStart: !!tree && tree.path === start()?.path,
+        standing: standing(tree, session, now, me),
+        kind: owner(tree, now).kind,
+        yolo: r.yolo,
+        path: tree?.path ?? path,
+        reason: tree?.locked ?? null,
+        base: r.base,
+        protected: r.protected,
+        landing: r.landing,
+        seatEnabled: r.seatEnabled,
+        main: r.main,
+        name: r.name,
+      };
     },
   };
 }
@@ -331,16 +415,107 @@ function judgeGit(args, cwd, ctx) {
   return null;
 }
 
+function numericPr(pr) {
+  if (typeof pr !== "string" || !pr) return null;
+  const plain = pr.replace(/^#/, "");
+  if (/^[1-9]\d*$/.test(plain)) return Number(plain);
+  const url = /\/pull\/([1-9]\d*)(?:[/?#]|$)/.exec(pr); // safety-allow: regular-expression match, no child process
+  return url ? Number(url[1]) : null;
+}
+
+function parseMergeFlags(rest) {
+  let pr = null, repo = null, matchHead = null;
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    if (a === "-R" || a === "--repo") { repo = rest[++i] ?? null; continue; }
+    if (a.startsWith("--repo=")) { repo = a.slice("--repo=".length) || null; continue; }
+    if (a === "--match-head-commit") { matchHead = rest[++i] ?? null; continue; }
+    if (a.startsWith("--match-head-commit=")) { matchHead = a.slice("--match-head-commit=".length) || null; continue; }
+    if (MERGE_VALUE_FLAGS.has(a)) { i++; continue; }
+    if (!a.startsWith("-") && pr === null) { pr = a; }
+  }
+  const disableAuto = rest.includes("--disable-auto") && !rest.includes("--auto");
+  return { pr, repo, matchHead, disableAuto };
+}
+
+function resolveSeverityBase(prInfo, s, cwd, env) {
+  const baseName = prInfo.baseRefName || s.base || "main";
+  const hasCommit = (rev) => rev && spawnSync("git", ["-C", cwd, "rev-parse", "--verify", "--quiet", "--end-of-options", `${rev}^{commit}`], { encoding: "utf8", ...(env ? { env } : {}) }).status === 0;
+  if (hasCommit(prInfo.baseRefOid)) return prInfo.baseRefOid;
+  if (hasCommit(`origin/${baseName}`)) return `origin/${baseName}`;
+  if (hasCommit(baseName)) return baseName;
+  return baseName;
+}
+
+/**
+ * Drain High-tier independent seat hold (T-MXAAXVHL1WFT, AC1 & AC6).
+ * Active only when the main checkout enables router.seat and either ORBIT_DRAIN_ID is set or durable drain state
+ * names the pull request. Fails closed on unreadable PR head, failed/unknown severity, or unreadable seat store.
+ * Never reveals findings or reviewer summary to the author.
+ */
+function judgeDrainSeatHold(flags, cwd, s, ctx) {
+  if (!s.seatEnabled) return null;
+  const inDrainEnv = Boolean(ctx.drainId);
+  const name = flags.pr ?? "(this branch)";
+  let prMeta = null;
+  let membership = null;
+
+  if (!inDrainEnv) {
+    if (!hasAnyDrainState(s.main, { env: ctx.env })) return null;
+    prMeta = ctx.prInfo(flags.pr, cwd, flags.repo ? { repo: flags.repo } : {});
+    if (!prMeta?.ok) {
+      const localCheck = findDrainMembership(s.main, { pr: numericPr(flags.pr), branch: currentBranch(cwd) }, { env: ctx.env });
+      if (localCheck.member || localCheck.unreadable.length > 0) {
+        return `PR ${name}: cannot read pull request head for the drain High-tier seat check (${prMeta?.detail ?? "gh pr view failed"}); failing closed and refusing merge`;
+      }
+      return null;
+    }
+    membership = findDrainMembership(s.main, { pr: prMeta.number, branch: prMeta.headRefName }, { env: ctx.env });
+    if (!membership.member && membership.unreadable.length === 0) return null;
+  } else {
+    prMeta = ctx.prInfo(flags.pr, cwd, flags.repo ? { repo: flags.repo } : {});
+    if (!prMeta?.ok) {
+      return `PR ${name}: cannot read pull request head for the drain High-tier seat check (${prMeta?.detail ?? "gh pr view failed"}); failing closed and refusing merge`;
+    }
+    membership = findDrainMembership(s.main, { pr: prMeta.number, branch: prMeta.headRefName }, { env: ctx.env });
+  }
+
+  if (flags.matchHead && SHA40.test(flags.matchHead) && flags.matchHead.toLowerCase() !== prMeta.headRefOid) {
+    return `PR #${prMeta.number}: --match-head-commit ${flags.matchHead.slice(0, 12)} does not match current head ${prMeta.headRefOid.slice(0, 12)}; refusing merge under the drain High-tier seat hold`;
+  }
+
+  const tasks = [...new Set((membership?.matches ?? []).map((m) => m.task).filter(Boolean))];
+  const baseArg = resolveSeverityBase(prMeta, s, cwd, ctx.env);
+  const sev = ctx.severity(baseArg, prMeta.headRefOid, cwd, { tasks });
+  if (sev?.ok && !tierRequiresHold(sev.tier)) return null;
+
+  const shortHead = prMeta.headRefOid.slice(0, 12);
+  const seat = inspectSeatRecord(s.main, prMeta.number, prMeta.headRefOid);
+  if (seat.state === "present" && seat.record.verdict === "accept") return null;
+  if (seat.state === "unreadable") {
+    return `PR #${prMeta.number} head ${shortHead}: the independent seat store could not be read (${seat.error}); failing closed and refusing merge. Stop without merging so the drain reports this to the operator`;
+  }
+  if (seat.state === "present" && seat.record.verdict === "reject") {
+    return `PR #${prMeta.number} head ${shortHead} is held by the independent seat: verdict is reject (findings stay hidden from the author). Do not merge or retry; leave the pull request open so the drain escalates it to the operator`;
+  }
+  if (seat.state === "present") {
+    const why = seat.record.unavailable_reason?.code ? ` (${seat.record.unavailable_reason.code})` : "";
+    return `PR #${prMeta.number} head ${shortHead} is held by the independent seat: verdict is ${seat.record.verdict}${why} and never counts as accepted. Do not merge; leave the pull request open so the drain escalates it to the operator`;
+  }
+  const sevNote = sev?.ok ? "is High-tier" : `severity could not be read (${sev?.detail ?? "unknown tier"}), failing closed as High-tier`;
+  return `PR #${prMeta.number} head ${shortHead} ${sevNote} in a drain with the independent seat on, and has no accept record for this exact head. Run \`orbit router seat run ${prMeta.number}\` once and retry \`gh pr merge\`; if it is still refused (rejected or unavailable), stop without merging so the drain escalates it to the operator`;
+}
+
 function judgeMerge(rest, cwd, ctx) {
   const s = ctx.at(cwd);
   if (!s) return null;
   if (s.landing === "lander") return "landing.authority is lander here: orbit land alone lands on the base. Apply ready-to-land and pin the head instead (docs/LAND.md); never gh pr merge";
   if (rest.includes("--admin")) return "gh pr merge --admin bypasses the branch's required checks";
-  let pr = null;
-  for (let i = 0; i < rest.length; i++) {
-    if (MERGE_VALUE_FLAGS.has(rest[i])) { i++; continue; }
-    if (!rest[i].startsWith("-")) { pr = rest[i]; break; }
-  }
+  const flags = parseMergeFlags(rest);
+  if (flags.disableAuto) return null;
+  const seatHold = judgeDrainSeatHold(flags, cwd, s, ctx);
+  if (seatHold) return seatHold;
+  const pr = flags.pr;
   const name = pr ?? "(this branch)";
   if (rest.includes("--auto")) {
     if (ctx.required(pr, cwd)) return null;

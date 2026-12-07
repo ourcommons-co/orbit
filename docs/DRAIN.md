@@ -120,6 +120,48 @@ run ends, waits the usual 90 minutes for the operator or a lander, then is block
 `pinned_no_lander` event (`task`, `attempt`, `pr`, `head`) per attempt and prints one line saying the pull request
 waits for a lander or the operator; a dependent's `unmet_dependencies` detail names `pinned_no_lander`.
 
+#### High-tier independent seat hold
+
+When the main checkout's `.orbit/config.json` enables the independent seat (`router.seat.enabled: true`;
+[ROUTER.md](ROUTER.md#independent-seat)), a drain holds **High-tier** member pull requests (`orbit router severity`,
+[ROUTER.md](ROUTER.md#severity-tiers)) until the independent seat records `verdict: "accept"` for that exact
+`(pr, head_sha)`. Medium-tier and Routine drain work, non-drain pull requests, and projects with `router.seat.enabled`
+off are unchanged (report-only / not held). An unreadable tier (`unknown` or a failed `orbit router severity` call)
+and an unreadable seat store fail closed and are treated as High.
+
+- **Durable membership.** The loop records every observed member pull request in `drain.json` (`member_prs`) alongside
+  each launch's branch in `attempts.jsonl`. Both the rule guard and `orbit land` check durable drain membership as well
+  as `ORBIT_DRAIN_ID`, so a pull request launched by a drain stays held whatever `ORBIT_DRAIN_ID` the merging session
+  has. An accept record for an older head never authorises a newer head.
+- **Under `agents`.** The rule-bypass guard (`plugin/lib/rule-guard.mjs`, run by Claude, Codex and Antigravity pre-tool
+  hooks) refuses `gh pr merge <n>` (with or without `--auto`) while the head is High-tier (or unreadable) and lacks an
+  exact-head `accept` record. If a worker queued `--auto` on a Routine head and a later push moves the head to High
+  without an accept record for the new head, the drain loop disables the queued auto-merge
+  (`gh pr merge <n> --disable-auto`), starts `orbit router seat run <n>`, and waits or blocks on the verdict.
+- **Under `lander`.** `orbit land` refuses to land a drain member whose pinned head is High-tier (or unreadable)
+  without an exact-head `accept` record. It leaves `ready-to-land` on the pull request, records `seat-hold` in its
+  skipped entries and `<state>/land/seat-holds.json`, and the drain report reads that `seat-hold` reason. Once the
+  seat records `accept` for that pinned head, the lander clears the hold and lands it on a subsequent tick.
+- **What a worker does when held.** Under `agents`, when `gh pr merge` is refused because no seat record exists yet
+  for the head, the worker runs `orbit router seat run <n>` once and retries `gh pr merge`; if the guard still refuses
+  because the verdict is `reject` or `unavailable`, the worker stops without retrying or seeking findings and leaves
+  the pull request open for the drain's escalation. Under `lander`, the worker pins `ready-to-land` and exits as usual
+  while the drain runs `orbit router seat run <n>`. Findings remain hidden from the author: the guard tells the worker
+  only that the head is held and whether it is pending, rejected or unavailable, never any finding text; the operator
+  reads the private record under `.orbit/router/seat/` through the escalated report.
+- **Mirror limit (detect-only).** Mirror runs no Orbit hooks, so Mirror sessions (and merges performed outside an
+  Orbit-hooked session) cannot be refused pre-merge by the rule guard; instead they are caught after merge and listed
+  as `seat_bypassed` in the drain report so the hold never fails silently.
+
+The drain reports three seat outcomes (each naming the pull request and head SHA, and surfacing under **Needs you** in
+`orbit pm status --json` until resolved or the initiative closes):
+
+| Code | Where | Meaning |
+|---|---|---|
+| `seat_rejected` | `blocked` in `report.json` / `REPORT.md` | High-tier member PR whose independent seat verdict for the current head is `reject`; routed to the operator, never retried automatically. |
+| `seat_unavailable` | `blocked` in `report.json` / `REPORT.md` | High-tier member PR whose seat verdict is `unavailable` (no eligible reviewer, cap hit, unreadable head or `unknown` tier, unreadable seat store, or seat command failure); unavailable never counts as accepted. |
+| `seat_bypassed` | `seat_bypassed` in `report.json` and `## Seat bypassed` in `REPORT.md` | High-tier member PR this drain launched that merged without an exact-head `accept` record (for example from Mirror or a merge outside the session). |
+
 ## What one tick does
 
 A tick runs once a minute, and at once after a launch. In order:
@@ -465,10 +507,10 @@ A drain's id is its initiative's id in lower case, so the same command always fi
 
 | File | What it holds |
 |---|---|
-| `drain.json` | `id`, `initiative`, `grant` and `grant_sha256`, `limits` (workers, provider, profile, budget_usd, wall_clock_hours, hard), `base_sha` (the base commit at the drain's first start, kept on resume), `ended_base_sha` (the base commit when the drain ended), `started`, `started_by` (`pm` for an interactive PM session, else `operator`; kept on resume), `resumed` (each later start), `ticks` and `last_tick` (the heartbeat: a running loop moves them each minute), `ended`, `ended_by`, the loop's `pid` while it runs, `phases` (the [phase stash](#the-phase-stash)) and `projected_plans` ([in shadow](#the-projected-plans)); `inbox`: run to `{ tip, worker }`, the base each run was last told about and the worker messages already logged |
+| `drain.json` | `id`, `initiative`, `grant` and `grant_sha256`, `limits` (workers, provider, profile, budget_usd, wall_clock_hours, hard), `base_sha` (the base commit at the drain's first start, kept on resume), `ended_base_sha` (the base commit when the drain ended), `started`, `started_by` (`pm` for an interactive PM session, else `operator`; kept on resume), `resumed` (each later start), `ticks` and `last_tick` (the heartbeat: a running loop moves them each minute), `ended`, `ended_by`, the loop's `pid` while it runs, `phases` (the [phase stash](#the-phase-stash)), `member_prs` (durable map of PR number to `{ pr, task, branch, head_sha, base_sha, url, state, tier, recorded_at }` for the [High-tier seat hold](#high-tier-independent-seat-hold)) and `projected_plans` ([in shadow](#the-projected-plans)); `inbox`: run to `{ tip, worker }`, the base each run was last told about and the worker messages already logged |
 | `authorisation.md` | the grant as it stood when the drain started or last resumed |
-| `attempts.jsonl` | one row per launch: `task`, `attempt` (1 or 2), `at`, `provider`, `profile` (when pinned), `run`, `run_dir`, `worktree`, `branch`, `outcome`, and `ended`, `exit_code` and `report_back` ([the state record](#the-state-record)) once the run is over |
-| `log.jsonl` | append-only events: `start`, `resume`, `prelaunch`, `launched`, `refused`, `outcome`, `hold`, `hold-cleared`, `limit-warning`, `stop`, `sync-failed`, `unsure`, `inbox`, `inbox-failed`, `gates-check`, `pinned_no_lander`, `end`. A `launched` row carries `replan`, the changed inputs, when `orbit plan validate` said `replan-required` |
+| `attempts.jsonl` | one row per launch: `task`, `attempt` (1 or 2), `at`, `provider`, `profile` (when pinned), `base_sha`, `run`, `run_dir`, `worktree`, `branch`, `outcome`, and `ended`, `exit_code` and `report_back` ([the state record](#the-state-record)) once the run is over |
+| `log.jsonl` | append-only events: `start`, `resume`, `prelaunch`, `launched`, `refused`, `outcome`, `hold`, `hold-cleared`, `limit-warning`, `stop`, `sync-failed`, `unsure`, `inbox`, `inbox-failed`, `gates-check`, `pinned_no_lander`, `seat-started`, `seat-failed`, `seat-disable-auto`, `seat_rejected`, `seat_unavailable`, `seat_bypassed`, `end`. A `launched` row carries `replan`, the changed inputs, when `orbit plan validate` said `replan-required` |
 | `states.json` | the last tick's judgement, rewritten every tick: each task's state and reasons, the launch order, `live`, `holding` and `stop`; Ops → DRAIN reads it, and nothing in the loop reads it back |
 | `notes/<task>-<attempt>.md` | the note that dispatch carried |
 | `plans/<task>-<attempt>.json` | the plan that dispatch creates unless its worktree has one |
@@ -571,6 +613,7 @@ of the following (a task the drain launched stays in the report, marked `no long
 - **blocked**: it did not land and will not start here, with the reasons. Among them: `owned_by_operator`,
   `blocked`, `deferred`, `closed`; `unmet_dependencies`, naming each dependency and whether it is outside the
   scope, failed or blocked in this drain; `held`, naming the worktree, pull request or run; `open_pull_request`;
+  `seat_rejected`, `seat_unavailable` and `seat_hold` (the [High-tier seat hold](#high-tier-independent-seat-hold));
   `pinned_no_lander`; `merged_not_closed`; `dispatch_refused`; `paid_bound`; `incomplete(<field>)` and `plan_validate` (the
   [pre-launch protocol](#the-pre-launch-protocol)); `stop`, `hard_limit` or `interrupted` for a task the loop could still
   have launched when it ended, and `still_running` for a run that outlived an interrupted loop.
@@ -578,6 +621,8 @@ of the following (a task the drain launched stays in the report, marked `no long
   its run folders and the route to record, including the once-failed detail.
 - **pending**: a task a drain agent minted on a branch that has not landed (read from the task files in that
   agent's worktree), with the task that minted it.
+- **seat_bypassed** (`## Seat bypassed (n)` in `REPORT.md`): any High-tier member pull request this drain launched that
+  merged without an exact-head independent seat accept record, naming the task, pull request and merged head.
 
 `complete` is true only when nothing is blocked, failed or pending (a WONTFIX member aside): the loop does not
 call a drain complete while a member remains. The report also holds, per task, the evidence each run recorded
@@ -745,6 +790,7 @@ Tests: `tests/drain.test.mjs` (order, the cap, spacing, resume, the retry and th
 `tests/drain-prelaunch.test.mjs` (the protocol, the plan and a kill at each phase),
 `tests/drain-report-back.test.mjs` (the state record, its plan status and the report),
 `tests/drain-pm-socrates-gate.test.mjs` (PM default pre-drain Socrates gate, `.orbit/pm/critique/` discovery, stale/same-family/`--skip-socrates` refusals and `started_by` resume semantics),
+`tests/drain-seat-hold.test.mjs` (High-tier drain seat hold across rule guard, durable membership, `--disable-auto`, `orbit land` `seat-hold`, `seat_rejected`/`seat_unavailable`/`seat_bypassed` reporting and `orbit pm status --json`),
 `tests/drain-integration-review.test.mjs` (post-drain integration review trigger rules, restricted merge-commit range, cross-provider majority pairing, record/idempotency/failure modes and `orbit pm status` reporting),
 `tests/plan-select.test.mjs` (the projected plans and their replay) and
 `tests/drain-view.test.mjs` (the Ops view over a real drain's files, and STOP from it). Each

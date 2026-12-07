@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mainCheckout, readConfig, registryFile, runtimeProblems } from "./config.mjs";
+import { mainCheckout, readConfig, registryFile, routerSeatConfig, runtimeProblems } from "./config.mjs";
 import { landerState } from "./lander-state.mjs";
 import { DECISION_FORMAT } from "./yolo-decisions.mjs";
 
@@ -51,7 +51,8 @@ export function autonomy(dir = process.cwd(), { env = process.env, home = env.HO
     const landing = config.landing?.authority ?? null;
     // Local files only: a lander on another machine shows only in the remote lease, which a session start never reads.
     const lander = landing === "lander" ? landerState(join(env.ORBIT_STATE_DIR ? resolve(env.ORBIT_STATE_DIR) : join(main, ".orbit"), "land")).state : null;
-    return { yolo: true, role, migrations: config.yolo.migrations ?? "additive", since: entry.since, main, name: config.name, landing, lander };
+    const seatHold = routerSeatConfig(config.router?.seat).enabled === true && Boolean(typeof env.ORBIT_DRAIN_ID === "string" && env.ORBIT_DRAIN_ID.trim());
+    return { yolo: true, role, migrations: config.yolo.migrations ?? "additive", since: entry.since, main, name: config.name, landing, lander, seatHold };
   } catch { return off; }
 }
 
@@ -79,8 +80,14 @@ const LANDER_RULE = "4. Landing. Push, open the pull request and apply ready-to-
 
 const landerRule = (lander) => lander === "stopped" ? LANDER_RULE.replace(LANDER_HANDOFF.live, LANDER_HANDOFF.stopped) : LANDER_RULE;
 
-export function yoloRules({ migrations, since, role = "execute", landing = null, lander = null }) {
+const SEAT_HOLD_RULE = {
+  agents: " In a drain with the independent seat on, the guard holds `gh pr merge` on a High-tier head until the seat accepts that exact head: if refused as pending, run `orbit router seat run <n>` once and retry the merge; if still refused as rejected or unavailable, stop without retrying or seeking findings and leave the pull request open so the drain escalates it to the operator.",
+  lander: " In a drain with the independent seat on, `orbit land` holds High-tier heads until the seat accepts that exact head; pin `ready-to-land` as usual and exit so the drain runs the seat and escalates any rejected or unavailable head to the operator.",
+};
+
+export function yoloRules({ migrations, since, role = "execute", landing = null, lander = null, seatHold = false }) {
   const tags = Object.entries(ASK_TAGS).map(([t, what]) => `   - \`${t}\`: ${what}`).join("\n");
+  const seatSuffix = seatHold ? (landing === "lander" ? SEAT_HOLD_RULE.lander : SEAT_HOLD_RULE.agents) : "";
   return [
     `YOLO is on for this repository (switched on ${String(since).slice(0, 10)}). The operator has approved ${role === "scoping" ? "landing while keeping operator questions" : "working without asking"}, under these rules. They override the steps in any brief or rules file that ask the operator; they never override the repository's rules.`,
     "",
@@ -93,7 +100,7 @@ export function yoloRules({ migrations, since, role = "execute", landing = null,
     ...(role === "scoping" ? [] : [tags,
     "   Never a reason to ask: design choices, naming, which library, trimming scope, which batch, whether to push or merge, missing acceptance criteria."]),
     "3. Missing acceptance criteria. Write them into the task, record that as an agent decision, and continue.",
-    landing === "lander" ? landerRule(lander) : "4. Landing. Push and open the pull request without asking. If its base branch has required checks (`gh pr checks <n> --required` lists any, or its base branch's rules (`rules/branches/<base>`) require one), queue the merge at once with `gh pr merge <n> --auto` and the repository's merge method (default `--merge --delete-branch`): GitHub merges when they pass. Omit --delete-branch for native merge queues. Only when GitHub reports a conflict (DIRTY), merge origin/<base> into your branch in your worktree and push (never `gh pr update-branch`, never force), and record the cause `conflict` in `## CI attempts`. A branch that is merely behind lands as it is: never merge the base for that, unless the base's rules require an up-to-date branch and the guard refuses the merge for it (cause `main integration`). Without required checks, wait with `gh pr checks <n> --watch --interval 60 --fail-fast` (once a minute: every session on the account draws on one GitHub API pool) and merge with `gh pr merge <n>` once every check has passed. Either way, watch the checks and fix failures, up to two rounds (each automatic re-entry costs a full CI run, and two is where the odds stop improving); once they are green you may finish without waiting for the merge to land. In a member BATCH unit (authorisation.merge: coordinator) on a base with required checks, a queued pull request may hand over with merge_sha: null and queued_files when the successor paths and task dependencies are independent; chain/briefs/AGENT.md and the run gate enforce it. Keep the MERGED wait without required checks, for overlapping or dependent successors, and for standalone BATCH runs. The supervisor observes landing or ejection; acceptance moves to the program boundary. Still red after two: leave the pull request open and route the task. " + RECOVERY_RULE + " Never `--admin`.",
+    (landing === "lander" ? landerRule(lander) : "4. Landing. Push and open the pull request without asking. If its base branch has required checks (`gh pr checks <n> --required` lists any, or its base branch's rules (`rules/branches/<base>`) require one), queue the merge at once with `gh pr merge <n> --auto` and the repository's merge method (default `--merge --delete-branch`): GitHub merges when they pass. Omit --delete-branch for native merge queues. Only when GitHub reports a conflict (DIRTY), merge origin/<base> into your branch in your worktree and push (never `gh pr update-branch`, never force), and record the cause `conflict` in `## CI attempts`. A branch that is merely behind lands as it is: never merge the base for that, unless the base's rules require an up-to-date branch and the guard refuses the merge for it (cause `main integration`). Without required checks, wait with `gh pr checks <n> --watch --interval 60 --fail-fast` (once a minute: every session on the account draws on one GitHub API pool) and merge with `gh pr merge <n>` once every check has passed. Either way, watch the checks and fix failures, up to two rounds (each automatic re-entry costs a full CI run, and two is where the odds stop improving); once they are green you may finish without waiting for the merge to land. In a member BATCH unit (authorisation.merge: coordinator) on a base with required checks, a queued pull request may hand over with merge_sha: null and queued_files when the successor paths and task dependencies are independent; chain/briefs/AGENT.md and the run gate enforce it. Keep the MERGED wait without required checks, for overlapping or dependent successors, and for standalone BATCH runs. The supervisor observes landing or ejection; acceptance moves to the program boundary. Still red after two: leave the pull request open and route the task. " + RECOVERY_RULE + " Never `--admin`.") + seatSuffix,
     `5. Found work. Mint it without asking. ${FOUND_WORK_STEP}`,
     `6. Migrations. ${CEILING[migrations] ?? CEILING.none} One commit per migration, with a rollback where the framework has one, listed in the pull request body.`,
     "7. Worktrees. Work only in a worktree you created (EnterWorktree), or the one you were launched in when nobody else holds it. A session launched in a worktree does not create another; if ownership fails, stop and route the task to the operator. Never edit or commit in the main checkout, never touch another session's worktree: do not edit in it, cd into it or run git -C against it, since Orbit's hold scan reads any of those as working there and blocks that task's dispatch. To look at one, read its files by absolute path, or run git log or git show <branch>:<path> from your own worktree. A subagent resumed after it finished does not own its old worktree again; give its work to a new subagent in a worktree of its own.",

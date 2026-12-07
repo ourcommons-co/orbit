@@ -39,7 +39,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeAtomic } from '../plugin/lib/state.mjs';
-import { gitIn, lastLine, LABEL, must, nextBatch, readPulls, SPEND_HOLD_PCT, spendingLine, triage } from './land.mjs';
+import { SEAT_HOLD_REASON } from '../plugin/lib/drain-seat.mjs';
+import { gitIn, lastLine, LABEL, must, nextBatch, readPulls, seatHoldFor, SPEND_HOLD_PCT, spendingLine, triage } from './land.mjs';
 
 /** Deterministic red-batch classification (no external model call). */
 function classifyRed(gateId, state, project) {
@@ -209,6 +210,13 @@ function ghJson(ctx, args, what) {
 }
 
 const SEEN_FILE = 'seen.json';
+const SEAT_HOLDS_FILE = 'seat-holds.json';
+/** Persist current seat-held PRs so `orbit drain` and `orbit land status` read the lander's `seat-hold` reason (AC7). */
+function writeSeatHolds(ctx, holds) {
+  const file = join(ctx.dir, SEAT_HOLDS_FILE);
+  if (Object.keys(holds).length) writeAtomic(file, `${JSON.stringify(holds, null, 2)}\n`);
+  else rmSync(file, { force: true });
+}
 /** The head each pull request was last seen ready at, { "<number>": { head_sha, at } }. Absent or unreadable: nothing was seen, so everything settles one tick. */
 const readSeen = (ctx) => { try { return JSON.parse(readFileSync(join(ctx.dir, SEEN_FILE), 'utf8')); } catch { return {}; } };
 const readRecords = (dir) => readdirSync(dir).filter((f) => /^b-.*\.json$/.test(f)).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')))
@@ -421,6 +429,16 @@ function fastForward(ctx, record) {
   const listed = new Map(rows.map((r) => [r.number, r]));
   const gone = record.prs.filter((p) => listed.get(p.number)?.headRefOid !== p.head_sha).map((p) => p.number);
   if (gone.length) return rebuild(ctx, record, `withdrawn or moved: ${gone.map((n) => `#${n}`).join(' ')}`);
+  const seatHeld = {};
+  for (const p of record.prs) {
+    const h = seatHoldFor(ctx, p, record.base_sha);
+    if (h) seatHeld[String(p.number)] = { ...h, at: iso() };
+  }
+  if (Object.keys(seatHeld).length) {
+    writeSeatHolds(ctx, seatHeld);
+    ctx.log?.('seat-hold', { batch: record.id, prs: Object.values(seatHeld) });
+    return rebuild(ctx, record, SEAT_HOLD_REASON);
+  }
   // Green on its own tree, and still the one rule: the base went red while it was under test, so it waits.
   const pause = redBase(ctx);
   if (pause.paused) return tell(record, pause.reason, `batch ${record.id} waits: ${ctx.base}'s last judged run, ${pause.run_id}, is red`);
@@ -627,6 +645,14 @@ function mergeDirect(ctx, record) {
     return tell(record, 'withdrawn', `#${pr.number} was closed before it merged: nothing landed`);
   }
   if (now.state !== 'MERGED') {
+    const seatHold = seatHoldFor(ctx, pr, record.base_sha);
+    if (seatHold) {
+      writeSeatHolds(ctx, { [String(pr.number)]: { ...seatHold, at: iso() } });
+      Object.assign(record, { state: 'rebuild', rebuild_reason: SEAT_HOLD_REASON, finished: true });
+      save(ctx, record);
+      ctx.log?.('seat-hold', { record: record.id, ...seatHold });
+      return tell(record, SEAT_HOLD_REASON, `#${pr.number} held by independent seat (${SEAT_HOLD_REASON}): left labelled ${LABEL} until accepted`);
+    }
     ctx.renew(); // Authority is checked again just before the merge, as before the fast-forward.
     const r = spawnSync('gh', ['pr', 'merge', String(pr.number), '--merge', '--match-head-commit', pr.head_sha], { cwd: ctx.main, env: ctx.env, encoding: 'utf8', timeout: GH_TIMEOUT_MS });
     now = view();
@@ -711,6 +737,7 @@ export function landTick(ctx, now = Date.now()) {
   const judged = triage(readPulls(ctx), { trusted: true });
   if (!judged.ready.length) {
     if (!ctx.governor?.held) rmSync(join(ctx.dir, PAUSE_FILE), { force: true });
+    rmSync(join(ctx.dir, SEAT_HOLDS_FILE), { force: true });
     writeAtomic(join(ctx.dir, SEEN_FILE), '{}\n');
     const first = records.find((r) => r.state === 'rebuild' && r.unhold?.with && !r.unhold.used);
     if (first) {
@@ -753,23 +780,45 @@ export function landTick(ctx, now = Date.now()) {
     else { useFirst('not-ready'); batchCtx.size = ctx.size; }
   }
   const putFirst = first && !first.unhold.used;
+  const seatHolds = {};
   const seen = nextBatch(batchCtx, judged, now, (c, base_sha) => {
     if (evictedHeads.has(c.head_sha)) return 'evicted';
     if (refusedHeads.has(c.head_sha)) return 'merge-refused';
     // GitHub can list a pull request a moment after its commits landed: it is not the next batch's.
     if (onBase(ctx, c.head_sha, base_sha)) return 'already-landed';
+    const seatHold = seatHoldFor(ctx, c, base_sha);
+    if (seatHold) {
+      seatHolds[String(c.number)] = { ...seatHold, at: iso(now) };
+      return SEAT_HOLD_REASON;
+    }
     return settled(c) ? null : 'settling';
   });
+  writeSeatHolds(ctx, seatHolds);
+  if (Object.keys(seatHolds).length) ctx.log?.('seat-hold', { prs: Object.values(seatHolds) });
   handBack(ctx, seen.built, seen.dropped);
   const { built, id, base_sha, left, ...quiet } = seen;
   if (putFirst) {
     // Built, or out for good (dropped, evicted, landed): spent. Only a settle tick keeps it for the next.
     const out = quiet.skipped.find((x) => x.number === first.unhold.with.number)?.reason ?? (quiet.dropped.some((x) => x.number === first.unhold.with.number) ? 'dropped' : null);
     if (built) useFirst(built.prs.length ? 'built' : 'conflict');
-    else if (out && out !== 'settling') useFirst(out);
+    else if (out && out !== 'settling' && out !== SEAT_HOLD_REASON) useFirst(out);
   }
   const settling = quiet.skipped.filter((s) => s.reason === 'settling').length;
-  if (!built) return { ...quiet, state: 'idle', line: quiet.reason === 'waiting' ? `${quiet.ready.length} ready, waiting up to ${Math.ceil(quiet.wait_ms / 1000)} s for a full batch` : settling ? `${settling} ready for the first time this tick: settling until the next` : 'nothing ready' };
+  const seatHeld = quiet.skipped.filter((s) => s.reason === SEAT_HOLD_REASON).length;
+  if (!built) {
+    return {
+      ...quiet,
+      state: 'idle',
+      ...(seatHeld ? { reason: SEAT_HOLD_REASON } : {}),
+      line: quiet.reason === 'waiting'
+        ? `${quiet.ready.length} ready, waiting up to ${Math.ceil(quiet.wait_ms / 1000)} s for a full batch`
+        : seatHeld
+          ? `${seatHeld} held by independent seat (${SEAT_HOLD_REASON}): left labelled ${LABEL} until accepted`
+          : settling
+            ? `${settling} ready for the first time this tick: settling until the next`
+            : 'nothing ready',
+    };
+  }
   if (!built.prs.length) return { ...quiet, state: 'idle', line: 'every ready pull request conflicted: handed back' };
   if (seen.reason === 'direct') {
     // Built as a batch of one so a conflict takes the hand-back; the lander's tip is a check, and GitHub makes the merge.
