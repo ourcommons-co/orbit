@@ -64,7 +64,8 @@ import { uptime } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { loadProject, mainCheckout, readConfig } from '../plugin/lib/config.mjs';
+import { loadProject, mainCheckout, readConfig, routerSeatConfig } from '../plugin/lib/config.mjs';
+import { inspectSeatRecord, readLandSeatHolds, SEAT_HOLD_REASON, SHA40, tierRequiresHold } from '../plugin/lib/drain-seat.mjs';
 import { landerState } from '../plugin/lib/lander-state.mjs';
 import { acquireHeldLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { TASK_FILE, parseTask, unblockers } from '../lib/backlog-source.mjs';
@@ -186,7 +187,7 @@ export const incompleteFields = (row, options) => readiness(row, options).reason
  * @returns {Map<string, {id, state, step?: string, reasons: {code, detail}[], prs?: object[]}>}
  */
 export function classify({ scope, rows, statusOf, attempts = [], holds = () => [], prs = { error: null, open: () => [] }, merged = () => null, refusals = () => 0,
-  infrastructure = () => null, planHolds = () => null, quarantined = null, requireSpec = false, now = Date.now(), prWaitMs = DEFAULTS.prWaitMinutes * 60_000, rule = defaultHandOut, maxRefusals = DEFAULTS.refusals,
+  infrastructure = () => null, planHolds = () => null, seatHolds = () => null, quarantined = null, requireSpec = false, now = Date.now(), prWaitMs = DEFAULTS.prWaitMinutes * 60_000, rule = defaultHandOut, maxRefusals = DEFAULTS.refusals,
   landing = { authority: null, running: false } } = {}) {
   const ids = [...scope.members, ...scope.folded, ...(scope.kept ?? [])], inScope = new Set(ids);
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -220,6 +221,44 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
       const unread = prs.error ?? landedPr?.error ?? null;
       if (open.length || unread) {
         const waited = now - Date.parse(last.ended ?? last.at);
+        const seatHold = seatHolds(id);
+        if (seatHold) {
+          const extra = { prs: open, seat_hold: seatHold };
+          if (seatHold.code === 'seat_rejected' || seatHold.code === 'seat_unavailable') {
+            set(id, 'blocked', [{
+              code: seatHold.code,
+              pr: seatHold.pr ?? null,
+              head: seatHold.head ?? null,
+              ...(seatHold.reason ? { reason: seatHold.reason } : {}),
+              ...(seatHold.seat_record ? { seat_record: seatHold.seat_record } : {}),
+              ...(seatHold.lander_reason ? { lander_reason: seatHold.lander_reason } : {}),
+              detail: seatHold.detail,
+            }], extra);
+            continue;
+          }
+          if (seatHold.code === 'seat_pending') {
+            const reason = {
+              code: 'seat_hold',
+              pr: seatHold.pr ?? null,
+              head: seatHold.head ?? null,
+              ...(seatHold.lander_reason ? { lander_reason: seatHold.lander_reason } : {}),
+              detail: seatHold.detail,
+            };
+            if (seatHold.running || waited <= prWaitMs) {
+              set(id, 'waiting-pr', [reason], extra);
+            } else {
+              set(id, 'blocked', [{
+                code: 'seat_unavailable',
+                pr: seatHold.pr ?? null,
+                head: seatHold.head ?? null,
+                reason: 'seat-wait-expired',
+                ...(seatHold.lander_reason ? { lander_reason: seatHold.lander_reason } : {}),
+                detail: `pull request #${seatHold.pr} head ${seatHold.head ?? 'unknown'} waited ${Math.round(waited / 60_000)} min with no independent seat accept record${seatHold.lander_reason ? ` (lander: ${seatHold.lander_reason})` : ''}; unavailable never counts as accepted`,
+              }], extra);
+            }
+            continue;
+          }
+        }
         // Pinned for a lander that will not take it: a worker's error under agents, a stopped lander under lander.
         const pinned = open.find((p) => p.labels?.includes(PIN_LABEL));
         if (pinned && (authorityOf(landing) !== 'lander' || !landing.running)) {
@@ -420,12 +459,13 @@ function worktreeWork(main, base, w) {
   return [commits && `${commits} commit(s) not on ${base}`, dirty && `${dirty} changed file(s)`].filter(Boolean).join(', ');
 }
 
-/** The open pull requests, by `gh` from the main checkout: { error, list: [{ number, url, branch, head, labels, ci, ids }] }. */
+/** The open pull requests, by `gh` from the main checkout: { error, list: [{ number, url, branch, head, base, baseSha, autoMerge, labels, ci, ids }] }. */
 async function openPrs(main, env) {
-  const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,labels,statusCheckRollup'], { cwd: main, env });
+  const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,baseRefName,baseRefOid,autoMergeRequest,labels,statusCheckRollup'], { cwd: main, env });
   if (r.code !== 0) return { error: lastLine(r.stderr) || `gh exited ${r.code}`, list: [] };
   try {
     const list = JSON.parse(r.stdout || '[]').map((p) => ({ number: p.number, url: p.url ?? null, branch: p.headRefName ?? '', head: p.headRefOid ?? null,
+      base: p.baseRefName ?? null, baseSha: p.baseRefOid ?? null, autoMerge: Boolean(p.autoMergeRequest),
       labels: (p.labels ?? []).map((l) => l?.name ?? l),
       ci: Array.isArray(p.statusCheckRollup) && p.statusCheckRollup.length ? ciState(p.statusCheckRollup) : null,
       hasChecks: Array.isArray(p.statusCheckRollup),
@@ -434,15 +474,17 @@ async function openPrs(main, env) {
   } catch (e) { return { error: `gh printed no JSON (${e.message})`, list: [] }; }
 }
 
-/** The pull request of one branch, any state: { number, url, state, merged_at, body } or null; { error } when gh fails. */
+/** The pull request of one branch, any state: { number, url, state, head, base, baseSha, autoMerge, labels, mergeCommit, merged_at, body } or null; { error } when gh fails. */
 async function branchPr(main, env, branch) {
   if (!branch) return null;
-  const r = await run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--limit', '5', '--json', 'number,url,state,mergedAt,body'], { cwd: main, env });
+  const r = await run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--limit', '5', '--json', 'number,url,state,mergedAt,body,headRefOid,baseRefName,baseRefOid,labels,autoMergeRequest,mergeCommit'], { cwd: main, env });
   if (r.code !== 0) return { error: lastLine(r.stderr) || `gh exited ${r.code}` };
   try {
     const all = JSON.parse(r.stdout || '[]');
     const p = all.find((x) => x.state === 'MERGED') ?? all[0];
-    return p ? { number: p.number, url: p.url ?? null, state: p.state ?? null, merged_at: p.mergedAt ?? null, body: p.body ?? '' } : null;
+    return p ? { number: p.number, url: p.url ?? null, state: p.state ?? null, head: p.headRefOid ?? null, base: p.baseRefName ?? null, baseSha: p.baseRefOid ?? null,
+      autoMerge: Boolean(p.autoMergeRequest), labels: (p.labels ?? []).map((l) => l?.name ?? l), mergeCommit: p.mergeCommit?.oid ?? null,
+      merged_at: p.mergedAt ?? null, body: p.body ?? '' } : null;
   } catch (e) { return { error: `gh printed no JSON (${e.message})` }; }
 }
 
@@ -544,11 +586,17 @@ export function noteSection(text, authority) {
  * landed in this drain, and for a continuation what the first run left. `landing` is the project's config, read by
  * the launch, so the worker is told one landing procedure and never has to choose between two.
  */
-export function noteFor({ drain, task, attempt, grantFile, projectNote = '', landing = null, dependencies = [], previous = null, replan = [] }) {
+const SEAT_NOTE_TERMS = {
+  agents: 'The independent seat is enabled for this project: the rule guard holds `gh pr merge` on a High-tier head until the seat accepts that exact head. If your merge is refused as pending, run `orbit router seat run <n>` once and retry `gh pr merge`; if it is still refused because the head was rejected or the seat is unavailable, stop without retrying or seeking findings and leave the pull request open so the drain escalates it to the operator.',
+  lander: 'The independent seat is enabled for this project: `orbit land` holds High-tier heads until the seat accepts that exact head. Pin `ready-to-land` as usual and exit; the drain runs the seat and escalates any rejected or unavailable head to the operator.',
+};
+
+export function noteFor({ drain, task, attempt, grantFile, projectNote = '', landing = null, seatEnabled = false, dependencies = [], previous = null, replan = [] }) {
   const authority = authorityOf(landing), project = noteSection(projectNote, authority);
   const lines = [
     `Drain \`${drain.id}\` dispatched this task (${task}, attempt ${attempt}) for initiative ${drain.initiative}, unattended, under the operator's recorded grant \`${grantFile}\`.`,
     LANDING_TERMS[authority],
+    ...(seatEnabled ? [SEAT_NOTE_TERMS[authority]] : []),
     `Found work you mint in this session is stamped with this drain (ORBIT_DRAIN_ID=${drain.id}) and joins its scope once your pull request lands. Mint only work that this initiative needs; list anything else under Found work without minting it.`,
   ];
   if (project) lines.push('', project);
@@ -944,6 +992,285 @@ export function tokensOf(attempts) {
   return total;
 }
 
+// ── drain High-tier independent seat enforcement (T-MXAAXVHL1WFT, AC2, AC3, AC6, AC7) ──
+
+function gitCommitOf(main, rev, env) {
+  if (!rev) return null;
+  const r = spawnSync('git', ['-C', main, 'rev-parse', '--verify', '--quiet', '--end-of-options', `${rev}^{commit}`], { encoding: 'utf8', env });
+  return r.status === 0 ? r.stdout.trim().toLowerCase() : null;
+}
+
+function gitIsAncestor(main, a, b, env) {
+  if (!a || !b) return false;
+  return spawnSync('git', ['-C', main, 'merge-base', '--is-ancestor', a, b], { encoding: 'utf8', env }).status === 0;
+}
+
+/** Durably record one member pull request in drain.json (`member_prs`) so the guard and lander see it across sessions (AC6). */
+function recordMemberPr(ctx, task, pr, { baseSha = null, tier = null } = {}) {
+  if (!ctx.memberPrs || !pr || pr.error || !Number.isSafeInteger(pr.number) || pr.number <= 0) return;
+  const key = String(pr.number);
+  const prev = ctx.memberPrs[key] ?? null;
+  const head = typeof pr.head === 'string' && SHA40.test(pr.head) ? pr.head.toLowerCase() : (prev?.head_sha ?? null);
+  const sameHead = Boolean(prev?.head_sha && head && prev.head_sha === head);
+  const next = {
+    pr: pr.number,
+    task: task ?? prev?.task ?? null,
+    branch: pr.branch ?? prev?.branch ?? null,
+    head_sha: head,
+    base_sha: prev?.base_sha ?? baseSha ?? (typeof pr.baseSha === 'string' && SHA40.test(pr.baseSha) ? pr.baseSha.toLowerCase() : null),
+    url: pr.url ?? prev?.url ?? null,
+    state: pr.state ?? (pr.merged_at ? 'MERGED' : 'OPEN'),
+    tier: tier ?? (sameHead ? prev?.tier ?? null : null),
+    recorded_at: prev?.recorded_at ?? iso(),
+  };
+  if (JSON.stringify(prev) !== JSON.stringify(next)) {
+    ctx.memberPrs[key] = next;
+    ctx.saveMeta?.();
+  }
+}
+
+/** Record every pull request observed for tasks this drain launched. */
+function recordMemberPrs(ctx, facts, attempts) {
+  if (!ctx.memberPrs) return;
+  const rows = attempts.rows().filter((a) => COUNTED.has(a.outcome) || a.outcome === 'launching');
+  const byTask = new Map();
+  for (const a of rows) byTask.set(a.task, a);
+  const originBase = gitCommitOf(ctx.main, `origin/${ctx.base}`, ctx.env);
+  for (const [task, a] of byTask) {
+    if (!facts.prs.error) {
+      for (const p of facts.prs.list) {
+        if (p.ids.includes(task) || (a.branch && p.branch === a.branch)) {
+          recordMemberPr(ctx, task, { ...p, state: 'OPEN' }, { baseSha: a.base_sha ?? originBase });
+        }
+      }
+    }
+    const m = facts.merged.get(task);
+    if (m && !m.error) {
+      recordMemberPr(ctx, task, { ...m, branch: a.branch ?? null }, { baseSha: a.base_sha ?? originBase });
+    }
+  }
+}
+
+/** Ask `orbit router severity` for the tier of `(base, head)`; any failure or `unknown` fails closed. */
+async function checkPrSeverity(ctx, { base, head, tasks = [] }) {
+  if (typeof head !== 'string' || !SHA40.test(head)) {
+    return { ok: false, tier: 'unknown', detail: 'pull request head SHA is missing or invalid' };
+  }
+  const normalizedHead = head.toLowerCase();
+  const baseArg = base || `origin/${ctx.base}`;
+  const cacheKey = `${baseArg}:${normalizedHead}:${[...tasks].sort().join(',')}`;
+  if (ctx.severityCache?.has(cacheKey)) return ctx.severityCache.get(cacheKey);
+  const args = ['router', 'severity', baseArg, normalizedHead, '--json', ...tasks.flatMap((t) => ['--task', t])];
+  const r = await run(ctx.orbit, args, { cwd: ctx.main, env: ctx.childEnv });
+  if (r.code !== 0) {
+    return { ok: false, tier: 'unknown', detail: `orbit router severity exited ${r.code}: ${lastLine(r.stderr) || lastLine(r.stdout) || 'no output'}` };
+  }
+  let parsed;
+  try { parsed = JSON.parse(r.stdout || ''); } catch (e) {
+    return { ok: false, tier: 'unknown', detail: `orbit router severity returned invalid JSON (${e.message})` };
+  }
+  const tier = typeof parsed?.tier === 'string' ? parsed.tier.toLowerCase() : null;
+  if (!['high', 'medium', 'routine', 'unknown'].includes(tier)) {
+    return { ok: false, tier: 'unknown', detail: `orbit router severity returned invalid tier (${JSON.stringify(parsed?.tier)})` };
+  }
+  if (tier === 'unknown') {
+    const why = Array.isArray(parsed.unknown) && parsed.unknown.length
+      ? parsed.unknown.map((u) => u.detail || u.code).join('; ')
+      : 'unknown tier';
+    return { ok: false, tier: 'unknown', detail: why };
+  }
+  const ans = { ok: true, tier };
+  ctx.severityCache?.set(cacheKey, ans);
+  return ans;
+}
+
+/** Start `orbit router seat run <pr>` asynchronously once per (pr, head) when no record exists yet. */
+function startSeatRun(ctx, { task, prNumber, head, log, say }) {
+  const key = `${prNumber}:${head.toLowerCase()}`;
+  if (ctx.seatRuns.has(key) || ctx.seatErrors.has(key)) return;
+  const entry = { task, pr: prNumber, head: head.toLowerCase(), startedAt: Date.now(), promise: null };
+  log('seat-started', { task, pr: prNumber, head: entry.head });
+  say(`${task} PR #${prNumber} head ${entry.head.slice(0, 12)}: starting independent seat`);
+  entry.promise = run(ctx.orbit, ['router', 'seat', 'run', String(prNumber), '--json'], { cwd: ctx.main, env: ctx.childEnv })
+    .then((r) => {
+      ctx.seatRuns.delete(key);
+      const after = inspectSeatRecord(ctx.main, prNumber, entry.head);
+      if (after.state === 'missing') {
+        const why = r.code !== 0
+          ? (lastLine(r.stderr) || lastLine(r.stdout) || `orbit router seat run exited ${r.code}`)
+          : 'orbit router seat run exited 0 without writing a seat record for this head';
+        ctx.seatErrors.set(key, { detail: why, at: iso() });
+        log('seat-failed', { task, pr: prNumber, head: entry.head, detail: why, exit_code: r.code });
+        say(`${task} PR #${prNumber} head ${entry.head.slice(0, 12)}: independent seat failed (${why})`);
+      }
+    });
+  ctx.seatRuns.set(key, entry);
+}
+
+/**
+ * Evaluate High-tier seat holds for every open member PR when `router.seat.enabled` is true.
+ * Disables queued auto-merge on a moved High-tier head without an exact-head accept (AC6), starts the seat
+ * asynchronously when no record exists yet, and reads `orbit land`'s `seat-hold` records (AC7).
+ */
+async function evaluateSeatHolds(ctx, facts, attempts, log, say) {
+  const seatHolds = new Map();
+  const seatEnabled = routerSeatConfig(readConfig(ctx.main)?.router?.seat).enabled === true;
+  if (!seatEnabled) return seatHolds;
+  const { holds: landHolds } = readLandSeatHolds(ctx.main, { env: ctx.env });
+  const rows = attempts.rows().filter((a) => COUNTED.has(a.outcome) || a.outcome === 'launching');
+  const branches = new Map(rows.filter((a) => a.branch).map((a) => [a.task, a.branch]));
+  const baseByTask = new Map(rows.filter((a) => a.base_sha).map((a) => [a.task, a.base_sha]));
+  const launchedTasks = [...new Set(rows.map((a) => a.task))];
+
+  for (const task of launchedTasks) {
+    if (facts.ledger.statusOf(task) === 'DONE') continue;
+    const open = !facts.prs.error
+      ? facts.prs.list.filter((p) => p.ids.includes(task) || (branches.has(task) && p.branch === branches.get(task)))
+      : [];
+    const mergedOpen = !open.length && facts.merged.get(task)?.state === 'OPEN' ? [facts.merged.get(task)] : [];
+    const pr = open[0] ?? mergedOpen[0] ?? null;
+    if (!pr || pr.error) continue;
+
+    if (typeof pr.head !== 'string' || !SHA40.test(pr.head)) {
+      if (pr.autoMerge) {
+        const dis = await run('gh', ['pr', 'merge', String(pr.number), '--disable-auto'], { cwd: ctx.main, env: ctx.env });
+        log(dis.code === 0 ? 'seat-disable-auto' : 'seat-disable-auto-failed', { task, pr: pr.number, head: pr.head ?? null, reason: 'head-unreadable' });
+      }
+      seatHolds.set(task, {
+        code: 'seat_unavailable',
+        pr: pr.number,
+        head: pr.head ?? null,
+        url: pr.url ?? null,
+        reason: 'head-unreadable',
+        detail: `pull request #${pr.number} has an unreadable head SHA; unavailable never counts as accepted`,
+      });
+      continue;
+    }
+
+    const head = pr.head.toLowerCase();
+    const baseName = pr.base ?? ctx.base;
+    const baseArg = gitCommitOf(ctx.main, pr.baseSha, ctx.env)
+      ?? (gitCommitOf(ctx.main, `origin/${baseName}`, ctx.env) ? `origin/${baseName}` : null)
+      ?? (gitCommitOf(ctx.main, baseName, ctx.env) ? baseName : null)
+      ?? baseByTask.get(task)
+      ?? baseName;
+    const sev = await checkPrSeverity(ctx, { base: baseArg, head, tasks: [task] });
+    recordMemberPr(ctx, task, { ...pr, state: 'OPEN' }, { baseSha: baseByTask.get(task) ?? gitCommitOf(ctx.main, `origin/${ctx.base}`, ctx.env), tier: sev.tier });
+    if (sev.ok && !tierRequiresHold(sev.tier)) continue;
+
+    const seat = inspectSeatRecord(ctx.main, pr.number, head);
+    if (seat.state === 'present' && seat.record.verdict === 'accept') continue;
+
+    // AC6: disable queued auto-merge whenever a member PR's current head is High (or unknown) without an exact-head accept.
+    if (pr.autoMerge) {
+      const dis = await run('gh', ['pr', 'merge', String(pr.number), '--disable-auto'], { cwd: ctx.main, env: ctx.env });
+      if (dis.code === 0) {
+        log('seat-disable-auto', { task, pr: pr.number, head, tier: sev.tier });
+        say(`${task} PR #${pr.number} head ${head.slice(0, 12)}: disabled queued auto-merge (High-tier head without seat accept)`);
+      } else {
+        const why = lastLine(dis.stderr) || lastLine(dis.stdout) || `gh exited ${dis.code}`;
+        log('seat-disable-auto-failed', { task, pr: pr.number, head, tier: sev.tier, detail: why });
+        say(`${task} PR #${pr.number} head ${head.slice(0, 12)}: failed to disable queued auto-merge (${why})`);
+      }
+    }
+
+    const landEntry = landHolds[String(pr.number)];
+    const hasLanderHold = Boolean(
+      (landEntry && landEntry.reason === SEAT_HOLD_REASON && (!landEntry.head_sha || landEntry.head_sha.toLowerCase() === head))
+      || pr.labels?.includes(SEAT_HOLD_REASON),
+    );
+    const landerTag = hasLanderHold ? SEAT_HOLD_REASON : null;
+    const landerNote = landerTag ? ` (lander: ${SEAT_HOLD_REASON})` : '';
+    const key = `${pr.number}:${head}`;
+
+    let hold;
+    if (seat.state === 'present' && seat.record.verdict === 'reject') {
+      hold = {
+        code: 'seat_rejected',
+        pr: pr.number,
+        head,
+        url: pr.url ?? null,
+        seat_record: seat.file,
+        ...(landerTag ? { lander_reason: landerTag } : {}),
+        detail: `pull request #${pr.number} head ${head} rejected by the independent seat${landerNote}; operator review required`,
+      };
+    } else if (seat.state === 'present') {
+      const whyCode = seat.record.unavailable_reason?.code ?? (seat.record.verdict === 'skipped' ? 'skipped-on-high' : 'unavailable');
+      const whyDetail = seat.record.unavailable_reason?.detail ? `: ${seat.record.unavailable_reason.detail}` : '';
+      hold = {
+        code: 'seat_unavailable',
+        pr: pr.number,
+        head,
+        url: pr.url ?? null,
+        reason: whyCode,
+        seat_record: seat.file,
+        ...(landerTag ? { lander_reason: landerTag } : {}),
+        detail: `pull request #${pr.number} head ${head} held because the independent seat is unavailable (${whyCode}${whyDetail})${landerNote}; unavailable never counts as accepted`,
+      };
+    } else if (seat.state === 'unreadable') {
+      hold = {
+        code: 'seat_unavailable',
+        pr: pr.number,
+        head,
+        url: pr.url ?? null,
+        reason: 'seat-store-unreadable',
+        ...(landerTag ? { lander_reason: landerTag } : {}),
+        detail: `pull request #${pr.number} head ${head} held because the independent seat store could not be read (${seat.error})${landerNote}; unavailable never counts as accepted`,
+      };
+    } else if (ctx.seatErrors.has(key)) {
+      const err = ctx.seatErrors.get(key);
+      hold = {
+        code: 'seat_unavailable',
+        pr: pr.number,
+        head,
+        url: pr.url ?? null,
+        reason: 'seat-run-failed',
+        ...(landerTag ? { lander_reason: landerTag } : {}),
+        detail: `pull request #${pr.number} head ${head} held because the independent seat failed to run (${err.detail})${landerNote}; unavailable never counts as accepted`,
+      };
+    } else {
+      startSeatRun(ctx, { task, prNumber: pr.number, head, log, say });
+      hold = {
+        code: 'seat_pending',
+        running: ctx.seatRuns.has(key),
+        pr: pr.number,
+        head,
+        url: pr.url ?? null,
+        ...(landerTag ? { lander_reason: landerTag } : {}),
+        detail: landerTag
+          ? `pull request #${pr.number} head ${head} held by lander (${SEAT_HOLD_REASON}): waiting for independent seat acceptance`
+          : `pull request #${pr.number} head ${head} is ${sev.ok ? 'High-tier' : `tier ${sev.tier} (${sev.detail})`}: waiting for independent seat acceptance`,
+      };
+    }
+    seatHolds.set(task, hold);
+
+    const logKey = `${task}:${pr.number}:${head}:${hold.code}:${hold.lander_reason ?? ''}`;
+    if (hold.code !== 'seat_pending' && !ctx.seatLogged.has(logKey)) {
+      ctx.seatLogged.add(logKey);
+      log(hold.code, { task, pr: pr.number, head, ...(hold.reason ? { reason: hold.reason } : {}), ...(hold.lander_reason ? { lander_reason: hold.lander_reason } : {}), detail: hold.detail });
+      say(`${task} ${hold.code}: ${hold.detail}`);
+    }
+  }
+  return seatHolds;
+}
+
+function mergedCompareBase(ctx, pr, { recorded, attempts }) {
+  const head = typeof pr.head === 'string' && SHA40.test(pr.head) ? pr.head.toLowerCase() : null;
+  if (pr.mergeCommit && gitCommitOf(ctx.main, `${pr.mergeCommit}^2`, ctx.env)) {
+    const p1 = gitCommitOf(ctx.main, `${pr.mergeCommit}^1`, ctx.env);
+    if (p1) return p1;
+  }
+  for (const cand of [pr.baseSha, recorded?.base_sha, attempts.map((a) => a.base_sha).filter(Boolean).pop()]) {
+    const sha = gitCommitOf(ctx.main, cand, ctx.env);
+    if (sha && (!head || !gitIsAncestor(ctx.main, head, sha, ctx.env))) return sha;
+  }
+  if (head) {
+    const parent = gitCommitOf(ctx.main, `${head}^1`, ctx.env);
+    if (parent) return parent;
+  }
+  return `origin/${pr.base ?? ctx.base}`;
+}
+
 /** One tick's judgement over the gathered facts: the states, the launch order and what holds each never-launched task. */
 function judge(ctx, facts, attempts, refusals) {
   const mine = new Set(attempts.rows().filter((a) => COUNTED.has(a.outcome)).map((a) => a.task));
@@ -973,7 +1300,8 @@ function judge(ctx, facts, attempts, refusals) {
     ...(r.home ? { home: r.home } : {}), executable: r.executable?.path ?? null });
   const states = classify({ requireSpec: project.backlog?.requireSpec === true, landing, scope: facts.scope, rows: facts.ledger.all, statusOf: facts.ledger.statusOf, attempts: rows,
     infrastructure: (id) => infrastructureHold(rows, id, { conditionOf }),
-    holds: (id) => (mine.has(id) ? [] : holds(id)), prs: { error: facts.prs.error, open }, merged, refusals: count, planHolds: (id) => ctx.planHolds.get(id) ?? null, now: Date.now(), prWaitMs: ctx.prWaitMs, rule: ctx.rule });
+    holds: (id) => (mine.has(id) ? [] : holds(id)), prs: { error: facts.prs.error, open }, merged, refusals: count, planHolds: (id) => ctx.planHolds.get(id) ?? null,
+    seatHolds: (id) => ctx.seatHolds?.get(id) ?? null, now: Date.now(), prWaitMs: ctx.prWaitMs, rule: ctx.rule });
   return { states, order: launchOrder(states, facts.ledger.rows) };
 }
 
@@ -1034,19 +1362,54 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
   };
   const out = { landed: [], blocked: [], failed: [], pending: pendingMints(ctx, facts, attempts) };
   const found = [];
+  const seatBypassed = [];
+  const seatEnabled = routerSeatConfig(readConfig(ctx.main)?.router?.seat).enabled === true;
   const kept = new Set(facts.scope.kept ?? []);
   for (const id of [...facts.scope.members, ...facts.scope.folded, ...kept]) {
     const s = states.get(id), row = byId.get(id), mine = rowsOf(id);
     const pr = prOf(id);
+    if (mine.length && pr && !pr.error) {
+      recordMemberPr(ctx, id, { ...pr, branch: mine.map((a) => a.branch).filter(Boolean).pop() ?? null }, { baseSha: mine.map((a) => a.base_sha).filter(Boolean).pop() ?? null });
+    }
+    let bypass = null;
+    if (seatEnabled && mine.length && pr && !pr.error && pr.state === 'MERGED') {
+      const head = typeof pr.head === 'string' && SHA40.test(pr.head) ? pr.head.toLowerCase() : null;
+      const recorded = ctx.memberPrs?.[String(pr.number)] ?? null;
+      const sev = (recorded?.head_sha && head && recorded.head_sha === head && recorded.tier)
+        ? { ok: recorded.tier !== 'unknown', tier: recorded.tier }
+        : await checkPrSeverity(ctx, { base: mergedCompareBase(ctx, pr, { recorded, attempts: mine }), head, tasks: [id] });
+      if (tierRequiresHold(sev.tier)) {
+        const seat = inspectSeatRecord(ctx.main, pr.number, head);
+        if (!(seat.state === 'present' && seat.record.verdict === 'accept')) {
+          const why = seat.state === 'present'
+            ? `seat verdict was ${seat.record.verdict}`
+            : seat.state === 'unreadable'
+              ? seat.error
+              : 'no seat accept record for merged head';
+          bypass = {
+            task: id,
+            pr: pr.number,
+            url: pr.url ?? null,
+            head,
+            tier: sev.tier,
+            code: 'seat_bypassed',
+            seat_verdict: seat.state === 'present' ? seat.record.verdict : seat.state,
+            detail: `pull request #${pr.number} merged at head ${head ?? 'unknown'} without an independent seat accept record (${why})`,
+          };
+          seatBypassed.push(bypass);
+          ctx.logBypass?.(bypass);
+        }
+      }
+    }
     const base = { id, title: row?.title ?? null, scope: members.has(id) ? 'member' : kept.has(id) ? 'no longer a member' : 'folded-in', status: row?.status ?? null,
       attempts: mine.length, run_folders: mine.map((a) => a.run_dir), evidence: mine.map(evidenceOf),
-      pr: pr && !pr.error ? { number: pr.number, url: pr.url, state: pr.state, merged_at: pr.merged_at } : null, ...(pr?.error ? { pr_error: pr.error } : {}) };
+      pr: pr && !pr.error ? { number: pr.number, url: pr.url, state: pr.state, ...(pr.head ? { head: pr.head } : {}), merged_at: pr.merged_at } : null, ...(pr?.error ? { pr_error: pr.error } : {}) };
     // Found work, as the agent listed it: its pull request's body, else its last run's final message.
     const inPr = foundWork(pr?.body), inFinal = inPr.length || !mine.at(-1)?.run_dir ? [] : foundWork(readText(join(mine.at(-1).run_dir, 'final.md')));
     if (inPr.length) found.push({ task: id, source: 'pull request', lines: inPr });
     else if (inFinal.length) found.push({ task: id, source: 'final message', lines: inFinal });
     if (s.state === 'landed') {
-      out.landed.push({ ...base, ...(mine.length ? {} : { note: 'DONE on the base before this drain launched it' }), merged: base.pr?.state === 'MERGED' ? true : mine.length ? (pr?.error ? 'unknown' : false) : null });
+      out.landed.push({ ...base, ...(mine.length ? {} : { note: 'DONE on the base before this drain launched it' }), merged: base.pr?.state === 'MERGED' ? true : mine.length ? (pr?.error ? 'unknown' : false) : null, ...(bypass ? { seat_bypassed: bypass } : {}) });
     } else if (s.state === 'failed' || s.state === 'retry') {
       const detail = s.state === 'retry'
         ? `drain ${ctx.id}: failed once and was not continued (${mine.map((a) => a.run_dir).join(', ')})`
@@ -1058,6 +1421,7 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
         : s.state === 'waiting-pr' ? s.reasons
         : s.state === 'waiting' ? [dependencyReason((row.depends_on ?? []).filter((d) => !dependencySatisfied(row, facts.ledger.statusOf(d))), { statusOf: facts.ledger.statusOf, inScope: new Set([...facts.scope.members, ...facts.scope.folded, ...kept]), states })]
         : [unlaunched[endedBy] ?? { code: 'not_launched', detail: s.state === 'retry' ? 'eligible for its one continuation, not launched' : 'free, not launched' }];
+      if (bypass && !reasons.some((r) => r.code === 'seat_bypassed')) reasons.push({ code: 'seat_bypassed', pr: bypass.pr, head: bypass.head, detail: bypass.detail });
       out.blocked.push({ ...base, state: s.state, reasons });
     }
   }
@@ -1079,6 +1443,7 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
     counts: { members: facts.scope.members.length, folded_in: facts.scope.folded.length, landed: out.landed.length, blocked: out.blocked.length, failed: out.failed.length, pending: out.pending.length },
     spend_usd: Number(spendOf(attempts).toFixed(4)),
     ...out, found,
+    seat_bypassed: seatBypassed,
     unrouted_launches: log.filter(e => e.event === 'unrouted-launch'),
     refused_skills: skills('refused_skills'), skill_loads: skills('skill_loads'),
     limit_warnings: log.filter((e) => e.event === 'limit-warning').map((e) => ({ at: e.at, kind: e.kind, detail: e.detail, hard: Boolean(e.hard) })),
@@ -1115,10 +1480,11 @@ export function reportText(r) {
     ...(r.routes_pr ? [`Routes pull request: #${r.routes_pr.number} ${r.routes_pr.url}. Awaiting merge by the operator or a later grant.`, ''] : []),
     ...(r.previous_report_error ? [`Earlier report unreadable: ${r.previous_report_error}`, ''] : []),
     ...(r.routes_pr_error ? [`Routes pull request error: ${r.routes_pr_error}`, ''] : []),
-    ...section('Landed', r.landed, (t) => [`- ${task(t)}: ${t.pr ? `pull request #${t.pr.number} ${String(t.pr.state).toLowerCase()}` : t.note ?? 'no pull request read'}`, ...evidence(t)]),
+    ...section('Landed', r.landed, (t) => [`- ${task(t)}: ${t.pr ? `pull request #${t.pr.number} ${String(t.pr.state).toLowerCase()}` : t.note ?? 'no pull request read'}${t.seat_bypassed ? ` (seat_bypassed: ${t.seat_bypassed.detail})` : ''}`, ...evidence(t)]),
     ...section('Blocked', r.blocked, (t) => [`- ${task(t)}: ${t.reasons.map((x) => `${x.code}: ${x.detail}`).join('; ')}`, ...evidence(t)]),
     ...section('Failed', r.failed, (t) => [`- ${task(t)}: routed to the operator after ${t.attempts} attempts. Record it on the backlog with \`${t.route.command}\``, ...evidence(t)]),
     ...section('Pending', r.pending, (t) => [`- ${t.id} ${t.title}: minted by ${t.minted_by}'s agent on ${t.branch ?? t.worktree}, not yet on the base`]),
+    ...section('Seat bypassed', r.seat_bypassed ?? [], (b) => [`- ${b.task}: seat_bypassed: ${b.detail}`]),
     ...section('Unrouted launches', r.unrouted_launches ?? [], a => [`- ${unroutedText(a)}`]),
     ...section('Skill loads', r.skill_loads ?? [], x => [`- ${x.task} attempt ${x.attempt}: ${x.skill} (${x.count})`]),
     ...section('Refused skill calls', r.refused_skills ?? [], (x) => [`- ${x.task} attempt ${x.attempt}: ${refusalText(x)}`]),
@@ -1425,11 +1791,25 @@ export async function main(argv, env = process.env, deps = {}) {
   mkdirSync(join(dir, 'notes'), { recursive: true });
   mkdirSync(join(dir, 'plans'), { recursive: true });
   const meta = { id, initiative: args.initiative, land_routes: args.landRoutes, grant: grant.file, grant_sha256: grant.sha256, limits: args.limits,
-    started: prior?.started ?? iso(), started_by: prior?.started_by ?? startedBy, resumed: prior ? [...(prior.resumed ?? []), iso()] : [], ticks: prior?.ticks ?? 0, last_tick: prior?.last_tick ?? null, ended: null, ended_by: null, pid: process.pid, phases: prior?.phases ?? {}, inbox: prior?.inbox ?? {} };
+    started: prior?.started ?? iso(), started_by: prior?.started_by ?? startedBy, resumed: prior ? [...(prior.resumed ?? []), iso()] : [], ticks: prior?.ticks ?? 0, last_tick: prior?.last_tick ?? null, ended: null, ended_by: null, pid: process.pid, phases: prior?.phases ?? {}, inbox: prior?.inbox ?? {}, member_prs: prior?.member_prs ?? {} };
   writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
   writeAtomic(join(dir, 'authorisation.md'), grant.text);
   ctx.phases = () => meta.phases;
   ctx.inbox = meta.inbox;
+  ctx.memberPrs = meta.member_prs;
+  ctx.seatRuns = new Map();
+  ctx.seatErrors = new Map();
+  ctx.seatHolds = new Map();
+  ctx.severityCache = new Map();
+  ctx.seatLogged = new Set();
+  const bypassSeen = new Set(readLines(join(dir, 'log.jsonl')).filter((e) => e.event === 'seat_bypassed').map((e) => `${e.task}:${e.pr}:${e.head ?? ''}`));
+  ctx.logBypass = (b) => {
+    const key = `${b.task}:${b.pr}:${b.head ?? ''}`;
+    if (bypassSeen.has(key)) return;
+    bypassSeen.add(key);
+    log('seat_bypassed', { task: b.task, pr: b.pr, head: b.head, tier: b.tier, seat_verdict: b.seat_verdict, detail: b.detail });
+    say(`${b.task} seat_bypassed: ${b.detail}`);
+  };
   ctx.inboxFaults = new Set();
   ctx.saveMeta = () => writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
   // The stash is written before the attempt row it describes moves, so a kill between the two still finds the run.
@@ -1482,15 +1862,18 @@ export async function main(argv, env = process.env, deps = {}) {
   // Fast local wakeup: while workers are live, check every <=5s if any live attempt wrote exit.json so a finished slot wakes immediately without extra GitHub/git calls.
   const localCheckMs = Math.max(50, Math.min(5_000, tickMs));
   const waitForNextTick = async () => {
+    const seatWait = ctx.seatRuns.size ? Promise.any([...ctx.seatRuns.values()].map((s) => s.promise)).catch(() => {}) : null;
+    const waitMs = (ms) => (seatWait ? Promise.race([nap(ms), seatWait]) : nap(ms));
     const liveDirs = attempts.rows().filter((a) => a.outcome === 'live' && a.run_dir).map((a) => a.run_dir);
-    if (!liveDirs.length || tickMs <= localCheckMs) { await nap(tickMs); return; }
+    if (!liveDirs.length || tickMs <= localCheckMs) { await waitMs(tickMs); return; }
     const deadline = Date.now() + tickMs;
     while (Date.now() < deadline && !interrupted) {
       if (existsSync(join(dir, 'STOP'))) return;
       if (liveDirs.some((d) => existsSync(join(d, 'exit.json')))) return;
+      if (seatWait && !ctx.seatRuns.size) return;
       const rem = deadline - Date.now();
       if (rem <= 0) return;
-      await nap(Math.min(localCheckMs, rem));
+      await waitMs(Math.min(localCheckMs, rem));
     }
   };
   const warned = new Set(readLines(join(dir, 'log.jsonl')).filter((e) => e.event === 'limit-warning').map((e) => `${e.kind}:${e.limit ?? ''}:${e.hard ? 1 : 0}`));
@@ -1522,6 +1905,8 @@ export async function main(argv, env = process.env, deps = {}) {
     const synced = facts.problems.join('; ');
     if (synced && synced !== lastSync) { log('sync-failed', { detail: synced }); say(`the main checkout was not brought level: ${synced}`); }
     lastSync = synced;
+    recordMemberPrs(ctx, facts, attempts);
+    ctx.seatHolds = await evaluateSeatHolds(ctx, facts, attempts, log, say);
     await settle(ctx, facts, attempts);
     await keepInbox(ctx, facts, attempts, log, say).catch((e) => say(`inbox not kept this tick: ${e.message}`));
     for (const a of attempts.rows()) {
@@ -1698,12 +2083,14 @@ async function planCurrency(ctx, task, facts, attempts) {
 async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, prOfDone, replan, capacity }) {
   const earlier = attempts.rows().filter((a) => a.task === task && COUNTED.has(a.outcome));
   const attempt = earlier.length + 1;
-  const row = attempts.add({ task, attempt, at: iso(), provider: ctx.limits.provider, ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}), run: null, run_dir: null, worktree: null, branch: null, outcome: 'launching' });
+  const baseSha = gitCommitOf(ctx.main, `origin/${ctx.base}`, ctx.env);
+  const row = attempts.add({ task, attempt, at: iso(), provider: ctx.limits.provider, ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}), ...(baseSha ? { base_sha: baseSha } : {}), run: null, run_dir: null, worktree: null, branch: null, outcome: 'launching' });
   ctx.phase(task, LAUNCHING, { n: row.n });
   ctx.atPhase(LAUNCHING, task);
 
   const config = readConfig(ctx.main);
   const projectNote = config?.drain?.note && existsSync(join(ctx.main, config.drain.note)) ? readFileSync(join(ctx.main, config.drain.note), 'utf8') : '';
+  const seatEnabled = routerSeatConfig(config?.router?.seat).enabled === true;
   const dependencies = [];
   for (const d of facts.ledger.all.find((r) => r.id === task)?.depends_on ?? []) {
     const branch = attempts.rows().filter((a) => a.task === d && a.outcome === 'landed').map((a) => a.branch).filter(Boolean).pop();
@@ -1717,7 +2104,7 @@ async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, p
   const lastPr = openPr ? { number: openPr.number, state: 'OPEN', ci: openPr.ci } : (facts.merged.get(task) ?? null);
   const previous = last ? { run_dir: last.run_dir, exit_code: last.exit_code ?? null, pr: lastPr && !lastPr.error ? lastPr : null, final: (last.run_dir ? readText(join(last.run_dir, 'final.md')) : '').trim(), status: last.report_back?.plan === 'replaced' || last.report_back?.plan === 'unchanged' } : null;
   const note = join(ctx.dir, 'notes', `${task.toLowerCase()}-${attempt}.md`);
-  writeAtomic(note, noteFor({ drain: { id: ctx.id, initiative: ctx.initiative }, task, attempt, grantFile: grant.file, projectNote, landing: config?.landing ?? null, dependencies, previous, replan }));
+  writeAtomic(note, noteFor({ drain: { id: ctx.id, initiative: ctx.initiative }, task, attempt, grantFile: grant.file, projectNote, landing: config?.landing ?? null, seatEnabled, dependencies, previous, replan }));
   // The worktree may not exist yet, so the dispatch creates the plan there, before its session starts.
   const plan = join(ctx.dir, 'plans', `${task.toLowerCase()}-${attempt}.json`);
   writeAtomic(plan, `${JSON.stringify(planInput(facts.ledger.all.find((x) => x.id === task), ctx.id), null, 2)}\n`);

@@ -879,3 +879,42 @@ test("BF-MX8E6V02BRUD: under yolo a file-tool write to the run folder in the mai
   assert.match(g.edit(join(g.main, ".orbit", "dispatch", "fixture-run", "final.json"), g.own, "Write"),
     /is the main checkout: in yolo, work only in a worktree you created/);
 });
+
+test("drain High-tier seat hold: hook exits 2 on gh pr merge without accept, hides findings on reject, and exits 0 once accepted", (t) => {
+  const g = guard(t);
+  const cfgPath = join(g.main, ".orbit", "config.json");
+  const cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
+  writeFileSync(cfgPath, JSON.stringify({ ...cfg, landing: { authority: "agents" }, router: { severity: { high: ["guards/**"] }, seat: { enabled: true } } }));
+  const baseSha = git(g.main, "rev-parse", "HEAD").stdout.trim();
+  const headSha = git(g.own, "rev-parse", "HEAD").stdout.trim();
+  const bin = join(dirname(g.main), "seat-bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "orbit"), `#!/usr/bin/env node\nconsole.log(JSON.stringify({ tier: 'high', base: '${baseSha}', head: '${headSha}', merge_base: '${baseSha}', reasons: [], logged: [], unknown: [], lists: { configured: true, high: 1, medium: 0 } }));\n`, { mode: 0o755 });
+  writeFileSync(join(bin, "gh"), `#!/usr/bin/env node
+const a = process.argv.slice(2);
+if (a[0] === 'pr' && a[1] === 'view') { console.log(JSON.stringify({ number: 77, headRefOid: '${headSha}', baseRefName: 'main', baseRefOid: '${baseSha}', headRefName: 'feat/own', mergeStateStatus: 'CLEAN' })); process.exit(0); }
+if (a[0] === 'pr' && a[1] === 'checks') { console.log(JSON.stringify([{ name: 'ci-ok', bucket: 'pass' }])); process.exit(0); }
+process.exit(1);
+`, { mode: 0o755 });
+  const whichGit = spawnExited("which", ["git"], { encoding: "utf8" });
+  const gitDir = whichGit.status === 0 && whichGit.stdout.trim() ? dirname(whichGit.stdout.trim()) : "/usr/bin";
+  const env = hermeticEnv({ ...g.env, ORBIT_DRAIN_ID: "en-hook", PATH: [bin, dirname(process.execPath), gitDir, "/usr/bin", "/bin"].join(":") });
+  const runHook = (command) => spawnExited(process.execPath, [RECORD_HOOK], {
+    input: JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: g.own, session_id: "S1" }),
+    encoding: "utf8", env,
+  });
+  const blocked = runHook("gh pr merge 77 --auto --merge --delete-branch");
+  assert.equal(blocked.status, 2, blocked.stderr);
+  assert.match(blocked.stderr, /PR #77 head [0-9a-f]{12} is High-tier in a drain.*no accept record/);
+  const seatDir = join(g.main, ".orbit", "router", "seat");
+  mkdirSync(seatDir, { recursive: true, mode: 0o700 });
+  const recFile = join(seatDir, `pr-77-${headSha}.json`);
+  writeFileSync(recFile, JSON.stringify({ version: 1, pr: 77, head_sha: headSha, tier: "high", verdict: "reject", summary: "HIDDEN_HOOK_SUMMARY", findings: [{ title: "HIDDEN_HOOK_FINDING" }], recorded_at: new Date().toISOString(), hidden: true }), { mode: 0o600 });
+  const rejected = runHook("gh pr merge 77 --auto --merge --delete-branch");
+  assert.equal(rejected.status, 2, rejected.stderr);
+  assert.match(rejected.stderr, /held by the independent seat: verdict is reject/);
+  assert.doesNotMatch(rejected.stderr, /HIDDEN_HOOK_SUMMARY|HIDDEN_HOOK_FINDING/);
+  writeFileSync(recFile, JSON.stringify({ version: 1, pr: 77, head_sha: headSha, tier: "high", verdict: "accept", summary: "ok", findings: [], recorded_at: new Date().toISOString(), hidden: true }), { mode: 0o600 });
+  const allowed = runHook("gh pr merge 77 --auto --merge --delete-branch");
+  assert.equal(allowed.status, 0, allowed.stderr);
+});

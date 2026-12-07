@@ -16,7 +16,7 @@
 //   events   events.jsonl in the run folder, as it stands; null leaves a folder there, which no reader can read
 // identity-allow: tests/helpers/drain-fixture.mjs supplies the child environment's git identity.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { spawnExited } from '../../helpers/child-status.mjs';
 import { exitWithTestOwner } from '../../helpers/test-owner.mjs';
@@ -31,34 +31,46 @@ const base = process.env.DRAIN_STUB, main = join(base, 'main'), dir = run.worktr
 const trunk = JSON.parse(readFileSync(join(main, '.orbit', 'config.json'), 'utf8')).branches.base;
 const sh = (cmd, ...a) => cmd === 'git' ? gitRetry(a, { cwd: dir }) : spawnExited(cmd, a, { cwd: dir, encoding: 'utf8' });
 const must = async (cmd, ...a) => { const r = await sh(cmd, ...a); if (r.status !== 0) throw new Error(`${cmd} ${a.join(' ')}: ${r.stderr || r.stdout}`); return r.stdout.trim(); };
-const number = [...run.task].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9000, 7) + 1000;
-const pr = async (state, labels = []) => {
+const number = step.prNumber ?? ([...run.task].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9000, 7) + 1000);
+const pr = async (state, labels = [], baseSha = null) => {
   mkdirSync(join(base, 'prs'), { recursive: true });
-  writeFileSync(join(base, 'prs', `${number}.json`), JSON.stringify({ number, url: `https://example.invalid/pr/${number}`, headRefName: run.branch, state,
-    headRefOid: await must('git', 'rev-parse', 'HEAD'), labels: labels.map((name) => ({ name })), mergedAt: state === 'MERGED' ? new Date().toISOString() : null, body: step.body ?? '' }));
+  writeFileSync(join(base, 'prs', `${number}.json`), JSON.stringify({ number, url: `https://example.invalid/pr/${number}`, headRefName: run.branch, baseRefName: trunk,
+    ...(baseSha ? { baseRefOid: baseSha } : {}), state,
+    headRefOid: await must('git', 'rev-parse', 'HEAD'),
+    autoMergeRequest: step.autoMerge ? { enabledAt: new Date().toISOString() } : null,
+    labels: labels.map((name) => ({ name })), mergedAt: state === 'MERGED' ? new Date().toISOString() : null, body: step.body ?? '' }));
 };
 
 let code = step.exit ?? 0, final = step.final ?? `finished ${run.task}`;
 try {
   // A folder that is gone means the test ended: stop waiting, write nothing.
   while (step.hold && !existsSync(join(base, step.hold))) { if (!existsSync(base)) process.exit(0); await sleep(40); }
+  const startBase = await must('git', 'rev-parse', `origin/${trunk}`);
   for (const title of [].concat(step.mint ?? [])) {
     const minted = JSON.parse(await must(join(dir, 'bin', 'backlog'), 'new', title, '--json'));
     makeReady(join(dir, (minted.data ?? minted).file));
     await must('git', 'add', '-A'); await must('git', 'commit', '-q', '-m', `mint: ${title}`);
   }
-  writeFileSync(join(dir, `work-${run.task.toLowerCase()}.txt`), `${run.id}\n`, { flag: 'a' });
+  if (step.files && typeof step.files === 'object') {
+    for (const [rel, text] of Object.entries(step.files)) {
+      mkdirSync(dirname(join(dir, rel)), { recursive: true });
+      writeFileSync(join(dir, rel), text);
+    }
+  } else {
+    writeFileSync(join(dir, `work-${run.task.toLowerCase()}.txt`), `${run.id}\n`, { flag: 'a' });
+  }
   await must('git', 'add', '-A'); await must('git', 'commit', '-q', '-m', `work on ${run.task}`);
-  if (step.pr === 'open') await pr('OPEN');
-  if (step.pr === 'pinned') await pr('OPEN', ['ready-to-land']);
+  if (step.pr === 'open') await pr('OPEN', step.labels ?? [], startBase);
+  if (step.pr === 'pinned') await pr('OPEN', ['ready-to-land', ...(step.labels ?? [])], startBase);
   if (step.land !== false) {
     await must(join(dir, 'bin', 'backlog'), 'done', run.task);
     await must('git', 'add', '-A'); await must('git', 'commit', '-q', '-m', `close ${run.task}`);
     // Two agents land at once: the second rebases onto the first, as a merge of the base would. Every worktree shares
     // the main checkout's origin/<base> ref, so a fetch that finds it locked by another fetch is tried again too.
-    let pushed = false, lastPush;
+    let pushed = false, lastPush, landedBase = startBase;
     for (let i = 0; i < 20 && !pushed; i++) {
       await must('git', 'fetch', '-q', 'origin', trunk);
+      landedBase = await must('git', 'rev-parse', `origin/${trunk}`);
       await must('git', 'rebase', '-q', `origin/${trunk}`);
       lastPush = await sh('git', 'push', '-q', 'origin', `HEAD:${trunk}`);
       pushed = lastPush.status === 0;
@@ -66,7 +78,7 @@ try {
       if (!pushed) await sleep(50);
     }
     if (!pushed) throw new Error(`could not land: ${lastPush?.stderr}`);
-    await pr('MERGED');
+    await pr('MERGED', [], landedBase);
   }
 } catch (e) { code = 1; final = `agent stub failed: ${e.message}`; }
 if (step.reportHold) {

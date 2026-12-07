@@ -110,7 +110,7 @@ newer run that is pending, failed or cancelled decides whatever older runs concl
 | On the tick and record | Reason |
 |---|---|
 | `dropped` | `head-moved`: its head is no longer the pinned SHA, which names both, or the pinned commit is gone |
-| `skipped` | `draft`, `unpinned`, or `ci-ok <state>` for any state but success |
+| `skipped` | `draft`, `unpinned`, `ci-ok <state>` for any state but success, or `seat-hold` (a High-tier drain member without an independent seat accept record for its pinned head while `router.seat.enabled: true`; the PR keeps `ready-to-land` and `<state>/land/seat-holds.json` records the hold for `orbit drain`) |
 
 ### The pin
 

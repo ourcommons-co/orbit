@@ -25,6 +25,28 @@ if (argv[0] === 'pr' && argv[1] === 'edit') {
   writeFileSync(file, JSON.stringify({ ...pr, body: readFileSync(0, 'utf8') }));
   process.exit(0);
 }
+if (argv[0] === 'pr' && argv[1] === 'merge' && argv.includes('--disable-auto')) {
+  const num = Number(String(argv[2] ?? '').replace(/^#/, ''));
+  appendFileSync(join(base, 'calls.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), cmd: 'gh-disable-auto', pr: num, args: argv })}\n`);
+  if (existsSync(join(base, 'gh-disable-auto-fail'))) { console.error('gh: disable-auto refused'); process.exit(1); }
+  const file = join(base, 'prs', `${num}.json`);
+  try {
+    const pr = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, JSON.stringify({ ...pr, autoMergeRequest: null }));
+  } catch (e) {
+    if (e?.code !== 'ENOENT') throw e;
+  }
+  process.exit(0);
+}
+if (argv[0] === 'pr' && argv[1] === 'view') {
+  const dir = join(base, 'prs');
+  const target = argv[2] && !argv[2].startsWith('-') ? String(argv[2]).replace(/^#/, '') : null;
+  const all = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))) : [];
+  const found = target ? all.find((p) => String(p.number) === target || p.headRefName === target) : all[0];
+  if (!found) { console.error(`gh: pull request not found (${target ?? 'current'})`); process.exit(1); }
+  console.log(JSON.stringify(found));
+  process.exit(0);
+}
 if (argv[0] !== 'pr' || argv[1] !== 'list') { console.error(`gh stub: unsupported: ${argv.join(' ')}`); process.exit(1); }
 const dir = join(base, 'prs'), state = (opt('--state') ?? 'open').toUpperCase(), head = opt('--head');
 const all = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))) : [];
