@@ -35,10 +35,10 @@ Nothing mutates backlog tasks until whole-plan approval ([Approve](#approve)), a
 The **🐛 BUGBASH** row in the Ops **WORK** section (after `ARISTOTLE`, before `DRAIN`; [OPS-MENU.md](OPS-MENU.md#bugbash-hunt-cross-check-approve-and-bash)) gives one read-only view over the entire loop:
 
 - **Hunts:** live hunt lock/status and recent runs (`run`, `sources`, `outcome`, `findings`, and `cost`) from `<state>/bugbash/runs.jsonl`.
-- **Plans awaiting approval:** unapproved valid `PLAN.md` files with findings, whether cross-check is done or still needed (`--cross-check`), and default included/excluded counts. Malformed or escaping plans appear under `INVALID plans` without hiding valid ones.
+- **Plans awaiting approval:** unapproved valid `PLAN.md` files with findings (and recorded `approval.json` files lacking `minted.initiative` and an on-disk `EN` initiative, badged `resume pending mint`), whether cross-check is done or still needed (`--cross-check`), and default included/excluded counts. Malformed or escaping plans appear under `INVALID plans` without hiding valid ones.
 - **Bashes:** active and open bugbash `EN` initiatives, drain state, `orbit router grant bugbash` standing, overall bash spend against `budgetUsdPerBash`, and per-member `rung n of N`, `attempts`, `budget used` (with live reserves and unknown-cost flags), and any stop condition (`reproducer-challenged`, `reproducer-altered`, `budget-exhausted`, `cost-unknown-budget-hold`).
 
-Pressing **Enter** on `BUGBASH` only dispatches the existing commands: **Hunt now** (`orbit bugbash hunt`, with optional `--focus`, refusing a second live hunt), **Approve a waiting plan** (`orbit bugbash approve <run>` interactively with direct TTY prompts), or **Drain an approved bugbash initiative** (`orbit drain <EN> --provider auto`). Reading the Ops row and preview writes nothing to the repository or router store.
+Pressing **Enter** on `BUGBASH` only dispatches the existing commands: **Hunt now** (`orbit bugbash hunt`, with optional `--focus`, refusing a second live hunt), **Approve a waiting plan** (resuming an unminted `approval.json`, or cross-checking if needed and opening the `ops_fzf` review picker with `--plan-sha256` verification, falling back to direct `orbit bugbash approve <run>` when `fzf` is absent), or **Drain an approved bugbash initiative** (`orbit drain <EN> --provider auto`). Reading the Ops row and preview writes nothing to the repository or router store.
 
 ## Pack and skill
 
@@ -266,7 +266,7 @@ with the network denied ([Cross-check](#cross-check)), so a hunter's reproducer 
 ```sh
 orbit bugbash approve <run> --cross-check
 orbit bugbash approve <run> --check [--json] [edits]
-orbit bugbash approve <run> [--approve] [edits]
+orbit bugbash approve <run> [--approve [--plan-sha256 <hex>]] [edits]
 ```
 
 `<run>` is a hunt run's id: its folder under the bugbash pool (`<ideas>/bugbash/<run>`) with a valid `PLAN.md`. Edits are
@@ -330,10 +330,7 @@ Open BF tasks the hunt listed but excluded are shown with the hunt's reason. A p
 format ([Front matter fields](#front-matter-fields)). An edit naming nothing, or a plan with no member left, approves
 nothing.
 
-Approval is the operator's own act, as `orbit router grant` is. Interactively (`orbit bugbash approve <run>` at a
-terminal, which cross-checks first if needed), the operator drops or includes findings, edits points and the policy,
-then types `approve`. Non-interactively, `--approve` applies the edits given. Both refuse inside an agent session:
-Claude, Codex, Mirror or an Orbit dispatch. `--check` and `--cross-check` are open to anyone.
+Approval is the operator's own act, as `orbit router grant` is. In Ops (`BUGBASH → Approve a waiting plan`), choosing a waiting plan resumes an unminted `approval.json` directly or runs `--cross-check` if needed and opens an `ops_fzf` review screen (`space` toggles findings/tasks in place, `p` edits points on new findings, `e` or `__policy__` edits policy fields, `ctrl-y` or `__approve__` verifies readiness and approves with `--plan-sha256 <hex>` under `approve.lock`, `esc` cancels; when `fzf` is absent it falls back to the CLI prompt). On the CLI (`orbit bugbash approve <run>` at a terminal, which repairs cooked TTY flags beforehand and wraps proposals to terminal width while keeping `--check` unchanged), the operator reviews the proposal once, drops or includes findings, edits points and the policy—each edit printing a concise one-line summary with `show | approve | quit`—then types `approve` (or cancels with `quit`, `Ctrl+C`, `Ctrl+D`, or stream EOF). Non-interactively, `--approve [--plan-sha256 <hex>]` verifies `PLAN.md`'s digest under `approve.lock` and validates `bugbashExtras` (accepting re-typed `T-*` tasks whose front matter sets `type: BF` while refusing non-`BF` task IDs) before writing `approval.json`, then records `minted: { at, initiative, tasks, branch, pr }` once `mintFrom()` succeeds. An interrupted approval without `minted.initiative` stays visible in `awaitingApproval` as `resume pending mint` so re-opening it resumes `--approve` with the recorded edits. Both interactive and `--approve` modes refuse inside an agent session: Claude, Codex, Mirror or an Orbit dispatch. `--check` and `--cross-check` are open to anyone.
 
 ### Mint
 

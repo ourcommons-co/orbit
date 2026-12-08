@@ -2,7 +2,7 @@
 id: EN-MXENJKBL1C0J
 title: Replace Ops bugbash approve text dump with an ops_fzf review TUI, heal Ops TTY termios, and accept re-typed T-* BF mints
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -11,24 +11,28 @@ depends_on: []
 blocked_reason: null
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: _ops_tty_sane in ops/ops_menu.zsh is gated on [[ -t 0 && -t 1 ]] so piped tests never mutate a parent controlling terminal, snapshots _OPS_TTY_BASE at ops() entry before repairing flags so caller control characters (such as werase and erase) survive, and restores cooked interactive flags (icrnl onlcr opost isig icanon echo) at _ops_menu_step, after _ops_run, on _ops_terminal, and before _ops_bugbash_approve; proved by a pseudo-terminal (python3 pty) regression test after child exit plus a piped non-TTY no-op test.
     check:
       command: grep -q '_ops_tty_sane' ops/ops_menu.zsh && node --test tests/ops-bugbash.test.mjs && zsh -n ops/ops_menu.zsh ops/bugbash.zsh
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: ops/bugbash_view.mjs provides pure read-only review subcommands (review-state, review-rows, review-detail wrapped to <= width columns with ANSI stripped from plan text, and canonical scratch-file review-edit toggle/points/policy/reset-policy/can-approve/args) while keeping unminted approval.json runs visible in awaitingApproval as resume pending mint; _ops_bugbash_approve in ops/bugbash.zsh runs --cross-check through _ops_run when needed, drives an ops_fzf --mode view --size wide --wrap no review screen with isolated producer stdio, in-place space reload-sync toggle, points/policy sub-pickers, --plan-sha256 TOCTOU verification on --approve, recorded-edits resume for unminted approvals, and a clean terminal fallback when fzf is absent (tested with a PATH fzf stub so CI exercises the TUI path).
     check:
       command: grep -q 'review-rows' ops/bugbash_view.mjs && grep -q 'ctrl-y' ops/bugbash.zsh && node --test tests/ops-bugbash.test.mjs tests/ops-ui.test.mjs
       expected_exit: 0
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "ops/bugbash_approve.mjs repairs cooked TTY flags before interactive(), uses terminal: Boolean(input.isTTY && output.isTTY) with a close-wired AbortController so Return (\\r), Ctrl+C, Ctrl+D, and stream EOF work cleanly on a real PTY (including when -icrnl -isig -opost were unset beforehand), wraps TTY proposals to terminal width while keeping --check output unchanged, prints concise one-line edit summaries with a show command, validates bugbashExtras before writing approval.json, enforces --plan-sha256 under approve.lock, and ops/mint_land.mjs accepts existing type: BF tasks with T- prefixes while continuing to refuse non-BF tasks with 'is not a BF task id'."
     check:
       command: grep -q 'plan-sha256' ops/bugbash_approve.mjs && node --test tests/bugbash-approve.test.mjs tests/mint-land.test.mjs
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-updated
     text: docs/OPS-MENU.md (BUGBASH) and docs/BUGBASH.md (Review) document the ops_fzf review picker keys (space, p, e, ctrl-y), unminted-approval resume, --plan-sha256 verification, and CLI 'show | approve | quit' feedback, and changelog.d/en-mxenjkbl1c0j.md records one adopter-visible bullet.
     check:
@@ -131,6 +135,7 @@ spec:
 created: 2026-12-08
 origin:
   by: operator
+actuals: { harness: antigravity, session: 7a94bfbc-3da6-4496-b95d-6d13faa2b090 }
 ---
 
 Operator decision (2026-12-08): Replace the wall-of-text dump in `Ops → BUGBASH → Approve` with an `ops_fzf` TUI review screen, fix the broken TTY and CLI REPL handling, and unblock re-typed `T-*` (`type: BF`) bugbash mint approvals in one cohesive pull request.

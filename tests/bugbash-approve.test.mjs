@@ -786,3 +786,213 @@ The earlier report of ${EXISTING}.
     /cannot edit safely/,
   );
 });
+
+test('re-typed T-* type: BF tasks mint cleanly, non-BF updates refuse before writing approval.json, and --plan-sha256 guards TOCTOU under approve.lock', t => {
+  const f = fixture(t);
+  const T_RETYPED = 'T-MXRETYPED001';
+  const T_PLAIN = 'T-MXPLAIN00002';
+  writeFileSync(join(f.main, 'backlog', `${T_RETYPED.toLowerCase()}.md`), bfTask(T_RETYPED));
+  writeFileSync(join(f.main, 'backlog', `${T_PLAIN.toLowerCase()}.md`), bfTask(T_PLAIN).replace('type: BF', 'type: T'));
+  f.git('add', '.'); f.git('commit', '-qm', 'add re-typed T-* BF and plain T-* tasks'); f.git('push', '-qu', 'origin', 'main');
+
+  const plan = parsePlan(readFileSync(join(f.runDir, 'PLAN.md'), 'utf8'));
+  const f1 = plan.findings.find(x => x.id === 'F1');
+  const f2 = plan.findings.find(x => x.id === 'F2');
+  const f3 = plan.findings.find(x => x.id === 'F3');
+  Object.assign(f2, { task: T_RETYPED, kind: 'bugfix', expectationSource: 'docs/APP.md#add', reproducer: f1.reproducer, dedupe: { matches: [T_RETYPED], verdict: 'existing-open-bf' } });
+  Object.assign(f3, { source: 'open-bf', task: T_PLAIN, kind: 'investigation', expectationSource: null, reproducer: null, dedupe: { matches: [T_PLAIN], verdict: 'existing-open-bf' } });
+  const front = { run: RUN, focus: plan.focus, sources: plan.sources, hunter: plan.hunter, recordsSnapshot: plan.recordsSnapshot, policy: plan.policy };
+  writeFileSync(join(f.runDir, 'PLAN.md'),
+    `---\n${JSON.stringify(front, null, 2)}\n---\n\n# Bugbash plan\n\n## Coverage\n\n${plan.coverage}\n\n## Findings\n\n\`\`\`yaml\n${JSON.stringify(plan.findings, null, 2)}\n\`\`\`\n\n## Excluded\n\n${plan.excluded}\n`);
+
+  ok(f.run(['--cross-check']));
+  const planSha = sha(readFileSync(join(f.runDir, 'PLAN.md'), 'utf8'));
+
+  // --plan-sha256 without --approve is a usage error (exit 64).
+  const badUsage = f.run(['--check', '--plan-sha256', planSha]);
+  assert.equal(badUsage.status, 64);
+
+  // Mismatched --plan-sha256 refuses before writing approval.json.
+  const wrongSha = f.run(['--approve', '--plan-sha256', '0'.repeat(64), '--include', 'F1', '--drop', 'F3', '--drop', 'F4']);
+  assert.equal(wrongSha.status, 1);
+  assert.match(wrongSha.stderr, /changed since review/);
+  assert.equal(existsSync(join(f.approveState, 'approval.json')), false);
+
+  // bugbashExtras validation refuses non-BF T- task BEFORE writing approval.json or drafts.
+  const badTask = f.run(['--approve', '--plan-sha256', planSha, '--include', 'F3', '--drop', 'F1', '--drop', 'F2', '--drop', 'F4']);
+  assert.equal(badTask.status, 1);
+  assert.match(badTask.stderr, /T-MXPLAIN00002 is not a BF task id/);
+  assert.equal(existsSync(join(f.approveState, 'approval.json')), false);
+  assert.equal(existsSync(join(f.approveState, 'drafts')), false);
+
+  // Matching --plan-sha256 with re-typed T-* BF succeeds and records minted metadata in approval.json.
+  ok(f.run(['--approve', '--plan-sha256', planSha, '--include', 'F1', '--include', 'F2', '--drop', 'F3', '--drop', 'F4']));
+  assert.ok(existsSync(join(f.approveState, 'approval.json')));
+  const approval = JSON.parse(readFileSync(join(f.approveState, 'approval.json'), 'utf8'));
+  assert.equal(approval.planSha256, planSha);
+  assert.equal(approval.minted?.pr, 7);
+  assert.match(approval.minted?.initiative ?? '', /^EN-/);
+  assert.ok(Array.isArray(approval.minted?.tasks) && approval.minted.tasks.includes(approval.minted.initiative));
+
+  const [pr] = f.calls('gh').filter(c => c.argv[1] === 'create');
+  const branch = pr.argv[pr.argv.indexOf('--head') + 1];
+  assert.match(f.git('show', `origin/${branch}:backlog/${T_RETYPED.toLowerCase()}.md`), /## Bugbash finding F2/);
+  const clone = join(f.root, 'clone-retyped-t');
+  assert.equal(spawnExited('git', ['clone', '-q', '--no-local', '-b', branch, f.origin, clone], { env: f.env }).status, 0); hermeticGit(clone);
+  ok(spawnExited(process.execPath, [BACKLOG_CLI, 'lint'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+});
+
+test('interactive CLI REPL repairs cooked TTY flags, wraps TTY proposals, prints one-line summaries with show, and exits cleanly on Return, Ctrl+C, Ctrl+D, and EOF', async t => {
+  const { PassThrough } = await import('node:stream');
+  const { interactive, renderProposal } = await import('../ops/bugbash_approve.mjs');
+  const { ptyRunFixture } = await import('./helpers/pty-run.mjs');
+  const { textCols } = await import('../ops/markdown_view.mjs');
+  const { stripVTControlCharacters } = await import('node:util');
+
+  // 1. Stream EOF on interactive() returns null without hanging.
+  const input = new PassThrough(), output = new PassThrough();
+  let written = '';
+  output.on('data', d => { written += d.toString('utf8'); });
+  const fakePlan = parsePlan(readFileSync(join(fixture(t).runDir, 'PLAN.md'), 'utf8'));
+  const fakeBuild = e => ({
+    run: RUN, hunter: 'codex', checker: 'claude', policy: { ...fakePlan.policy, ...e.policy },
+    members: e.drop?.includes('F1') ? [] : [{ id: 'F1', kind: 'new-bf', task: null, title: 'add subtracts', points: 2, depends_on: [], finding: fakePlan.findings[0], replay: null }],
+    excluded: [], errors: e.drop?.includes('F1') ? ['nothing to mint'] : [],
+  });
+  const pending = interactive({ run: RUN }, { drop: [], include: [], points: {}, policy: {} }, { input, output, build: fakeBuild });
+  input.end();
+  assert.equal(await pending, null);
+  assert.match(written, /show \| approve \| quit/);
+
+  // 2. Real python3 PTY tests: Return (\r) after -icrnl -isig -opost, wrapped TTY vs unwrapped --check, Ctrl+C, Ctrl+D.
+  const pty = ptyRunFixture(mkdtempSync(join(tmpdir(), 'bugbash-approve-pty-')));
+  t.after(() => pty.cleanup());
+
+  const runPty = (fx, steps, preCmd = 'stty cols 52 rows 24 -icrnl -isig -opost') => {
+    const py = `
+import fcntl, json, os, select, shlex, struct, sys, termios, time
+sys.path.insert(0, ${JSON.stringify(resolve('tests/helpers'))})
+from open_view_processes import fork
+pre, cmd, steps = sys.argv[1], json.loads(sys.argv[2]), json.loads(sys.argv[3])
+pid, fd = fork()
+if pid == 0:
+    os.execvp('sh', ['sh', '-c', f'{pre}; exec ' + ' '.join(shlex.quote(x) for x in cmd)])
+fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 52, 0, 0))
+out, st, ended, cursor, deadline = b'', None, False, 0, time.monotonic() + 20
+for wait_marker, send_bytes in steps:
+    mark = wait_marker.encode()
+    idx = out.find(mark, cursor)
+    while idx < 0:
+        if time.monotonic() >= deadline:
+            os.killpg(pid, 9); os.waitpid(pid, 0); os.close(fd)
+            raise SystemExit(f'missing marker {wait_marker!r} after cursor {cursor} in {out.decode(errors="replace")!r}')
+        if select.select([fd], [], [], 0.05)[0]:
+            try: d = os.read(fd, 65536)
+            except OSError: d = b''
+            if not d:
+                ended = True
+                break
+            out += d
+        idx = out.find(mark, cursor)
+    if ended:
+        break
+    cursor = idx + len(mark)
+    if send_bytes:
+        os.write(fd, send_bytes.encode())
+while not ended and time.monotonic() < deadline:
+    if select.select([fd], [], [], 0.05)[0]:
+        try: d = os.read(fd, 65536)
+        except OSError: d = b''
+        if not d:
+            ended = True
+            break
+        out += d
+    done, wstatus = os.waitpid(pid, os.WNOHANG)
+    if done == pid:
+        st = wstatus
+        while select.select([fd], [], [], 0.05)[0]:
+            try: d = os.read(fd, 65536)
+            except OSError: d = b''
+            if not d: break
+            out += d
+        break
+if st is None:
+    if ended:
+        _, st = os.waitpid(pid, 0)
+    else:
+        try: os.killpg(pid, 9)
+        except (ProcessLookupError, PermissionError): pass
+        _, st = os.waitpid(pid, 0)
+        os.close(fd)
+        raise SystemExit(f'child did not exit; out={out.decode(errors="replace")!r}')
+attrs = termios.tcgetattr(fd)
+os.close(fd)
+sys.stdout.write(json.dumps({
+    'exit': os.waitstatus_to_exitcode(st),
+    'out': out.decode('utf-8', 'replace'),
+    'icrnl': bool(attrs[0] & termios.ICRNL),
+    'opost': bool(attrs[1] & termios.OPOST),
+    'onlcr': bool(attrs[1] & termios.ONLCR),
+    'isig': bool(attrs[3] & termios.ISIG),
+    'icanon': bool(attrs[3] & termios.ICANON),
+    'echo': bool(attrs[3] & termios.ECHO),
+}))
+`;
+    const r = spawnExited('python3', ['-c', py, preCmd, JSON.stringify([orbit, 'bugbash', 'approve', RUN]), JSON.stringify(steps)], {
+      cwd: fx.main, env: pty.env({ ...fx.env, TERM: 'xterm-256color' }), encoding: 'utf8', timeout: 30_000,
+    });
+    assert.equal(r.status, 0, `${r.stderr}\n${r.stdout}`);
+    return JSON.parse(r.stdout);
+  };
+
+  // 2a. Corrupted termios (-icrnl -isig -opost) repaired, Return (\r) edits with 1-line confirmation, show reprints, approve mints.
+  const fOk = fixture(t);
+  ok(fOk.run(['--cross-check']));
+  const checkOut = fOk.run(['--check', '--include', 'F1']); ok(checkOut);
+  assert.ok(checkOut.stdout.split('\n').some(l => l.length > 52), '--check stays unwrapped');
+
+  const resApprove = runPty(fOk, [
+    ['bugbash> ', 'include F1\r'],
+    ['✓ include F1', 'show\r'],
+    ['Initiative (new EN):', 'approve\r'],
+  ]);
+  assert.equal(resApprove.exit, 0);
+  // opost + onlcr were repaired before interactive() wrote the proposal (lines end in \r\n, not bare \n staircase).
+  assert.match(resApprove.out, /Initiative \(new EN\):[^\r\n]*\r\n/);
+  assert.match(resApprove.out, /✓ include F1 .* — show \| approve \| quit/);
+  assert.equal((resApprove.out.match(/Initiative \(new EN\):/g) ?? []).length, 2, 'printed initially and once on show, never after edit');
+  // Every proposal line printed before the prompt wraps to <= 52 columns.
+  const initialBanner = resApprove.out.split('Commands:')[0];
+  for (const line of stripVTControlCharacters(initialBanner).replace(/\r\n/g, '\n').split('\n')) {
+    assert.ok(textCols(line) <= 52, `TTY line exceeded 52 cols: ${JSON.stringify(line)}`);
+  }
+  assert.ok(existsSync(join(fOk.approveState, 'approval.json')));
+
+  // 2b. Clean-TTY launch leaves cooked flags intact after child exit.
+  const fCleanTty = fixture(t);
+  ok(fCleanTty.run(['--cross-check']));
+  const resCleanExit = runPty(fCleanTty, [['bugbash> ', 'quit\r']], 'stty cols 60 rows 24');
+  assert.equal(resCleanExit.exit, 1);
+  assert.equal(resCleanExit.icrnl, true);
+  assert.equal(resCleanExit.opost, true);
+  assert.equal(resCleanExit.onlcr, true);
+  assert.equal(resCleanExit.isig, true);
+  assert.equal(resCleanExit.icanon, true);
+  assert.equal(resCleanExit.echo, true);
+
+  // 2c. Ctrl+C cancels cleanly even when -icrnl -isig -opost were set beforehand.
+  const fCtrlC = fixture(t);
+  ok(fCtrlC.run(['--cross-check']));
+  const resCtrlC = runPty(fCtrlC, [['bugbash> ', '\x03']]);
+  assert.equal(resCtrlC.exit, 1);
+  assert.match(resCtrlC.out, /Nothing approved\./);
+  assert.equal(existsSync(join(fCtrlC.approveState, 'approval.json')), false);
+
+  // 2d. Ctrl+D cancels cleanly even when -icrnl -isig -opost were set beforehand.
+  const fCtrlD = fixture(t);
+  ok(fCtrlD.run(['--cross-check']));
+  const resCtrlD = runPty(fCtrlD, [['bugbash> ', '\x04']]);
+  assert.equal(resCtrlD.exit, 1);
+  assert.match(resCtrlD.out, /Nothing approved\./);
+  assert.equal(existsSync(join(fCtrlD.approveState, 'approval.json')), false);
+});

@@ -988,3 +988,34 @@ test('bugbash approve confines updated BF criteria to pending reproducers and sa
   failed(changed); assert.match(changed.stderr, /attempt belongs to a different bugbash approval/);
   fx.clean();
 });
+
+test('bugbashExtras accepts existing T-prefixed type: BF tasks while refusing non-BF T- tasks', t => {
+  const fx = bugbashFixture(t);
+  const T_BF_OPEN = 'T-MXRETYPE0001';
+  const T_BF_DONE = 'T-MXDONEBF0001';
+  const T_PLAIN = 'T-MXPLAIN00001';
+  const taskFile = (id, type, status = 'TODO') => bfFile(id, status).replace('type: BF', `type: ${type}`);
+  writeFileSync(join(fx.main, 'backlog', `${T_BF_OPEN.toLowerCase()}.md`), taskFile(T_BF_OPEN, 'BF', 'TODO'));
+  writeFileSync(join(fx.main, 'backlog', `${T_BF_DONE.toLowerCase()}.md`), taskFile(T_BF_DONE, 'BF', 'DONE'));
+  writeFileSync(join(fx.main, 'backlog', `${T_PLAIN.toLowerCase()}.md`), taskFile(T_PLAIN, 'T', 'TODO'));
+  fx.git('add', '.'); fx.git('commit', '-qm', 're-typed T-* BF and plain T-* tasks'); fx.git('push', '-q', 'origin', 'staging');
+
+  const plainRefused = fx.mint(fx.extras({ updates: [{ id: T_PLAIN, append: '## Bugbash' }] }));
+  failed(plainRefused);
+  assert.match(plainRefused.stderr, /T-MXPLAIN00001 is not a BF task id/);
+
+  const missingRefused = fx.mint(fx.extras({ updates: [{ id: 'T-MXABSENT0001', append: '## Bugbash' }] }));
+  failed(missingRefused);
+  assert.match(missingRefused.stderr, /T-MXABSENT0001 is not a BF task id/);
+
+  const doneRefused = fx.mint(fx.extras({ updates: [{ id: T_BF_DONE, append: '## Bugbash' }] }));
+  failed(doneRefused);
+  assert.match(doneRefused.stderr, new RegExp(`updates only an open BF task: ${T_BF_DONE} is DONE`));
+  assert.deepEqual(fx.calls(), []); assert.deepEqual(fx.branches(), []);
+
+  const okRes = fx.mint(fx.extras({ updates: [{ id: T_BF_OPEN, append: '## Bugbash\n\nMember of MINT-ID-1.' }] }));
+  ok(okRes);
+  const a = fx.receipt();
+  assert.match(fx.git('show', `origin/${a.branch}:backlog/${T_BF_OPEN.toLowerCase()}.md`), new RegExp(`## Bugbash\\s+Member of ${a.id}\\.`));
+  fx.clean();
+});
