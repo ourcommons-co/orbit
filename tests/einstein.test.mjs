@@ -17,6 +17,8 @@ import { spawnExited } from './helpers/child-status.mjs';
 import { brainstormServers, unexpectedServers } from '../ops/brainstorm.mjs';
 import { POLICY_STUB, permissionsBlock, promptInput } from './helpers/codex-policy-stub.mjs';
 import { createHandler, serverOptions, turnArgs } from '../ops/socrates_mcp.mjs';
+import { einsteinLaunch } from '../ops/einstein.mjs';
+import { claudeToolCall, NO_CLAUDE_SANDBOX } from './helpers/seedling-sandbox.mjs';
 
 const orbit = resolve('bin/orbit');
 function fixture(t, { provider = 'claude', yolo = false, mode = 'none', agentMinutes = 1, einstein = {} } = {}) {
@@ -462,4 +464,60 @@ for (const stage of ['turn', 'headroom', 'inventory', 'closed-output']) test(`a 
   assert.equal(f.rows()[0].outcome, 'capped');
   assert.match(f.rows()[0].reason, /SIGHUP/);
   assert.equal(f.run([], { MODE: 'none' }).status, 0, 'the next run is not skipped');
+});
+
+test('einsteinLaunch pre-approves sandboxed Bash under dontAsk', async t => {
+  const f = fixture(t, { provider: 'claude', yolo: false });
+  const runDir = join(f.ideas, 'bugbash-run');
+  mkdirSync(join(runDir, 'reproducers'), { recursive: true });
+  mkdirSync(join(runDir, 'evidence'), { recursive: true });
+  const launch = einsteinLaunch({
+    provider: 'claude',
+    main: f.main,
+    runDir,
+    worktrees: join(f.root, 'wt'),
+    brief: 'Investigate.',
+    budgetUsd: 3,
+    agentMinutes: 1,
+    session: '11111111-1111-4111-8111-111111111111',
+    project: { model: null, servers: {} },
+    yolo: false,
+    env: f.env,
+    topic: 'Bugbash',
+    review: null,
+    open: ['reproducers', 'evidence'],
+    network: false,
+  });
+  assert.ok(!launch.argv.includes('--dangerously-skip-permissions'), 'yolo: false omits --dangerously-skip-permissions');
+  assert.equal(optionOf(launch.argv, '--permission-mode'), 'dontAsk');
+  const settings = JSON.parse(optionOf(launch.argv, '--settings'));
+  assert.ok(settings.permissions.allow.includes('Bash'), 'sandboxed Bash is pre-approved for dontAsk');
+  assert.ok(settings.permissions.allow.includes(`Write(/${runDir}/**)`));
+
+  if (!NO_CLAUDE_SANDBOX) {
+    const reproducer = join(runDir, 'reproducers', 'probe.test.mjs');
+    const escape = join(f.main, 'escape.mjs');
+    const writeReproducer = await claudeToolCall({
+      tool: 'Bash',
+      input: { command: `cat <<'EOF' > ${JSON.stringify(reproducer)}\nimport { spawnSync } from 'node:child_process';\nconsole.log(typeof spawnSync);\nEOF` },
+      settings,
+      home: f.home,
+      cwd: f.main,
+      settingSources: 'user',
+      userSettings: { permissions: { defaultMode: 'auto' } },
+      permissionMode: 'dontAsk',
+    });
+    assert.ok(existsSync(reproducer), `reproducer written under dontAsk + defaultMode: auto (result: ${writeReproducer})`);
+    await claudeToolCall({
+      tool: 'Bash',
+      input: { command: `touch ${JSON.stringify(escape)}` },
+      settings,
+      home: f.home,
+      cwd: f.main,
+      settingSources: 'user',
+      userSettings: { permissions: { defaultMode: 'auto' } },
+      permissionMode: 'dontAsk',
+    });
+    assert.ok(!existsSync(escape), 'Seatbelt still blocks writes outside runDir');
+  }
 });

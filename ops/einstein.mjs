@@ -87,7 +87,7 @@ export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budge
   const base = { topic, dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, review, env, open, network };
   let argv, inventory = null;
   if (provider === 'claude') {
-    argv = claudeArgs({ ...base, model: project.model, allow: [`Write(/${runDir}/**)`] });
+    argv = claudeArgs({ ...base, model: project.model, allow: ['Bash', `Write(/${runDir}/**)`] });
     argv.unshift('-p', '--output-format', 'json', '--permission-mode', 'dontAsk', '--max-budget-usd', String(budgetUsd));
   } else {
     const configured = codexServers({ dir: main, env });
