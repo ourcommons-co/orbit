@@ -175,6 +175,11 @@ test('the brainstorm profile as Codex reports it passes; each way of not being i
     [{ denied: denied.filter((d) => !d.endsWith('/.ssh')) }, /reads of \/h\/\.ssh not denied/],
     [{ denied: denied.filter((d) => !d.includes('*.*[-a-z0-9_]md')) }, /not denied/],
   ]) assert.match(codexPolicyProblem(report(o), words) ?? 'no problem found', why);
+  // A closed profile (a runtime bugbash hunt's) is certified only by Codex saying so: a report with no network line, or
+  // one worded otherwise, is refused, never read as off.
+  assert.equal(codexPolicyProblem(report({ network: false }), words, 'brainstorm', { network: false }), null);
+  const reworded = (to) => codexPolicy(promptInput(permissionsBlock({ roots: [IDEAS, BACKLOG], denied, network: false }).replace(' Network access is restricted.', to)));
+  for (const to of ['', ' Network access is unknown.']) assert.equal(codexPolicyProblem(reworded(to), words, 'brainstorm', { network: false }), 'an unreadable network setting', JSON.stringify(to));
 });
 
 test('the sub-agent tools in a prompt input: by namespace or bare name, none when there is no tool list to read', () => {

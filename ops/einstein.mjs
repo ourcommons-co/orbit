@@ -78,12 +78,13 @@ export function readRuns(file) {
  * starts before the shortlist exists and refuses a call until it is written. tmp: a Codex run's own temporary folder
  * (seedlingTmp), which its profile writes and its shells' TMPDIR and TMPPREFIX name, as a Codex seedling's.
  * The same launcher serves a bugbash hunt (ops/bugbash.mjs): topic names the session, review: null starts no Socrates
- * server, and open names the run folder's folders where any file may be written (sandboxFilesystem).
+ * server, open names the run folder's folders where any file may be written (sandboxFilesystem), and network: false
+ * closes the shell's network on either provider (a hunt with a runtime target); an Einstein run keeps it open.
  */
-export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budgetUsd, agentMinutes, socratesProfile = null, session, project, yolo, env = process.env, names = null, tmp = null, topic = 'Einstein', review: reviewed, open = [] }) {
+export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budgetUsd, agentMinutes, socratesProfile = null, session, project, yolo, env = process.env, names = null, tmp = null, topic = 'Einstein', review: reviewed, open = [], network = true }) {
   const servers = project.servers ?? {};
   const review = reviewed === undefined ? { note: join(runDir, 'SHORTLIST.md'), reviewer: otherProvider(provider), profile: socratesProfile } : reviewed;
-  const base = { topic, dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, review, env, open };
+  const base = { topic, dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, review, env, open, network };
   let argv, inventory = null;
   if (provider === 'claude') {
     argv = claudeArgs({ ...base, model: project.model, allow: [`Write(/${runDir}/**)`] });
@@ -165,9 +166,10 @@ export async function headroomBlock({ provider, main, env, signal }) {
  * A Codex launch checked before any model turn: Codex's MCP inventory under the launch's words, a rebuilt launch
  * (rebuild(names)) that disables every server it reported, then the seedling's own preflight on those final words:
  * the policy Codex reports must be the profile they define, with no sub-agent tools, and only the servers `allowed`
- * accepts may start. Any other answer throws, so the model never starts.
+ * accepts may start. Any other answer throws, so the model never starts. network: the network the policy must report,
+ * the one the launch asked for (false for a closed shell, einsteinLaunch's network).
  */
-export async function checkedCodexLaunch({ launch, rebuild, main, env, signal, allowed, phase = () => {} }) {
+export async function checkedCodexLaunch({ launch, rebuild, main, env, signal, allowed, phase = () => {}, network = true }) {
   phase('checking the Codex MCP inventory');
   const result = await agentTurn({ provider: 'codex', argv: [...launch.inventory, 'mcp', 'list', '--json'], cwd: main, timeoutMs: 60000 }, env, signal);
   if (result.failure || result.code !== 0) throw new Error(`codex mcp list failed: ${result.failure || result.stderr || result.code}`);
@@ -175,7 +177,7 @@ export async function checkedCodexLaunch({ launch, rebuild, main, env, signal, a
   if (!Array.isArray(list)) throw new Error('Codex MCP inventory is not a list');
   const checked = rebuild(list.filter(s => s.enabled !== false).map(s => s.name));
   phase('checking the Codex policy');
-  codexPreflight({ config: checked.inventory, dir: main, env, allowed });
+  codexPreflight({ config: checked.inventory, dir: main, env, allowed, network });
   return checked;
 }
 

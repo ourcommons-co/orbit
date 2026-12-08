@@ -29,15 +29,18 @@
 //     brainstorm space, every worktree and the main checkout (its .git included) denied, no unsandboxed retry and
 //     no excluded commands. The network is open: WebSearch and WebFetch for every domain are pre-approved, and the
 //     WebFetch rule pre-allows every host for sandboxed commands too (the sandbox prompts for none and, in yolo,
-//     would allow them anyway). Credential files (credentialFiles) are denied to the Read tool and to sandboxed
-//     commands alike, and CREDENTIAL_VARS are scrubbed from their environment. MCP servers are only the project's
-//     brainstorm.mcpServers (each of which must refuse writes itself), Orbit's read-only GitHub door (github_read_mcp.mjs),
+//     would allow them anyway). A launch with network: false (a bugbash hunt with a runtime target, ops/bugbash.mjs)
+//     closes the shell's network instead: no WebFetch pre-approval, WebFetch denied, and the sandbox's network block
+//     (closedSandboxNetwork) denying every host, whatever another settings source allows, so every outbound
+//     connection from a sandboxed command is refused without a prompt; WebSearch, which runs on the provider's side, stays. Credential files (credentialFiles)
+//     are denied to the Read tool and to sandboxed commands alike, and CREDENTIAL_VARS are scrubbed from their
+//     environment. MCP servers are only the project's brainstorm.mcpServers (each of which must refuse writes itself), Orbit's read-only GitHub door (github_read_mcp.mjs),
 //     the design map when the project has one (seedlingServers) and context7 (docs), under --strict-mcp-config.
 //   Codex: Codex's built-in :read-only permission profile plus its writable paths (the ideas folder, the backlog
 //     folder when there is one, and the session's temporary folder, below) and
-//     network.enabled, with no approvals (nothing can escalate), apps, sub-agents and browser/computer control
-//     off (sub-agents by the router's CODEX_CONTRACT, since a model's catalog entry offers them whatever the
-//     multi_agent flag says), the credential files denied, CREDENTIAL_VARS kept from its shells, and every MCP server
+//     network.enabled (false when the launch closes the shell's network, which the preflight then expects), with no
+//     approvals (nothing can escalate), apps, sub-agents and browser/computer control off (sub-agents by the router's
+//     CODEX_CONTRACT, since a model's catalog entry offers them whatever the multi_agent flag says), the credential files denied, CREDENTIAL_VARS kept from its shells, and every MCP server
 //     off except the project's brainstorm servers, the GitHub door and the design map. Before the tab opens Codex
 //     reports its effective inventory (plugins included); unwanted names are disabled and a
 //     second inventory under the final flags refuses the launch if any is on that is not one of those or
@@ -137,6 +140,15 @@ export const CLAUDE_DENY = [
 // Claude tools a brainstorm has without a prompt: the web (every domain: the WebFetch rule also pre-allows every
 // host for sandboxed commands), skills and subagents (which inherit these settings, the sandbox and the hooks).
 export const CLAUDE_ALLOW = ['WebSearch', 'WebFetch(domain:*)', 'Skill', 'Agent'];
+
+// A launch whose shell may reach no host (network: false): its sandbox's network block. deniedDomains ['*'] refuses every
+// host, and Claude Code merges denied domains from every settings source, so a user's or a project's allowedDomains or
+// WebFetch(domain:...) rule cannot re-open one (strictAllowlist alone still admits the user's and managed settings'
+// allow lists, Claude Code 2.1.332); strictAllowlist keeps any host from reaching the ask callback, so no permission
+// mode (yolo's bypass included) opens one either; no local binding and no Unix socket.
+export const closedSandboxNetwork = () => ({ allowedDomains: [], deniedDomains: ['*'], strictAllowlist: true, allowLocalBinding: false, allowUnixSockets: [], allowAllUnixSockets: false });
+// The web tools such a launch keeps: CLAUDE_ALLOW without WebFetch, which it denies (it runs outside the sandbox).
+export const closedAllow = () => CLAUDE_ALLOW.filter((rule) => !rule.startsWith('WebFetch'));
 
 // context7 (library docs) for Claude, under --strict-mcp-config; Codex gets it from a plugin (brainstormServers).
 export const CONTEXT7 = { type: 'http', url: 'https://mcp.context7.com/mcp' };
@@ -458,7 +470,7 @@ const GUARD_TIMEOUT_SEC = 10;
  * guard. The edit guard's folders, the edit pre-approvals and the Edit deny rules all come from sandboxFilesystem's
  * lists, so the shell's walls and the edit tools' walls cannot drift apart.
  */
-export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, backlog = null, open = [], review = null, research = {}, env = process.env, home = env.HOME || homedir(), allow = [] }) {
+export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, backlog = null, open = [], review = null, research = {}, env = process.env, home = env.HOME || homedir(), allow = [], network = true }) {
   const guard = (sub) => `node ${sq(join(ops, 'brainstorm.mjs'))} ${sub}`;
   const filesystem = sandboxFilesystem({ dir, main, wt, ideas, backlog, open, env, home });
   const writable = filesystem.allowWrite;
@@ -474,18 +486,20 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
       allowUnsandboxedCommands: false,  // dangerouslyDisableSandbox is ignored
       excludedCommands: [],             // the highest scope's list wins whole: nothing runs outside
       filesystem,
-      // no network block: every host is pre-allowed by the WebFetch(domain:*) rule below, so nothing prompts
+      // open: no network block, every host is pre-allowed by the WebFetch(domain:*) rule below, so nothing prompts;
+      // closed (network: false): every host denied (closedSandboxNetwork), so nothing connects
+      ...(network ? {} : { network: closedSandboxNetwork() }),
       credentials: { envVars: CREDENTIAL_VARS.map((name) => ({ name, mode: 'deny' })) },
     },
     permissions: {
       // Every server refuses writes itself, so its tools need no prompt; nor do edits to the writable folders (an
       // absolute path is //path in a permission rule).
       // (a UI brainstorm's research server is read-only too: pre-approved like the project's)
-      allow: [...CLAUDE_ALLOW, ...Object.keys(servers).map((n) => `mcp__${n}`), `mcp__${GITHUB_READ}`, ...(review ? [`mcp__${SOCRATES}`] : []), ...writable.map((f) => `Edit(/${f}/**)`), ...Object.keys(research).map((n) => `mcp__${n}`), ...allow],
+      allow: [...(network ? CLAUDE_ALLOW : closedAllow()), ...Object.keys(servers).map((n) => `mcp__${n}`), `mcp__${GITHUB_READ}`, ...(review ? [`mcp__${SOCRATES}`] : []), ...writable.map((f) => `Edit(/${f}/**)`), ...Object.keys(research).map((n) => `mcp__${n}`), ...allow],
       // A deny rule holds in every permission mode, yolo's included, and with hooks off: the credential files to the
       // Read tool, and the sandbox's denied write paths (the Markdown-only globs among them) to the edit tools, the
       // second barrier beside the edit guard on tools that do not run in the sandbox.
-      deny: [...filesystem.denyRead.map(readDenyRule), ...filesystem.denyWrite.flatMap(editDenyRules), ...writable.flatMap((f) => editNestedDenyRules(f, f === ideas ? open : []))],
+      deny: [...filesystem.denyRead.map(readDenyRule), ...filesystem.denyWrite.flatMap(editDenyRules), ...writable.flatMap((f) => editNestedDenyRules(f, f === ideas ? open : [])), ...(network ? [] : ['WebFetch'])],
     },
     // A project's or user's disableAllHooks: true would otherwise turn both guards off, yolo or not.
     disableAllHooks: false,
@@ -497,19 +511,19 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
  * argv for claude (after the word claude). yolo adds the flag that removes prompts and drops no wall. review
  * ({ note, reviewer }): the session's socrates server.
  */
-export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, open = [], yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env, deny = [], allow = [] }) {
+export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, open = [], yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env, deny = [], allow = [], network = true }) {
   const mcp = Object.fromEntries(Object.entries(mcpServers({ main, ops, servers })).map(([k, v]) => [k, { type: 'stdio', ...v }]));
   mcp[GITHUB_READ] = { type: 'stdio', ...githubReadServer({ main, ops }) };
   if (review) mcp[SOCRATES] = { type: 'stdio', ...socratesServer({ main, ideas, ops, review }) };
   const research = researchServers({ ui, config: uiDesign });
-  const settings = claudeSettings({ dir, main, wt, ideas, ops, servers, backlog, open, review, research, env, allow });
+  const settings = claudeSettings({ dir, main, wt, ideas, ops, servers, backlog, open, review, research, env, allow, network });
   return [
     '-n', `brainstorm: ${topic}`, '--model', model, '--no-chrome',
     ...(resume ? ['--resume', resume] : session ? ['--session-id', session] : []),
     ...(yolo ? ['--dangerously-skip-permissions'] : []),
     '--settings', JSON.stringify(settings),
     '--strict-mcp-config', '--mcp-config', JSON.stringify({ mcpServers: { ...mcp, context7: CONTEXT7, ...research } }),
-    '--disallowedTools', [...claudeDeny(servers, { edits: true }), ...deny].join(','),
+    '--disallowedTools', [...claudeDeny(servers, { edits: true }), ...(network ? [] : ['WebFetch']), ...deny].join(','),
     '--', brief,   // the option lists above take several values: -- ends them
   ];
 }
@@ -602,8 +616,10 @@ export function codexFilesystem({ ideas, backlog = null, open = [], env = proces
  * argv for codex (after the word codex). names: every MCP server name Codex would load; servers: the project's.
  * yolo changes nothing: the profile prompts for nothing (approvals are off), so there is no prompt to remove.
  * review ({ note, reviewer }): the session's socrates server. tmp: the session's temporary folder (seedlingTmp).
+ * network: false closes the shells' network (a bugbash hunt with a runtime target) and keeps web search to the cached
+ * index; codexPreflight must then be given network: false too, so a config that re-opens it refuses the launch.
  */
-export function codexArgs({ main, dir = main, ideas, brief, names = [], configured = names, ops = OPS, servers = {}, backlog = null, open = [], yolo = false, resume = null, env = process.env, home = env.HOME || homedir(), review = null, ui = false, uiDesign = undefined, tmp = null }) {
+export function codexArgs({ main, dir = main, ideas, brief, names = [], configured = names, ops = OPS, servers = {}, backlog = null, open = [], yolo = false, resume = null, env = process.env, home = env.HOME || homedir(), review = null, ui = false, uiDesign = undefined, tmp = null, network = true }) {
   const toml = (v) => JSON.stringify(v);   // a JSON string is a TOML basic string
   const c = (kv) => ['-c', kv];
   const mcp = mcpServers({ main, ops, servers });
@@ -615,7 +631,9 @@ export function codexArgs({ main, dir = main, ideas, brief, names = [], configur
     ...c(`default_permissions=${toml(PROFILE)}`),
     ...c(`permissions.${PROFILE}.extends=":read-only"`),
     ...c(`permissions.${PROFILE}.filesystem=${codexFilesystem({ ideas, backlog, open, home, tmp, env })}`),
-    ...c(`permissions.${PROFILE}.network.enabled=true`),
+    ...c(`permissions.${PROFILE}.network.enabled=${network ? 'true' : 'false'}`),
+    // closed: web search from OpenAI's cached index only, never a live page fetch (Claude's WebFetch is denied alike)
+    ...(network ? [] : c('web_search="cached"')),
     ...c('approval_policy="never"'),
     ...c('model_reasoning_effort="high"'),
     ...(tmp ? codexTmpWords(tmp) : []),
@@ -821,7 +839,9 @@ export function codexPolicy(promptInput) {
   const quoted = (line) => [...(line ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1]);
   const denied = [...text.matchAll(/^- (?:path|glob) `([^`]+)`$/gm)].map((m) => m[1]);
   const delegation = items.filter((i) => i?.type === 'additional_tools').flatMap((i) => toolNames(i.tools)).filter((n) => CODEX_DELEGATION_TOOL.test(n));
-  return { sandbox, approval, network: network === 'enabled', roots: quoted(text.match(/The writable roots? (?:is|are) (.*)$/m)?.[1]), denied, delegation };
+  // network: true or false only for the two words Codex uses; anything else (a missing or reworded line) is null, which
+  // matches no expectation, so a closed profile is never certified from a report that does not say so
+  return { sandbox, approval, network: network === 'enabled' ? true : network === 'restricted' ? false : null, roots: quoted(text.match(/The writable roots? (?:is|are) (.*)$/m)?.[1]), denied, delegation };
 }
 
 /** What Codex reports it would run under, given the -c/--disable words of a launch. A failed probe throws. */
@@ -855,7 +875,7 @@ export function codexPolicyProblem(policy, config, profile = PROFILE, { network 
   const paths = (mode) => entries.filter(([, m]) => m === mode).map(([p]) => p);
   if (policy.sandbox !== 'workspace-write') return `sandbox_mode ${policy.sandbox}`;
   if (policy.approval !== 'never') return 'an approval policy other than never';
-  if (policy.network !== network) return `network ${policy.network ? 'on' : 'off'}`;
+  if (policy.network !== network) return policy.network === null ? 'an unreadable network setting' : `network ${policy.network ? 'on' : 'off'}`;
   const roots = policy.roots.map((r) => realish(r)).sort(), wanted = paths('write').map((r) => realish(r)).sort();
   if (roots.join('\n') !== wanted.join('\n')) return `writable roots ${policy.roots.join(', ') || 'none'}`;
   const denied = new Set(policy.denied.map((d) => realish(d)));

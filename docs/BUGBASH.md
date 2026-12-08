@@ -93,6 +93,17 @@ The hunter runs in the Einstein/seedling sandbox ([OPS-MENU.md](OPS-MENU.md), "S
 - The main checkout, every worktree and the project directory are read-only.
 - Credential files are denied to reads, and credential variables are scrubbed.
 - The run folder is the only writable path.
+- The shell's network: open for web research, as a seedling's, in a hunt without a runtime target. With one it is
+  closed on both providers (`network: false` in `einsteinLaunch`):
+  - Claude: the sandbox's network block (`closedSandboxNetwork`) denies every host (`deniedDomains: ["*"]`, which
+    Claude Code merges from every settings source, so the operator's own `allowedDomains` or `WebFetch(domain:…)`
+    cannot re-open one) under a strict allowlist that never asks, in any permission mode; no `WebFetch(domain:*)`
+    pre-approval, `WebFetch` denied; WebSearch kept.
+  - Codex: the profile has `network.enabled=false` and web search from the cached index only (`web_search="cached"`,
+    no live page fetch). Its preflight refuses the launch unless Codex reports the network restricted, so a config
+    that re-opens it, or a report that does not say, stops the hunt before any model turn.
+
+  See [Staging write risk](#staging-write-risk).
 - MCP servers are limited to the project's `brainstorm.mcpServers`, Orbit's read-only GitHub door and context7. There is no Socrates server: the cross-check is a separate step ([Approve](#approve)). Claude runs under `--strict-mcp-config`. On Codex, the seedling's preflight (`codexPreflight`) refuses the launch before any model turn if Codex would start a server outside that list, or run under any other policy.
 
 Inside the run folder:
@@ -237,9 +248,18 @@ A staging target is a shared environment: the hunter's form submissions and API 
 there. The brief tells it to read before it writes, write only what a defect needs, and never delete or change data
 the run did not create. Only the main checkout can list a staging origin, and a run names it each time.
 
-Limit: the containment holds the runtime tools, not the hunter's own shell. The seedling sandbox keeps its open
-network for web research, so a hunter that ignores its brief can still reach any host from its shell, as in any hunt.
-Closing that for runtime hunts is a separate task.
+The hunter's own shell cannot reach the target, or any other host: in a runtime hunt its network is closed
+([Sandbox](#sandbox)), so the runtime tools, behind their containment proxies, are the only path to the target. Those
+servers run on the host side, outside the shell's sandbox, and keep their own contained paths. A hunt without a target
+keeps the seedling's open shell network for web research, as Seedling and Einstein do. `tests/bugbash-hunt.test.mjs`
+checks, in the real Claude and Codex sandboxes where they start (macOS), that a runtime hunt's shell reaches neither
+the target nor an undeclared local listener, directly or through a proxy (Claude's even with user settings that allow
+every host), while the probe and browser servers reach the target.
+
+Limit: the project's own `brainstorm.mcpServers` stay in a runtime hunt's launch, run on the host side with their own
+network, as in every hunt. Each must refuse writes itself ([CONFIG.md](CONFIG.md)); one that can reach an arbitrary
+URL is a path the shell's closure does not hold. So is a reproducer's need for the network: approval replays it
+with the network denied ([Cross-check](#cross-check)), so a hunter's reproducer has to run offline anyway.
 
 ## Approve
 

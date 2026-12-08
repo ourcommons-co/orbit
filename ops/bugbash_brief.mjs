@@ -31,9 +31,13 @@ export function inventoryText(inventory) {
 /** The brief's runtime section: the target, the two servers' tools and what a runtime finding must carry. */
 function runtimeText({ inventory, runDir, probeCwd }) {
   const { target, sources } = inventory;
-  if (!target || !(sources.includes('browser') || sources.includes('cli-api'))) return null;
+  if (!target) return null;
+  // A target closes the hunter's shell network whether or not a runtime source could start (ops/bugbash.mjs).
+  const shell = 'Your own shell has no network in this run, and WebFetch is off: the runtime tools below are your only way to the target. WebSearch still works.';
+  if (!(sources.includes('browser') || sources.includes('cli-api'))) return `## Runtime\nThe target is ${target.url}, but no runtime source could start (see the skipped sources). ${shell.replace(': the runtime tools below are your only way to the target', '')}`;
   return [
     `## Runtime\nThe target is ${target.url}, ${target.kind === 'app' ? 'the local app Orbit started from HEAD in a worktree of its own' : 'a staging origin the main checkout\'s config declares'}. Only its origin, ${target.origin}, is reachable from the runtime tools: a request anywhere else, a redirect or a page's own request included, is refused and logged.`,
+    shell,
     ...(sources.includes('browser') ? [`Source browser: drive the target with the bugbash-browser server's tools (navigate, snapshot, click, type, evaluate, screenshot, console, network). Screenshots, the console log and the network logs land in ${join(runDir, 'evidence')}; cite them in a browser finding.`] : []),
     ...(sources.includes('cli-api') ? [`Source cli-api: run every CLI or API probe through the bugbash-probe server's probe tool, never your own shell. It runs contained from ${probeCwd}: a scratch HOME, no Orbit or credential variables, network only to the target (BUGBASH_TARGET, through HTTP_PROXY), writes only in its own folder. It records the exact command and output in ${join(runDir, 'evidence', 'probes.jsonl')}; a cli-api finding quotes that command and output in actual.`] : []),
     'Approval replays a reproducer offline, with the network denied and the app stopped: a runtime finding that reproduces only against the live target is kind: investigation, unless you write an offline reproducer for it.',

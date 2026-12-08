@@ -257,7 +257,7 @@ test('einstein codex run has a temporary folder and a policy check', t => {
   assert.deepEqual(readdirSync(temp), [], 'a refused run leaves no folder either');
   // One preflight: the seedling's check is the same function Einstein calls.
   const source = file => readFileSync(resolve(file), 'utf8');
-  assert.match(source('ops/einstein.mjs'), /codexPreflight\(\{ config: checked\.inventory, dir: main, env, allowed \}\)/);
+  assert.match(source('ops/einstein.mjs'), /codexPreflight\(\{ config: checked\.inventory, dir: main, env, allowed, network \}\)/);
   assert.match(source('ops/einstein.mjs'), /checkedCodexLaunch\(\{ launch, rebuild: names => buildLaunch\(routed\.env, names\), main, env: routed\.env, signal: cancellation\.signal,\n\s+allowed: brainstormServers\(/);
   assert.match(source('ops/brainstorm.mjs'), /export function checkCodexSeedling\([^)]*\) \{\n  codexPreflight\(/);
 });
