@@ -300,7 +300,7 @@ test('a re-triaged BF gets its pending-reproducer criterion', async t => {
     writeFileSync(join(f.runDir, 'PLAN.md'),
       `---\n${JSON.stringify(front, null, 2)}\n---\n\n# Bugbash plan\n\n## Coverage\n\n${plan.coverage}\n\n## Findings\n\n\`\`\`yaml\n${JSON.stringify(plan.findings, null, 2)}\n\`\`\`\n\n## Excluded\n\n${plan.excluded}\n`);
     ok(f.run(['--cross-check']));
-    ok(f.run(['--approve', '--drop', 'F1', '--drop', 'F3', '--drop', 'F4']));
+    ok(f.run(['--approve', '--include', 'F2', '--drop', 'F1', '--drop', 'F3', '--drop', 'F4']));
     const [pr] = f.calls('gh').filter(c => c.argv[1] === 'create');
     const branch = pr.argv[pr.argv.indexOf('--head') + 1];
     const show = p => f.git('show', `origin/${branch}:${p}`);
