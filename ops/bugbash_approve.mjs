@@ -8,8 +8,9 @@
 // Review: the initiative that would be minted, members, depends_on, policy and the excluded findings with their reasons
 // (--check prints it and writes nothing). Approval is the operator's act, as `orbit router grant` is: it refuses inside
 // an agent session. Mint: one EN initiative with a `bugbash:` policy block, a BF per approved bugfix and an RS per
-// investigation, re-triaged open BF tasks added as members (an appended section, nothing else changed), and every
-// reproducer committed as a pending test, through ops/mint_land.mjs's confined landing transaction.
+// investigation, re-triaged open BF tasks added as members (an appended section, plus a pending-reproducer criterion
+// when the finding is a confirmed bugfix), and every reproducer committed as a pending test, through
+// ops/mint_land.mjs's confined landing transaction.
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -368,6 +369,12 @@ function findingSection(m, { initiative, run }) {
     '', 'A rung that finds this reproducer wrong challenges it with evidence and stops; it does not rewrite it (docs/BUGBASH.md, "Approve").'].join('\n');
 }
 
+const regressionCriterion = (m, suite) => ({
+  covers: 'regression-test',
+  text: `The pending reproducer ${m.pending?.test ?? '(none)'} passes with its ${m.pending?.marker ?? 'todo'} marker removed: ${oneLine(m.finding.expected)}`,
+  check: { command: m.pending ? `node --test ${shellQuote(m.pending.test)} && ! grep -q ${PENDING} ${shellQuote(m.pending.test)}` : suite, expected_exit: 0 },
+});
+
 /**
  * Drafts (EN first, then each new member in order), the pending tests and the updates of existing BF tasks for an
  * approved proposal. Placeholders: MINT-ID-1 is the initiative, MINT-ID-<n> the (n-1)-th new member.
@@ -397,14 +404,17 @@ export function mintPayload(p, { approval, backlogDir, suite = 'npm test', repro
       tests.push({ path: m.pending.reproducer, text: reproducerText(m) });
     }
     if (m.kind === 'existing-bf') {
-      updates.push({ id: m.task, append: m.finding ? findingSection(m, { initiative: '[MINT-ID-1](mint-id-1.md)', run: p.run })
-        : `## Bugbash\n\nMember of [MINT-ID-1](mint-id-1.md) (bugbash run ${p.run}): included by the operator at approval, though the hunt excluded it: ${m.includedDespite.map(oneLine).join('; ')}.` });
+      updates.push({
+        id: m.task,
+        append: m.finding ? findingSection(m, { initiative: '[MINT-ID-1](mint-id-1.md)', run: p.run })
+          : `## Bugbash\n\nMember of [MINT-ID-1](mint-id-1.md) (bugbash run ${p.run}): included by the operator at approval, though the hunt excluded it: ${m.includedDespite.map(oneLine).join('; ')}.`,
+        ...(m.pending ? { criterion: regressionCriterion(m, suite), suite } : {}),
+      });
       continue;
     }
     const f = m.finding;
     const criteria = m.kind === 'new-bf'
-      ? [{ id: 'AC1', covers: 'regression-test', text: `The pending reproducer ${m.pending?.test ?? '(none)'} passes with its ${m.pending?.marker ?? 'todo'} marker removed: ${oneLine(f.expected)}`,
-        check: { command: m.pending ? `node --test ${shellQuote(m.pending.test)} && ! grep -q ${PENDING} ${shellQuote(m.pending.test)}` : suite, expected_exit: 0 } }]
+      ? [{ id: 'AC1', ...regressionCriterion(m, suite) }]
       : [{ id: 'AC1', covers: 'docs-accurate', text: 'The cause is found and recorded under "## Cause" in this task with its evidence, and either a BF task is minted for the fix or the finding is closed as not a defect, with the reason.',
         check: { command: `grep -q '^## Cause' ${shellQuote(`${backlogDir}/${file(m)}`)}`, expected_exit: 0 } }];
     criteria.push({ id: 'AC2', covers: 'suite-green', text: 'The whole suite passes.', check: { command: suite, expected_exit: 0 } });

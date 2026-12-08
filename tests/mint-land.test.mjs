@@ -950,3 +950,41 @@ test('bugbash approve refuses a change its checks or hooks make outside the conf
   assert.match(r.stderr, /bugbash approve may change only its new task files, the selected open BF tasks and pending tests under tests\/bugbash/);
   assert.deepEqual(fx.calls(), []); assert.deepEqual(fx.branches(), []); fx.clean();
 });
+
+test('bugbash approve confines updated BF criteria to pending reproducers and safe front-matter layouts', t => {
+  const fx = bugbashFixture(t);
+  const testPath = 'tests/bugbash/run-1-f1.test.mjs';
+  const criterion = { covers: 'regression-test', text: 'Reproducer passes', check: { command: `node --test ${testPath} && ! grep -q bugbash-pending ${testPath}`, expected_exit: 0 } };
+  const refused = [
+    [fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', criterion: { ...criterion, check: { command: 'echo pwn', expected_exit: 0 } } }] }), /must be a pending-reproducer command/],
+    [fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', criterion: { ...criterion, check: { command: 'node --test tests/bugbash/other.test.mjs && ! grep -q bugbash-pending tests/bugbash/other.test.mjs', expected_exit: 0 } } }] }), /not among this approval's pending tests/],
+    [fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', criterion: { ...criterion, check: { command: criterion.check.command, expected_exit: 1 } } }] }), /expected_exit must be 0/],
+    [fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', criterion: { ...criterion, covers: 'docs-accurate' } }] }), /covers must be regression-test/],
+    [fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', criterion: { ...criterion, done: true } }] }), /unexpected field done/],
+    [fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', extra: 'nope', criterion }] }), /unexpected field extra/],
+    [fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', suite: 'sh -c bad', criterion }] }), /suite must be "npm test" or "node --test"/],
+    [fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', suite: 'node --test' }] }), /names suite without a criterion/],
+  ];
+  for (const [extras, message] of refused) {
+    const r = fx.mint(extras); failed(r); assert.match(r.stderr, message);
+  }
+  assert.deepEqual(fx.calls(), []); assert.deepEqual(fx.branches(), []);
+  // An uneditable multi-line flow layout is refused before publishing anything.
+  writeFileSync(join(fx.main, 'backlog', `${BF_OPEN.toLowerCase()}.md`), bfFile(BF_OPEN, 'TODO').replace('acceptance_criteria: []', 'acceptance_criteria: [\n]'));
+  fx.git('add', '.'); fx.git('commit', '-qm', 'multi-line flow list'); fx.git('push', '-q', 'origin', 'staging');
+  const badLayout = fx.mint(fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', criterion }] }));
+  failed(badLayout); assert.match(badLayout.stderr, /cannot edit safely/);
+  assert.deepEqual(fx.calls(), []); assert.deepEqual(fx.branches(), []);
+  // Restored to valid layout: confined criterion lands cleanly, and changing the criterion cannot borrow the attempt.
+  writeFileSync(join(fx.main, 'backlog', `${BF_OPEN.toLowerCase()}.md`), bfFile(BF_OPEN, 'TODO'));
+  fx.git('add', '.'); fx.git('commit', '-qm', 'restore BF'); fx.git('push', '-q', 'origin', 'staging');
+  const payload = fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', criterion }] });
+  ok(fx.mint(payload));
+  const a = fx.receipt(), updated = parseTask(fx.git('show', `origin/${a.branch}:backlog/${BF_OPEN.toLowerCase()}.md`));
+  assert.equal(updated.fm.kind, 'bugfix');
+  assert.deepEqual(updated.fm.acceptance_criteria.map(c => c.id), ['AC1', 'AC2']);
+  assert.equal(updated.fm.acceptance_criteria[0].check.command, criterion.check.command);
+  const changed = fx.mint(fx.extras({ updates: [{ id: BF_OPEN, append: '## Bugbash', criterion: { ...criterion, text: 'Changed text' } }] }));
+  failed(changed); assert.match(changed.stderr, /attempt belongs to a different bugbash approval/);
+  fx.clean();
+});

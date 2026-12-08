@@ -307,8 +307,12 @@ path is refused before publication:
   - the reproducer's committed path and command;
   - the cross-check verdict and the replay.
 - **The selected open BF tasks:** each re-triaged `backlog/bf-*.md` gets an appended `## Bugbash finding` section.
-  Its front matter, origin included, is unchanged. The task joins as a member and is not duplicated. It must still be
-  open on the base.
+  When the member has a committed pending reproducer (a `bugfix` finding), the update also appends a regression
+  criterion running that pending reproducer (`node --test <test> && ! grep -q bugbash-pending <test>`), setting
+  `kind: bugfix` and a `suite-green` criterion when missing and mapping `spec.outputs` when a `spec:` block is
+  present; its `origin`, points, and existing metadata stay unchanged. An investigation finding or an excluded BF
+  included by the operator leaves front matter unchanged. The task joins as a member and is not duplicated. It must
+  still be open on the base.
 - **Pending tests** under the project test root (`bugbash.pendingTest.dir`, default `tests/bugbash`):
   - the reproducer, committed byte for byte as `<run>-<finding>.reproducer.<ext>`;
   - `<run>-<finding>.test.mjs`, a `node:test` file that runs the reproducer from the repository root, marked `todo`
@@ -349,7 +353,8 @@ a running or restarted drain at its next rung:
 
 - it is a member (`depends_on`) of an open initiative with a usable `bugbash:` policy, and its criteria name its
   pending reproducer (`node --test <test> && ! grep -q bugbash-pending <test>`). An RS member, or a re-triaged BF
-  whose criteria do not, keeps the ordinary two attempts;
+  without a pending reproducer (an investigation finding or an operator-included exclusion), keeps the ordinary two
+  attempts;
 - it is launched by that initiative's own drain (`orbit drain <EN>`); a standalone dispatch or another drain keeps two;
 - the exception is current and its ladder is the policy's, and the policy's `exceptionExpires` has not passed.
 
