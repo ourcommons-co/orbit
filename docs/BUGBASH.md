@@ -434,7 +434,10 @@ reserve. So put an unpriced profile on the top rung. Neither stop escalates; bot
 `orbit drain <EN> --check` lists each member's current rung, the next rung's profile, attempts left and budget left
 (bug and bash), and what would stop it. The drain report's `bugbash.rungs` (`## Bugbash rungs` in REPORT.md) counts,
 for each rung: attempts, landings, verified failures eligible to climb, escalations attempted, and verified rescues by
-the next rung. That is how the experiment's rescue rate is measured.
+the next rung. Across runs, `orbit chain briefs-report` (and `--json`, or `--since <YYYY-MM-DD>`) reads every drain's
+`report.json` `bugbash.rungs`, ignores drains without a `bugbash` key (never counting them as zero rescues), and sums
+per-rung attempts, landings, eligible failures, attempted escalations and verified rescues so the operator can judge
+whether higher rungs rescue before renewing an exception ([BATCH.md](BATCH.md#9-command-surface)).
 
 ## Plan format
 
