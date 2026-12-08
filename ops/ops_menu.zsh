@@ -94,6 +94,8 @@ _ops_preview() {
       node "$OPS_DIR/einstein_view.mjs" preview --main "$main" --width "${FZF_PREVIEW_COLUMNS:-80}" ;;
     __aristotle__)
       node "$OPS_DIR/aristotle_view.mjs" preview --main "$main" --width "${FZF_PREVIEW_COLUMNS:-80}" ;;
+    __bugbash__)
+      node "$OPS_DIR/bugbash_view.mjs" preview --main "$main" --width "${FZF_PREVIEW_COLUMNS:-80}" ;;
     __pm__)
       print "${OPS_BOLD}PM (single front door)${OPS_RESET}"
       print "Open a temporal Project Manager session on Claude, Codex or Antigravity."
@@ -325,7 +327,7 @@ _ops_menu_state() {
   {
     print -r -- "$w $OPS_LIST_LINES $behind $ahead $stranded $maintain_auto"
     print -rl -- "$backlog" "$mq" "$tokens"
-    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row lanes.row worktrees.row einstein.row yolo.row yolo.fields yolo.line update.row unavailable; do
+    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row lanes.row worktrees.row einstein.row bugbash.row yolo.row yolo.fields yolo.line update.row unavailable; do
       print -r -- "$f"; [[ -r $c/$f ]] && print -r -- "$(<"$c/$f")"
     done
     [[ -e $c/show-unavailable ]] && print show-unavailable
@@ -565,6 +567,15 @@ _ops_aristotle_put() {
   } always { zsystem flock -u "$pane_lock"; }
 }
 
+_ops_bugbash_put() {
+  local c=$1 pane_lock
+  zmodload zsh/system || return 1
+  : >> "$c/.menu.lock" || return 1
+  zsystem flock -f pane_lock "$c/.menu.lock" || return 1
+  { _ops_state_request "$c" bugbash "${FZF_PREVIEW_COLUMNS:-80}" || return 1
+  } always { zsystem flock -u "$pane_lock"; }
+}
+
 # _ops_pane_width: the preview's width in columns, FZF_PREVIEW_COLUMNS as fzf gives it in the shared style's
 # wide layout: 62% of the width inside the frame, less the pane's left border and gap (measured with fzf
 # 0.74.4 through ops_fzf --size wide). With no terminal, zsh's COLUMNS is 0: then a 120-column one.
@@ -664,7 +675,7 @@ _ops_cache_build() {
   local -i now=0 local_at=0 local_done_at=0 local_dur=0 local_backoff=0 local_gap=0 remote_at=0 remote_done_at=0 remote_gap=0 idle_ms=0 expired=0
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   mkdir -p "$c/tmp" && export TMPDIR=$c/tmp   # temp files go with the cache when the menu stops this job
-  { for k in __pm__ __brainstorm__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; } &   # EINSTEIN: _ops_einstein_watch
+  { for k in __pm__ __brainstorm__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; _ops_bugbash_put "$c"; _ops_menu_state "$c" >/dev/null; } &   # EINSTEIN: _ops_einstein_watch
   # DRAIN-TRIAL: DRAIN's row and pane are built once as the menu opens, as UNBLOCK's are. PROGRAMS polls its pane every
   # _OPS_CHAIN_POLL seconds; decide after the first real drain whether DRAIN needs a poll too, and at what interval.
   for k in __unblock__ __drain__; do { _ops_cache_put "$c" $k; _ops_menu_state "$c" >/dev/null; } & done   # the rows get their counts
@@ -1374,6 +1385,7 @@ _ops_menu_step() {
     __worktrees__) _wt_view ;;   # a viewer: opening it removes nothing; its c key runs CLEAN UP
     __einstein__) _ops_einstein ;;
     __aristotle__) _ops_aristotle ;;
+    __bugbash__) _ops_bugbash ;;
     __pm__) _ops_run 'PM (front door)' _wt_pm ;;
     __brainstorm__) _ops_run 'SEEDLING (brainstorm)' _wt_brainstorm ;;
     __backlog__) _ops_run BACKLOG _ops_backlog ;;

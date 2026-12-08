@@ -49,6 +49,21 @@ async function request(command, args) {
     const pane = join(cache, 'pane.__aristotle__');
     writeFileSync(`${pane}.new`, `${text}\n`);
     renameSync(`${pane}.new`, pane);
+  } else if (command === 'bugbash') {
+    // Reuse this publisher so BUGBASH's pane and row add zero Node startups.
+    const { readBugbashSnapshot, buildBugbashView, previewText, rowText } = await import('./bugbash_view.mjs');
+    let text, row = 'idle\tBUGBASH: hunt, cross-check, approve and bash';
+    try {
+      const view = buildBugbashView(readBugbashSnapshot({ main: process.env.ORBIT_MAIN }));
+      text = previewText(view, { width: Number(args[0]) });
+      row = rowText(view);
+    } catch (e) { text = `BUGBASH: ${e.message}`; }
+    const pane = join(cache, 'pane.__bugbash__');
+    writeFileSync(`${pane}.new`, `${text}\n`);
+    renameSync(`${pane}.new`, pane);
+    const rowFile = join(cache, 'bugbash.row');
+    writeFileSync(`${rowFile}.new`, `${row}\n`);
+    renameSync(`${rowFile}.new`, rowFile);
   } else if (command === 'group') {
     const palette = process.env.NO_COLOR ? {} : Object.fromEntries(['info', 'input', 'accent', 'border', 'dim']
       .map(role => [role, process.env[`OPS_HEX_${role.toUpperCase()}`]]).filter(([, value]) => value));

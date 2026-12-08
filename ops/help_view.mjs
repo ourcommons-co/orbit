@@ -15,7 +15,7 @@ const actionTerms = {
   __backlog__: 'BACKLOG', __refresh__: 'REFRESH', __terminal__: 'TERMINAL',
   __mq__: 'MERGE QUEUE', __tokens__: 'TOKENS', __load__: 'LOAD', __keep_awake__: 'KEEP AWAKE',
   __unblock__: 'UNBLOCK', __einstein__: 'EINSTEIN', __stranded__: 'NOT LANDED', __yolo__: 'YOLO', __update__: 'UPDATE', __rollback__: 'UPDATE',
-  __aristotle__: 'ARISTOTLE', __drain__: 'DRAIN', __diagrams__: 'DIAGRAMS',
+  __aristotle__: 'ARISTOTLE', __bugbash__: 'BUGBASH', __drain__: 'DRAIN', __diagrams__: 'DIAGRAMS',
   __for_you_mq__: 'MERGE QUEUE', __for_you_drain__: 'DRAIN', __for_you_lanes__: 'BACKLOG',
 };
 
