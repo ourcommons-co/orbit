@@ -3,7 +3,7 @@
 // inherited ORBIT_* facts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import http from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -388,10 +388,10 @@ test('live.json lifecycle and stale crash reporting', t => {
   assert.ok(!existsSync(lockPath), 'live.lock is released when the run ends');
 
   // A crashed hunt: its runner is gone, its live.json and live.lock stay.
-  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  const dead = spawnExited(process.execPath, ['-e', '']).pid;
   writeFileSync(liveFile, `${JSON.stringify({ id: 'crashed-run', pid: dead, started: '2026-12-08T00:00:00.000Z', provider: 'claude', focus: null, sources: ['static'], runDir: join(f.ideas, 'bugbash', 'crashed-run'), phase: 'hunting', phaseAt: '2026-12-08T00:00:01.000Z' })}\n`);
   mkdirSync(lockPath);
-  const view = spawnSync(process.execPath, ['ops/bugbash_view.mjs', 'live', '--main', f.main], { env: f.env, encoding: 'utf8' });
+  const view = spawnExited(process.execPath, ['ops/bugbash_view.mjs', 'live', '--main', f.main], { env: f.env, encoding: 'utf8' });
   assert.equal(view.status, 1, view.stderr);
   const record = readLive(bugbashState, { pool: join(f.ideas, 'bugbash') });
   assert.equal(record.stale, true); assert.equal(record.pid, dead); assert.equal(record.id, 'crashed-run');
