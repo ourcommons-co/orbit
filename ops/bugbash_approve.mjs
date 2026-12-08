@@ -21,7 +21,7 @@ import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { containedPath, runPath, validRunId } from '../plugin/lib/paths.mjs';
 import { acquireStateLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { brainstormProject, brainstormServers } from './brainstorm.mjs';
-import { formatPlan, HUNTERS, parsePlan, validatePlan } from './bugbash_format.mjs';
+import { buildBugfixSpec, formatPlan, HUNTERS, parsePlan, validatePlan } from './bugbash_format.mjs';
 import { agentSession } from './dispatch_review.mjs';
 import { agentEnv, agentTurn, checkedCodexLaunch, einsteinLaunch, headroomBlock, resultOf, say } from './einstein.mjs';
 import { replayCommand } from './einstein_replay.mjs';
@@ -306,6 +306,7 @@ export function renderProposal(p) {
       if (f.crossCheck) lines.push(`      checker (${f.crossCheck.provider}): ${f.crossCheck.verdict}, expectation ${f.crossCheck.expectation}${f.crossCheck.citation ? `, cites ${f.crossCheck.citation}` : ''}: ${oneLine(f.crossCheck.reason)}`);
       if (m.replay) lines.push(`      replay: ${m.replay.exit === null ? oneLine(m.replay.reading).slice(0, 200) : `exit ${m.replay.exit}`}`);
       if (m.pending) lines.push(`      pending test: ${m.pending.test} (${m.pending.marker}), reproducer ${m.pending.reproducer}`);
+      if (f.spec) lines.push(`      spec: writes ${(f.spec.effects?.writes ?? []).join(', ') || 'none'}; consequence ${f.spec.consequence ?? 'low'}; complexity ${f.spec.complexity ?? 'ordinary'}`);
     }
     if (m.includedDespite) lines.push(`      included by the operator despite: ${m.includedDespite.join('; ')}`);
   }
@@ -408,7 +409,7 @@ export function mintPayload(p, { approval, backlogDir, suite = 'npm test', repro
         id: m.task,
         append: m.finding ? findingSection(m, { initiative: '[MINT-ID-1](mint-id-1.md)', run: p.run })
           : `## Bugbash\n\nMember of [MINT-ID-1](mint-id-1.md) (bugbash run ${p.run}): included by the operator at approval, though the hunt excluded it: ${m.includedDespite.map(oneLine).join('; ')}.`,
-        ...(m.pending ? { criterion: regressionCriterion(m, suite), suite } : {}),
+        ...(m.pending ? { criterion: regressionCriterion(m, suite), suite, ...(m.finding?.spec ? { spec: m.finding.spec } : {}) } : {}),
       });
       continue;
     }
@@ -418,8 +419,11 @@ export function mintPayload(p, { approval, backlogDir, suite = 'npm test', repro
       : [{ id: 'AC1', covers: 'docs-accurate', text: 'The cause is found and recorded under "## Cause" in this task with its evidence, and either a BF task is minted for the fix or the finding is closed as not a defect, with the reason.',
         check: { command: `grep -q '^## Cause' ${shellQuote(`${backlogDir}/${file(m)}`)}`, expected_exit: 0 } }];
     criteria.push({ id: 'AC2', covers: 'suite-green', text: 'The whole suite passes.', check: { command: suite, expected_exit: 0 } });
+    const spec = m.kind === 'new-bf'
+      ? buildBugfixSpec(f.spec, { pendingTestPath: m.pending?.test ?? null, regId: 'AC1' })
+      : null;
     drafts.push(draft({ title: oneLine(f.title), type: m.kind === 'new-bf' ? 'BF' : 'RS', kind: m.kind === 'new-bf' ? 'bugfix' : 'docs', owner: 'agent', stream: 'implement',
-      points: m.points, depends_on: m.depends_on, blocked_reason: null, acceptance_criteria: criteria },
+      points: m.points, depends_on: m.depends_on, blocked_reason: null, ...(spec ? { spec } : {}), acceptance_criteria: criteria },
     `${oneLine(f.actual)}, where ${oneLine(f.expected).replace(/^./, c => c.toLowerCase())}.\n\n${findingSection(m, { initiative: '[MINT-ID-1](mint-id-1.md)', run: p.run })}`));
   }
   return { drafts, tests, updates };

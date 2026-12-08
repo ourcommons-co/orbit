@@ -502,3 +502,221 @@ test('the checker\'s verdict file is parsed strictly: an omitted or malformed ve
   assert.deepEqual([v.F3.verdict, v.F3.reason], ['unclear', 'the cross-check returned no verdict for this finding']);
   assert.ok(Object.values(v).every(x => x.provider === 'codex'));
 });
+
+test('bugfix approval passes lint and readiness under backlog.requireSpec', async t => {
+  const { backlogOf, ledger } = await import('../ops/backlog_cli.mjs');
+  const { classify } = await import('../ops/drain.mjs');
+  const { checkWellScoped } = await import('../lib/task-readiness.mjs');
+  const f = fixture(t);
+  const cfg = JSON.parse(readFileSync(join(f.main, '.orbit/config.json'), 'utf8'));
+  cfg.backlog.requireSpec = true;
+  writeFileSync(join(f.main, '.orbit/config.json'), JSON.stringify(cfg));
+  f.git('add', '.orbit/config.json');
+  f.git('commit', '-qm', 'enable backlog.requireSpec');
+  f.git('push', '-qu', 'origin', 'main');
+
+  // Re-triage F2 (bare spec-less open BF) as a confirmed bugfix alongside new bugfix finding F1.
+  const plan = parsePlan(readFileSync(join(f.runDir, 'PLAN.md'), 'utf8'));
+  const f1 = plan.findings.find(x => x.id === 'F1');
+  const f2 = plan.findings.find(x => x.id === 'F2');
+  Object.assign(f2, { kind: 'bugfix', expectationSource: 'docs/APP.md#add', reproducer: f1.reproducer });
+  const front = { run: RUN, focus: plan.focus, sources: plan.sources, hunter: plan.hunter, recordsSnapshot: plan.recordsSnapshot, policy: plan.policy };
+  writeFileSync(join(f.runDir, 'PLAN.md'),
+    `---\n${JSON.stringify(front, null, 2)}\n---\n\n# Bugbash plan\n\n## Coverage\n\n${plan.coverage}\n\n## Findings\n\n\`\`\`yaml\n${JSON.stringify(plan.findings, null, 2)}\n\`\`\`\n\n## Excluded\n\n${plan.excluded}\n`);
+
+  ok(f.run(['--cross-check']));
+  ok(f.run(['--approve', '--include', 'F1', '--include', 'F2', '--drop', 'F3', '--drop', 'F4']));
+
+  const [pr] = f.calls('gh').filter(c => c.argv[1] === 'create');
+  const branch = pr.argv[pr.argv.indexOf('--head') + 1];
+  const clone = join(f.root, 'clone-require-spec');
+  assert.equal(spawnExited('git', ['clone', '-q', '--no-local', '-b', branch, f.origin, clone], { env: f.env }).status, 0); hermeticGit(clone);
+
+  const lint = spawnExited(process.execPath, [BACKLOG_CLI, 'lint'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' });
+  ok(lint);
+
+  const newBfName = readdirSync(join(clone, 'backlog')).find(n => /^bf-.*\.md$/.test(n) && n !== `${EXISTING.toLowerCase()}.md` && n !== `${HELD.toLowerCase()}.md`);
+  assert.ok(newBfName, 'expected newly minted BF task file');
+  const newBfId = parseTask(readFileSync(join(clone, 'backlog', newBfName), 'utf8')).fm.id;
+
+  const cloneLedger = ledger(backlogOf(clone, { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }));
+  const states = classify({
+    scope: { members: [newBfId, EXISTING], folded: [] },
+    rows: cloneLedger.all,
+    statusOf: cloneLedger.statusOf,
+    requireSpec: true,
+  });
+
+  for (const id of [newBfId, EXISTING]) {
+    const ready = spawnExited(process.execPath, [BACKLOG_CLI, 'ready', id, '--json'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' });
+    ok(ready);
+    const verdict = JSON.parse(ready.stdout).data;
+    assert.equal(verdict.ready, true, `${id} not ready: ${JSON.stringify(verdict)}`);
+    assert.deepEqual(verdict.reasons, []);
+    const fm = parseTask(readFileSync(join(clone, 'backlog', `${id.toLowerCase()}.md`), 'utf8')).fm;
+    assert.equal(fm.kind, 'bugfix');
+    assert.ok(fm.spec && typeof fm.spec === 'object', `${id} missing spec`);
+    assert.ok(Array.isArray(fm.spec.effects?.writes) && fm.spec.effects.writes.length > 0, `${id} missing spec.effects.writes`);
+    assert.ok(Array.isArray(fm.spec.outputs) && fm.spec.outputs.some(o => o.ac?.includes('AC1')), `${id} missing mapped spec.outputs`);
+    assert.ok(['low', 'high'].includes(fm.spec.consequence), `${id} invalid spec.consequence`);
+    assert.ok(['small', 'ordinary', 'complex', 'consequential'].includes(fm.spec.complexity), `${id} invalid spec.complexity`);
+    assert.equal(states.get(id)?.state, 'free', `${id} drain state: ${JSON.stringify(states.get(id))}`);
+    assert.equal(checkWellScoped(cloneLedger.all.find(r => r.id === id)).ok, true);
+  }
+});
+
+test('finding-supplied spec and starter-spec existing BF merge cleanly, while malformed finding or update specs are refused', async t => {
+  const { validatePlan, formatPlan } = await import('../ops/bugbash_format.mjs');
+  const { renderHuntBrief } = await import('../ops/bugbash_brief.mjs');
+  const { mintFrom } = await import('../ops/mint_land.mjs');
+  const f = fixture(t);
+  const cfg = JSON.parse(readFileSync(join(f.main, '.orbit/config.json'), 'utf8'));
+  cfg.backlog.requireSpec = true;
+  writeFileSync(join(f.main, '.orbit/config.json'), JSON.stringify(cfg));
+  // Existing BF has pre-existing AC1 + suite-green AC2 and an unfilled starter spec block.
+  writeFileSync(join(f.main, 'backlog', `${EXISTING.toLowerCase()}.md`), `---
+id: ${EXISTING}
+title: "Defect ${EXISTING}"
+type: BF
+status: TODO
+owner: agent
+stream: implement
+kind: bugfix
+points: 2
+depends_on: []
+blocked_reason: null
+created: 2026-12-01
+origin: { by: operator, via: seedling, note: "an earlier report" }
+acceptance_criteria:
+  - id: AC1
+    covers: regression-test
+    text: Earlier check
+    check:
+      command: node --test app.test.mjs
+      expected_exit: 0
+  - id: AC2
+    covers: suite-green
+    text: Suite passes
+    check:
+      command: node --test
+      expected_exit: 0
+spec:
+  effects:
+    writes: []
+  consequence: unfilled
+  complexity: unfilled
+---
+
+The earlier report of ${EXISTING}.
+`);
+  f.git('add', '.');
+  f.git('commit', '-qm', 'requireSpec and starter BF');
+  f.git('push', '-qu', 'origin', 'main');
+
+  const plan = parsePlan(readFileSync(join(f.runDir, 'PLAN.md'), 'utf8'));
+  const f1 = plan.findings.find(x => x.id === 'F1');
+  const f2 = plan.findings.find(x => x.id === 'F2');
+  f1.spec = {
+    inputs: [{ kind: 'path', ref: 'app.mjs' }],
+    effects: { writes: ['app.mjs'], changes: ['cli-surface'] },
+    capabilities: { required: ['node-tests'], tier_hint: 'standard' },
+    consequence: 'low',
+    complexity: 'ordinary',
+  };
+  Object.assign(f2, {
+    kind: 'bugfix',
+    expectationSource: 'docs/APP.md#add',
+    reproducer: f1.reproducer,
+    spec: {
+      effects: { writes: ['app.mjs'] },
+      consequence: 'high',
+      complexity: 'complex',
+    },
+  });
+  const front = { run: RUN, focus: plan.focus, sources: plan.sources, hunter: plan.hunter, recordsSnapshot: plan.recordsSnapshot, policy: plan.policy };
+  writeFileSync(join(f.runDir, 'PLAN.md'),
+    formatPlan({ ...plan, ...front, policy: plan.policy }));
+
+  ok(f.run(['--cross-check']));
+  const checkOut = f.run(['--check', '--include', 'F1', '--include', 'F2']);
+  ok(checkOut);
+  assert.match(checkOut.stdout, /spec: writes app\.mjs; consequence low; complexity ordinary/);
+  assert.match(checkOut.stdout, /spec: writes app\.mjs; consequence high; complexity complex/);
+
+  ok(f.run(['--approve', '--include', 'F1', '--include', 'F2', '--drop', 'F3', '--drop', 'F4']));
+  const [pr] = f.calls('gh').filter(c => c.argv[1] === 'create');
+  const branch = pr.argv[pr.argv.indexOf('--head') + 1];
+  const clone = join(f.root, 'clone-supplied-spec');
+  assert.equal(spawnExited('git', ['clone', '-q', '--no-local', '-b', branch, f.origin, clone], { env: f.env }).status, 0); hermeticGit(clone);
+
+  ok(spawnExited(process.execPath, [BACKLOG_CLI, 'lint'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+  const newBfName = readdirSync(join(clone, 'backlog')).find(n => /^bf-.*\.md$/.test(n) && n !== `${EXISTING.toLowerCase()}.md` && n !== `${HELD.toLowerCase()}.md`);
+  const newBf = parseTask(readFileSync(join(clone, 'backlog', newBfName), 'utf8')).fm;
+  assert.deepEqual(newBf.spec.inputs, [{ kind: 'path', ref: 'app.mjs' }]);
+  assert.deepEqual(newBf.spec.effects, { writes: ['app.mjs', `tests/bugbash/${RUN}-f1.test.mjs`], changes: ['cli-surface'] });
+  assert.deepEqual(newBf.spec.outputs, [{ kind: 'path', ref: `tests/bugbash/${RUN}-f1.test.mjs`, ac: ['AC1'] }]);
+  assert.deepEqual(newBf.spec.capabilities, { required: ['node-tests'], tier_hint: 'standard' });
+  assert.equal(newBf.spec.consequence, 'low');
+  assert.equal(newBf.spec.complexity, 'ordinary');
+
+  const existingBf = parseTask(readFileSync(join(clone, 'backlog', `${EXISTING.toLowerCase()}.md`), 'utf8')).fm;
+  assert.deepEqual(existingBf.spec.effects.writes, ['app.mjs', `tests/bugbash/${RUN}-f2.test.mjs`]);
+  assert.deepEqual(existingBf.spec.outputs, [{ kind: 'path', ref: `tests/bugbash/${RUN}-f2.test.mjs`, ac: ['AC3', 'AC1'] }]);
+  assert.equal(existingBf.spec.consequence, 'high');
+  assert.equal(existingBf.spec.complexity, 'complex');
+
+  ok(spawnExited(process.execPath, [BACKLOG_CLI, 'ready', newBf.id], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+  ok(spawnExited(process.execPath, [BACKLOG_CLI, 'ready', EXISTING], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+
+  const brief = renderHuntBrief({
+    provider: 'claude', main: f.main, run: RUN, runDir: f.runDir, ops: resolve('ops'),
+    inventory: { sources: ['static'], skipped: [], focus: null, since: null, records: { status: 'skipped', reason: 'test' }, openBf: { status: 'skipped', reason: 'test' } },
+  });
+  assert.match(brief, /optional `spec` block[\s\S]*effects\.writes/);
+
+  // Failure modes: validatePlan refuses malformed, unfilled, unsafe, or oversized finding specs.
+  const basePlan = parsePlan(readFileSync(join(f.runDir, 'PLAN.md'), 'utf8'));
+  const badSpecs = [
+    ['not a mapping', 'bad', /spec must be a mapping/],
+    ['empty writes', { effects: { writes: [] } }, /effects\.writes: required/],
+    ['unfilled consequence', { effects: { writes: ['app.mjs'] }, consequence: 'unfilled' }, /the starter is unfilled/],
+    ['extraction complexity', { effects: { writes: ['app.mjs'] }, complexity: 'extraction' }, /complexity: one of/],
+    ['unscoped wildcard', { effects: { writes: ['**'] } }, /unscoped target \*\*/],
+    ['parent traversal write', { effects: { writes: ['../outside.mjs'] } }, /safe relative path/],
+    ['more than 11 writes', { effects: { writes: Array.from({ length: 12 }, (_, i) => `src/f${i}.mjs`) } }, /at most 11 path/],
+    ['unknown capability', { effects: { writes: ['app.mjs'] }, capabilities: { required: ['magic'] } }, /capabilities\.required: magic/],
+    ['outputs with ac in PLAN.md', { effects: { writes: ['app.mjs'] }, outputs: [{ kind: 'path', ref: 'app.mjs', ac: ['AC1'] }] }, /criterion ids are assigned at approval/],
+  ];
+  for (const [label, spec, pattern] of badSpecs) {
+    const bad = { ...basePlan, findings: [{ ...basePlan.findings[0], spec }] };
+    const verdict = validatePlan(bad, { now: Date.parse('2026-12-08T00:00:00.000Z') });
+    assert.equal(verdict.ok, false, label);
+    assert.ok(verdict.errors.some(e => pattern.test(e)), `${label}: ${JSON.stringify(verdict.errors)}`);
+  }
+
+  // Failure modes: mintFrom refuses spec without criterion, invalid update.spec, and uneditable spec flow layout.
+  const draftPath = join(f.root, 'draft.md');
+  writeFileSync(draftPath, `---\ntitle: "Synthetic BF"\ntype: BF\nkind: bugfix\nowner: agent\nstream: implement\npoints: 1\ndepends_on: []\nblocked_reason: null\nspec:\n  outputs:\n    - { kind: path, ref: tests/bugbash/x.test.mjs, ac: [AC1] }\n  effects:\n    writes: [tests/bugbash/x.test.mjs]\n  consequence: low\n  complexity: ordinary\nacceptance_criteria:\n  - id: AC1\n    covers: regression-test\n    text: passes\n    check: { command: "node --test tests/bugbash/x.test.mjs && ! grep -q bugbash-pending tests/bugbash/x.test.mjs", expected_exit: 0 }\n  - id: AC2\n    covers: suite-green\n    text: suite\n    check: { command: "node --test", expected_exit: 0 }\n---\n\nBody.\n`);
+  const pendingTestFile = 'tests/bugbash/x.test.mjs';
+  const criterion = { covers: 'regression-test', text: 'Repro passes', check: { command: `node --test ${pendingTestFile} && ! grep -q bugbash-pending ${pendingTestFile}`, expected_exit: 0 } };
+  const baseExtras = { tests: [{ path: pendingTestFile, text: '// pending\n' }] };
+  assert.throws(
+    () => mintFrom({ from: [draftPath], cwd: f.main, operatorApproval: { command: 'orbit bugbash approve test', at: '2026-12-08T00:00:00.000Z', tty: true },
+      bugbash: { ...baseExtras, updates: [{ id: EXISTING, append: '## Bugbash', spec: { effects: { writes: ['app.mjs'] } } }] } }),
+    /names spec without a criterion/,
+  );
+  assert.throws(
+    () => mintFrom({ from: [draftPath], cwd: f.main, operatorApproval: { command: 'orbit bugbash approve test', at: '2026-12-08T00:00:00.000Z', tty: true },
+      bugbash: { ...baseExtras, updates: [{ id: EXISTING, append: '## Bugbash', criterion, spec: { effects: { writes: ['../escape.mjs'] } } }] } }),
+    /safe relative path/,
+  );
+
+  // Uneditable multi-line flow spec layout is refused before publishing anything.
+  writeFileSync(join(f.main, 'backlog', `${EXISTING.toLowerCase()}.md`), bfTask(EXISTING).replace('acceptance_criteria: []', 'spec: {\n  consequence: unfilled\n}\nacceptance_criteria: []'));
+  f.git('add', '.'); f.git('commit', '-qm', 'uneditable flow spec'); f.git('push', '-qu', 'origin', 'main');
+  assert.throws(
+    () => mintFrom({ from: [draftPath], cwd: f.main, operatorApproval: { command: 'orbit bugbash approve test', at: '2026-12-08T00:00:00.000Z', tty: true },
+      bugbash: { ...baseExtras, updates: [{ id: EXISTING, append: '## Bugbash', criterion }] } }),
+    /cannot edit safely/,
+  );
+});

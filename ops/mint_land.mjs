@@ -26,8 +26,10 @@ import { checkPanel, parsePanelRecord, platformRequiredReviewers } from '../lib/
 import { agentSession } from './dispatch_review.mjs';
 import { effectiveConsequence } from '../lib/task-readiness.mjs';
 import { backlogOf, CLOSED, create, OPEN, originOf, parseTask, prefixOf, TASK_ID, TYPES } from './backlog_cli.mjs';
+import { buildBugfixSpec, findingSpecErrors } from './bugbash_format.mjs';
 import { slugOf } from './backlog_mint.mjs';
 import { checked as hasCheck, coversOf } from './kind-gaps.mjs';
+import { SPEC_KINDS, UNFILLED } from './task-spec.mjs';
 import { critiquePath } from './socrates.mjs';
 
 export const USAGE = 'usage: orbit mint --from <draft> [--from <draft> ...] [--repo <main checkout>] [--pr <n>] [--note <note.md>] [--allow-degraded <reason>] [--skip-panel <reason>] [--check] [--json]';
@@ -98,7 +100,7 @@ export function checkPlaceholders(texts) {
   texts.forEach((_, i) => visit(i));
 }
 
-const UPDATE_KEYS = new Set(['id', 'append', 'criterion', 'suite']);
+const UPDATE_KEYS = new Set(['id', 'append', 'criterion', 'suite', 'spec']);
 const CRITERION_KEYS = new Set(['text', 'check', 'covers']);
 const CHECK_KEYS = new Set(['command', 'expected_exit']);
 const FRONT = /^---\n([\s\S]*?)\n---(?:\n|$)/;
@@ -158,10 +160,15 @@ export function bugbashExtras(p, { tests = [], updates = [] } = {}) {
       if (u.suite !== 'npm test' && u.suite !== 'node --test') throw new Error(`bugbash extras: ${id} suite must be "npm test" or "node --test"`);
       if (u.criterion === undefined) throw new Error(`bugbash extras: ${id} names suite without a criterion`);
     }
+    if (u.spec !== undefined) {
+      if (u.criterion === undefined) throw new Error(`bugbash extras: ${id} names spec without a criterion`);
+      const errs = findingSpecErrors(u.spec, { kind: 'bugfix', prefix: `bugbash extras: ${id}` });
+      if (errs.length) throw new Error(errs[0]);
+    }
     const criterion = u.criterion === undefined ? null : validateUpdateCriterion(id, u.criterion, checkedTests);
     const file = `${backlogDir}/${id.toLowerCase()}.md`;
     once(file);
-    return { id, file, append: u.append, ...(criterion ? { criterion } : {}), ...(u.suite ? { suite: u.suite } : {}) };
+    return { id, file, append: u.append, ...(criterion ? { criterion } : {}), ...(u.suite ? { suite: u.suite } : {}), ...(u.spec !== undefined ? { spec: u.spec } : {}) };
   });
   const digest = createHash('sha256').update(JSON.stringify({ dir, tests: checkedTests, updates: checkedUpdates })).digest('hex');
   return { dir, tests: checkedTests, updates: checkedUpdates, digest };
@@ -214,6 +221,27 @@ function appendSpecOutput(lines, fm, newOutput, wantOutputs, cannot) {
   appendYamlList(lines, { key: 'outputs', at: o, endLimit: specEnd, keyIndent: specIndent, current: fm.spec.outputs ?? [], added: [newOutput], cannot });
 }
 
+const isStarterSpec = spec => isPlainObject(spec)
+  && (spec.consequence === UNFILLED || spec.complexity === UNFILLED || !(Array.isArray(spec.effects?.writes) && spec.effects.writes.length));
+
+function setSpecBlock(lines, wantSpec, cannot) {
+  const block = ['spec:', ...yamlItems(wantSpec, '  ')];
+  const s = lines.findIndex(l => /^spec:/.test(l));
+  if (s < 0) { lines.push(...block); return; }
+  const sRest = lines[s].slice('spec:'.length).replace(/\s+#.*$/, '').trim();
+  if (sRest) {
+    if (!/^(?:null|~|\{\s*\})$/.test(sRest)) throw cannot();
+    if (s + 1 < lines.length && /^\s+\S/.test(lines[s + 1])) throw cannot();
+    lines.splice(s, 1, ...block);
+    return;
+  }
+  let specEnd = s;
+  for (let i = s + 1; i < lines.length && (/^\s/.test(lines[i]) || lines[i].trim() === '' || /^#/.test(lines[i])); i++) {
+    if (lines[i].trim()) specEnd = i;
+  }
+  lines.splice(s, specEnd - s + 1, ...block);
+}
+
 function appendTaskFrontMatter(text, update, ids, main) {
   const { fm } = parseTask(text);
   const cannot = () => new Error(`${update.file}: its front matter has a layout bugbash approve cannot edit safely`);
@@ -236,22 +264,36 @@ function appendTaskFrontMatter(text, update, ids, main) {
   if (effectiveKind === 'bugfix' && !acs.some(a => coversOf(a).includes('suite-green') && hasCheck(a))) {
     added.push({ id: `AC${++n}`, covers: 'suite-green', text: 'The whole suite passes.', check: { command: update.suite ?? suiteCommandOf(main), expected_exit: 0 } });
   }
-  const newOutput = isPlainObject(fm.spec) && (fm.spec.outputs === undefined || Array.isArray(fm.spec.outputs))
-    ? { kind: 'path', ref: pendingCriterion(update.criterion.check.command).test, ac: [regId] } : null;
-  const wantOutputs = newOutput ? [...(fm.spec.outputs ?? []), newOutput] : null;
+  const pendingPath = pendingCriterion(update.criterion.check.command).test;
+  let newOutput = null, wantSpec = null;
+  if ((fm.spec == null || isStarterSpec(fm.spec)) && SPEC_KINDS.includes(effectiveKind)) {
+    if (isPlainObject(fm.spec) && fm.spec.outputs !== undefined && !Array.isArray(fm.spec.outputs)) throw cannot();
+    wantSpec = buildBugfixSpec(update.spec, {
+      pendingTestPath: pendingPath,
+      regId,
+      existingCriteria: acs,
+      existingSpec: isPlainObject(fm.spec) ? fm.spec : null,
+    });
+  } else if (isPlainObject(fm.spec) && (fm.spec.outputs === undefined || Array.isArray(fm.spec.outputs))) {
+    const extraAcs = fm.spec.outputs === undefined
+      ? acs.filter(a => typeof a?.id === 'string' && a.id.trim() && !coversOf(a).includes('suite-green')).map(a => a.id)
+      : [];
+    newOutput = { kind: 'path', ref: pendingPath, ac: [...new Set([regId, ...extraAcs])] };
+    wantSpec = { ...fm.spec, outputs: [...(fm.spec.outputs ?? []), newOutput] };
+  }
 
   const lines = m[1].split('\n');
   const at = lines.findIndex(l => /^acceptance_criteria:/.test(l));
   appendYamlList(lines, { key: 'acceptance_criteria', at, endLimit: lines.length - 1, keyIndent: '', current: acs, added, cannot });
   if (setKindTo) setTaskKind(lines, setKindTo);
-  if (newOutput) appendSpecOutput(lines, fm, newOutput, wantOutputs, cannot);
+  if (newOutput) appendSpecOutput(lines, fm, newOutput, wantSpec.outputs, cannot);
+  else if (wantSpec) setSpecBlock(lines, wantSpec, cannot);
 
   const next = `---\n${lines.join('\n')}\n---${text.slice(m[0].length) ? `\n${text.slice(m[0].length)}` : '\n'}`;
   const p = parseTask(next);
-  const mask = obj => ({ ...obj, kind: null, acceptance_criteria: null, ...(newOutput ? { spec: null } : {}) });
-  const wantSpec = newOutput ? { ...fm.spec, outputs: wantOutputs } : fm.spec;
+  const mask = obj => ({ ...obj, kind: null, acceptance_criteria: null, ...(wantSpec ? { spec: null } : {}) });
   if (!p.fm || p.fm.kind !== effectiveKind || !isDeepStrictEqual(p.fm.acceptance_criteria ?? [], [...acs, ...added])
-    || (newOutput && !isDeepStrictEqual(p.fm.spec, wantSpec)) || !isDeepStrictEqual(mask(p.fm), mask(fm))) {
+    || (wantSpec && !isDeepStrictEqual(p.fm.spec, wantSpec)) || !isDeepStrictEqual(mask(p.fm), mask(fm))) {
     throw cannot();
   }
   return next;

@@ -7,6 +7,9 @@ import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { isMain } from '../lib/is-main.mjs';
 import { instant } from '../lib/router/gates.mjs';
 import { PROFILES, RETIRED_PROFILES, profileById } from '../lib/router/profiles.mjs';
+import { matchesGlob, MAX_WRITE_PATHS } from '../lib/task-readiness.mjs';
+import { coversOf } from './kind-gaps.mjs';
+import { REF_KINDS, specErrors, UNFILLED } from './task-spec.mjs';
 
 export const SOURCES = Object.freeze(['static', 'records', 'browser', 'cli-api', 'open-bf']);
 export const HUNTERS = Object.freeze(['claude', 'codex']);
@@ -397,6 +400,142 @@ function validateFinding(f, index, { hunter, seenIds, errors }) {
       errors.push(`${prefix}: dedupe.verdict must be one of ${DEDUPE_VERDICTS.join(', ')}`);
     }
   }
+
+  if (f.spec !== undefined && f.spec !== null) {
+    const kind = FINDING_KINDS.includes(f.kind) ? f.kind : 'bugfix';
+    errors.push(...findingSpecErrors(f.spec, { kind, prefix }));
+  }
+}
+
+/**
+ * Validate an optional finding/update `spec` block using task-spec.mjs as the single schema judge,
+ * plus safe relative write-path and pending-test capacity bounds.
+ */
+export function findingSpecErrors(spec, { kind = 'bugfix', prefix = 'spec', maxWrites = MAX_WRITE_PATHS - 1 } = {}) {
+  const out = [];
+  if (!isPlainObject(spec)) return [`${prefix}: spec must be a mapping`];
+  const checkSpec = { ...spec };
+  if (spec.outputs !== undefined) {
+    if (!Array.isArray(spec.outputs)) {
+      out.push(`${prefix}: spec.outputs: a list of { kind, ref, contract? }`);
+    } else {
+      spec.outputs.forEach((o, i) => {
+        if (!isPlainObject(o)) {
+          out.push(`${prefix}: spec.outputs[${i}]: { kind, ref, contract? }`);
+          return;
+        }
+        if (!REF_KINDS.includes(o.kind)) out.push(`${prefix}: spec.outputs[${i}].kind: one of ${REF_KINDS.join(', ')}`);
+        if (!isNonEmptyString(o.ref) || (['path', 'doc', 'fixture'].includes(o.kind) && (!isSafeRelativePath(o.ref) || posix.normalize(o.ref.trim()) === '.'))) {
+          out.push(`${prefix}: spec.outputs[${i}].ref: safe relative path required`);
+        }
+        if (o.contract !== undefined && !isNonEmptyString(o.contract)) {
+          out.push(`${prefix}: spec.outputs[${i}].contract: where the contract is written`);
+        }
+        if (o.ac !== undefined) {
+          out.push(`${prefix}: spec.outputs[${i}].ac: criterion ids are assigned at approval; omit ac`);
+        }
+      });
+    }
+    delete checkSpec.outputs;
+  }
+  const taskKind = kind === 'bugfix' ? 'bugfix' : 'docs';
+  for (const m of specErrors({ kind: taskKind, depends_on: [], acceptance_criteria: [], spec: checkSpec }, { open: true })) {
+    out.push(`${prefix}: ${m}`);
+  }
+  const writes = spec.effects?.writes;
+  if (Array.isArray(writes)) {
+    if (writes.length > maxWrites) {
+      out.push(`${prefix}: spec.effects.writes: at most ${maxWrites} path(s) (leaving room for the pending reproducer test)`);
+    }
+    for (const w of writes) {
+      if (!isNonEmptyString(w)) continue;
+      if (/^\*\*?(?:\/\*\*)?$/.test(w.trim()) || posix.normalize(w.trim()) === '.') {
+        out.push(`${prefix}: spec.effects.writes: unscoped target ${w} is not allowed`);
+      } else if (!isSafeRelativePath(w)) {
+        out.push(`${prefix}: spec.effects.writes: ${w} must be a safe relative path or glob`);
+      }
+    }
+  }
+  if (Array.isArray(spec.inputs)) {
+    spec.inputs.forEach((inp, i) => {
+      if (isPlainObject(inp) && ['path', 'doc', 'fixture'].includes(inp.kind) && isNonEmptyString(inp.ref)
+        && (!isSafeRelativePath(inp.ref) || posix.normalize(inp.ref.trim()) === '.')) {
+        out.push(`${prefix}: spec.inputs[${i}].ref: ${inp.ref} must be a safe relative path`);
+      }
+    });
+  }
+  return out;
+}
+
+/**
+ * Build a complete, valid `spec` block for a bugfix member (`new-bf` or spec-less re-triaged `existing-bf`),
+ * merging any finding-supplied `spec` (and non-starter fields of an existing starter block) with the pending
+ * reproducer test and mapped non-`suite-green` criteria.
+ */
+export function buildBugfixSpec(baseSpec, { pendingTestPath = null, regId = 'AC1', existingCriteria = [], existingSpec = null } = {}) {
+  const src = isPlainObject(baseSpec) ? baseSpec : {};
+  const existing = isPlainObject(existingSpec) ? existingSpec : null;
+  const rawWrites = [
+    ...(Array.isArray(existing?.effects?.writes) ? existing.effects.writes : []),
+    ...(Array.isArray(src.effects?.writes) ? src.effects.writes : []),
+  ].filter(isNonEmptyString);
+  const writes = [];
+  for (const w of rawWrites) if (!writes.includes(w)) writes.push(w);
+  if (pendingTestPath && !writes.some((w) => matchesGlob(w, pendingTestPath))) {
+    writes.push(pendingTestPath);
+  }
+
+  const rawOutputs = [
+    ...(Array.isArray(existing?.outputs) ? existing.outputs : []),
+    ...(Array.isArray(src.outputs) ? src.outputs : []),
+  ];
+  const outputs = rawOutputs.map((o) => ({
+    kind: o.kind,
+    ref: o.ref,
+    ac: Array.isArray(o.ac) && o.ac.length ? [...new Set(o.ac)] : [regId],
+    ...(o.contract ? { contract: o.contract } : {}),
+  }));
+  const mapped = new Set(outputs.flatMap((o) => o.ac));
+  const needed = [
+    regId,
+    ...existingCriteria
+      .filter((a) => isNonEmptyString(a?.id) && !coversOf(a).includes('suite-green'))
+      .map((a) => a.id),
+  ].filter((id, i, arr) => isNonEmptyString(id) && arr.indexOf(id) === i);
+  const unmapped = needed.filter((id) => !mapped.has(id));
+  if (pendingTestPath && (!outputs.some((o) => o.ref === pendingTestPath) || unmapped.length)) {
+    const entry = outputs.find((o) => o.ref === pendingTestPath);
+    if (entry) entry.ac = [...new Set([...entry.ac, ...unmapped])];
+    else outputs.push({ kind: 'path', ref: pendingTestPath, ac: unmapped.length ? unmapped : [regId] });
+  }
+
+  const inputs = Array.isArray(src.inputs) && src.inputs.length ? src.inputs
+    : Array.isArray(existing?.inputs) && existing.inputs.length ? existing.inputs : null;
+  const changes = Array.isArray(src.effects?.changes) && src.effects.changes.length ? [...new Set(src.effects.changes)]
+    : Array.isArray(existing?.effects?.changes) && existing.effects.changes.length ? [...new Set(existing.effects.changes)] : null;
+  const capabilities = isPlainObject(src.capabilities) ? src.capabilities
+    : isPlainObject(existing?.capabilities) ? existing.capabilities : null;
+  const rawConsequence = src.consequence ?? (existing?.consequence && existing.consequence !== UNFILLED ? existing.consequence : null);
+  const rawComplexity = src.complexity ?? (existing?.complexity && existing.complexity !== UNFILLED ? existing.complexity : null);
+  const autonomy = src.autonomy ?? existing?.autonomy;
+  const constraints = Array.isArray(src.constraints) && src.constraints.length ? src.constraints
+    : Array.isArray(existing?.constraints) && existing.constraints.length ? existing.constraints : null;
+  const verifiedAt = src.verified_at ?? existing?.verified_at;
+
+  return {
+    ...(inputs ? { inputs } : {}),
+    ...(outputs.length ? { outputs } : {}),
+    effects: {
+      writes,
+      ...(changes ? { changes } : {}),
+    },
+    ...(capabilities ? { capabilities } : {}),
+    consequence: rawConsequence ?? 'low',
+    complexity: rawComplexity ?? 'ordinary',
+    ...(autonomy !== undefined ? { autonomy } : {}),
+    ...(constraints ? { constraints } : {}),
+    ...(verifiedAt !== undefined ? { verified_at: verifiedAt } : {}),
+  };
 }
 
 /**
