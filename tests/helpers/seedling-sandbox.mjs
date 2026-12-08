@@ -38,8 +38,9 @@ function events(model, n, block, delta, stop) {
  * Runs { tool, input } in Claude with these settings, under this HOME, and returns the tool result's text. A session
  * that ends without one fails here, so a client that never ran the tool cannot read as a refused read. settingSources:
  * Claude's --setting-sources (none by default; 'user' reads HOME's .claude-config/settings.json, userSettings, too).
+ * mcpServers: the --mcp-config servers (none by default), which Claude Code starts outside its sandbox.
  */
-export async function claudeToolCall({ tool = 'Bash', input, settings, home, cwd, env = {}, settingSources = '', userSettings = null, timeoutMs = 180_000 }) {
+export async function claudeToolCall({ tool = 'Bash', input, settings, home, cwd, env = {}, settingSources = '', userSettings = null, mcpServers = {}, timeoutMs = 180_000 }) {
   const config = join(home, '.claude-config');
   mkdirSync(config, { recursive: true });
   if (userSettings) writeFileSync(join(config, 'settings.json'), JSON.stringify(userSettings));
@@ -59,7 +60,7 @@ export async function claudeToolCall({ tool = 'Bash', input, settings, home, cwd
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   try {
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'claude-opus-5-5', '--dangerously-skip-permissions', '--setting-sources', settingSources,
-      '--settings', JSON.stringify(settings), '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}'];
+      '--settings', JSON.stringify(settings), '--strict-mcp-config', '--mcp-config', JSON.stringify({ mcpServers })];
     const child = spawn(CLAUDE_BIN, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env: hermeticEnv({ HOME: home, CLAUDE_CONFIG_DIR: config,
       ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ANTHROPIC_API_KEY: 'sk-ant-fixture-not-a-key', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_TELEMETRY: '1', DISABLE_AUTOUPDATER: '1', ...env }) });
     let stderr = '';

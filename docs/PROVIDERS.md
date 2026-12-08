@@ -234,8 +234,12 @@ browser to an attended session yourself: a headless worker does not refuse it.
 One launch does carry a browser: the bugbash hunt, not dispatch. `orbit bugbash hunt` with a runtime target adds its
 own `bugbash-browser` MCP server (ops/bugbash_runtime.mjs: headless Chrome behind a containment proxy that admits only
 the target's origin) and a `bugbash-probe` server to that one hunter's MCP config and allow list, for Claude and Codex
-alike ([BUGBASH.md](BUGBASH.md#runtime-sources)). The headless dispatch's routes and the capability catalogue are
-unchanged: a dispatched worker still has no browser.
+alike ([BUGBASH.md](BUGBASH.md#runtime-sources)), and closes that hunter's own shell network: Claude Code's
+`sandbox.network` `{ allowedDomains: [], deniedDomains: ["*"], strictAllowlist: true }` with `WebFetch` denied
+(Claude Code 2.1.332: `strictAllowlist` alone still admits user and managed `allowedDomains`; denied domains merge
+from every source), Codex's `permissions.brainstorm.network.enabled=false` and `web_search="cached"`, which
+`codexPreflight` checks by the reported `Network access is restricted.` (codex-cli 0.174.0). The headless
+dispatch's routes and the capability catalogue are unchanged: a dispatched worker still has no browser.
 
 ## Adding a provider
 

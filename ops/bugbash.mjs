@@ -183,7 +183,10 @@ export async function main(argv, { env = process.env } = {}) {
       // Never Claude's --dangerously-skip-permissions: with the open folders, the permission check is the wall that refuses
       // an edit through a folder the shell swapped for a link (editNestedDenyRules, ops/brainstorm.mjs); headless dontAsk
       // prompts for nothing either way.
-      yolo: false, env: launchEnv, names, tmp, topic: 'Bugbash hunt', review: null, open: OPEN_FOLDERS });
+      yolo: false, env: launchEnv, names, tmp, topic: 'Bugbash hunt', review: null, open: OPEN_FOLDERS,
+      // A runtime target closes the hunter's shell network on both providers: the runtime servers, on the host side behind
+      // their containment proxies, are its only path to the target (docs/BUGBASH.md, "Staging write risk").
+      network: !target });
     row.sources = inventory.sources; row.skipped = inventory.skipped;
     if (options.dryRun) {
       const launch = buildLaunch(env);
@@ -223,7 +226,7 @@ export async function main(argv, { env = process.env } = {}) {
     writeFileSync(join(runDir, 'BRIEF.md'), launch.argv.at(-1), { flag: 'wx', mode: 0o600 });
     if (launch.inventory) {
       launch = await checkedCodexLaunch({ launch, rebuild: (names) => buildLaunch(childEnv, names), main, env: childEnv, signal: cancellation.signal,
-        allowed: brainstormServers({ main, servers: launchProject.servers }), phase: (name) => say(`▸ ${name}`) });
+        allowed: brainstormServers({ main, servers: launchProject.servers }), phase: (name) => say(`▸ ${name}`), network: !target });
     }
     say('▸ hunting');
     const turn = await watchNotes(runDir, t0, () => agentTurn(launch, childEnv, cancellation.signal), { host: HOST_NOTES, doing: 'hunting' });

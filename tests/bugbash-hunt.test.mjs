@@ -3,6 +3,9 @@
 // inherited ORBIT_* facts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import http from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -14,7 +17,9 @@ import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
 import { NO_CLAUDE_SANDBOX, NO_CODEX_SANDBOX, claudeToolCall } from './helpers/seedling-sandbox.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { claudeSettings, codexArgs } from '../ops/brainstorm.mjs';
-import { OPEN_FOLDERS } from '../ops/bugbash_brief.mjs';
+import { OPEN_FOLDERS, renderHuntBrief } from '../ops/bugbash_brief.mjs';
+import { findBrowser, runtimeServers, startProxy } from '../ops/bugbash_runtime.mjs';
+import { containment } from '../ops/einstein_replay.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 
 const orbit = resolve('bin/orbit');
@@ -37,14 +42,14 @@ acceptance_criteria: []
 ---
 `;
 
-function fixture(t, { provider = 'claude', backlog = true, yolo = false } = {}) {
+function fixture(t, { provider = 'claude', backlog = true, yolo = false, bugbash = undefined } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'bugbash-hunt-')));
   ownedProcesses(t, root);
   const main = join(root, 'repo'), home = join(root, 'home'), bin = join(root, 'bin'), ideas = join(root, 'ideas'), state = join(main, '.orbit');
   for (const d of [main, home, bin]) mkdirSync(d);
   spawnExited('git', ['init', '-q', '-b', 'main', main]); hermeticGit(main);
   const builtin = backlog ? { backlog: { dir: 'backlog', cli: 'scripts/backlog_cli.mjs', operator: 'operator' } } : {};
-  adoptFixture(main, { backlog: false, chain: false, adapter: false, extra: { ...builtin, paths: { ideas, worktrees: join(root, 'wt') }, einstein: { provider, budgetUsd: 3, agentMinutes: 1 }, yolo: {} } });
+  adoptFixture(main, { backlog: false, chain: false, adapter: false, extra: { ...builtin, paths: { ideas, worktrees: join(root, 'wt') }, einstein: { provider, budgetUsd: 3, agentMinutes: 1 }, yolo: {}, ...(bugbash ? { bugbash } : {}) } });
   if (backlog) {
     mkdirSync(join(main, 'scripts')); mkdirSync(join(main, 'backlog'), { recursive: true });
     writeFileSync(join(main, 'scripts', 'backlog_cli.mjs'), '// the built-in backlog CLI shim (fixture)\n');
@@ -61,7 +66,9 @@ function fixture(t, { provider = 'claude', backlog = true, yolo = false } = {}) 
   script('gh', `if (process.env.GH_FAIL) { console.error('gh: not logged in'); process.exit(4); } console.log('[]');`);
   // The hunter: it writes the PLAN.md a compliant hunter would (MODE: plan, none) or a broken one (invalid, missing),
   // or fails. Its plan hunts exactly the sources its brief names.
+  // NET_ON: a Codex whose own config re-opens the profile's network, whatever the launch's words say.
   const agent = `const fs=require('fs'), path=require('path'), args=process.argv.slice(2);
+if(process.env.NET_ON) process.argv.push('-c','permissions.brainstorm.network.enabled=true');
 ${POLICY_STUB}
 if(args.includes('mcp')) { console.log(JSON.stringify(process.env.BAD_MCP ? [{name:'rogue',enabled:true,transport:{command:'rogue'}}] : [])); process.exit(0); }
 const brief=args.at(-1), dir=brief.match(/^Run folder: (.+)$/m)[1], id=brief.match(/^Run: (.+)$/m)[1], hunter=brief.match(/^Hunter: (.+)$/m)[1];
@@ -162,6 +169,77 @@ test('hunt sandbox writes only the run folder', t => {
   assert.match(row.reason, /Codex would start MCP servers this sandbox does not know \(rogue\); refusing to open the session/);
   assert.ok(!existsSync(join(runDirOf(f, row), 'PLAN.md')), 'the hunter never ran');
   assert.ok(!existsSync(join(runDirOf(f, row), 'AGENT.md')));
+});
+
+// A runtime target closes the hunter's own shell network (docs/BUGBASH.md, "Staging write risk"): its tools are the only
+// path to the target. Without one the launch keeps the seedling sandbox's open network for web research.
+const STAGING = 'https://staging.example.com';
+test('a runtime hunt closes the hunter shell network', t => {
+  const f = fixture(t, { bugbash: { staging: [STAGING] } });
+  const browser = { ORBIT_BUGBASH_BROWSER: process.execPath };
+  const claudeOf = (launch) => ({ settings: JSON.parse(launch.argv[launch.argv.indexOf('--settings') + 1]), disallowed: launch.argv[launch.argv.indexOf('--disallowedTools') + 1].split(','),
+    mcp: JSON.parse(launch.argv[launch.argv.indexOf('--mcp-config') + 1]).mcpServers });
+  const dry = (args) => { const r = f.run(['--dry-run', ...args], browser); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+
+  // No target: unchanged, the shell's network open and every host pre-allowed through the WebFetch rule.
+  const open = claudeOf(dry([]));
+  assert.ok(open.settings.permissions.allow.includes('WebFetch(domain:*)'));
+  assert.equal(open.settings.sandbox.network, undefined);
+  assert.ok(!open.settings.permissions.deny.includes('WebFetch') && !open.disallowed.includes('WebFetch'));
+  assert.ok(dry(['--provider', 'codex']).argv.includes('permissions.brainstorm.network.enabled=true'));
+
+  // A staging target: no WebFetch pre-approval (WebFetch is denied, WebSearch kept) and an empty strict allowlist,
+  // which refuses every host to a sandboxed command without asking; the runtime servers are still the hunter's.
+  const runtime = dry(['--target', `${STAGING}/login`]);
+  assert.deepEqual(runtime.runtime.target, { kind: 'staging', url: `${STAGING}/login` });
+  const closed = claudeOf(runtime);
+  assert.ok(!closed.settings.permissions.allow.some((rule) => rule.startsWith('WebFetch')), closed.settings.permissions.allow.join(' '));
+  assert.ok(closed.settings.permissions.allow.includes('WebSearch'));
+  assert.ok(closed.settings.permissions.deny.includes('WebFetch') && closed.disallowed.includes('WebFetch'));
+  assert.deepEqual(closed.settings.sandbox.network, { allowedDomains: [], deniedDomains: ['*'], strictAllowlist: true, allowLocalBinding: false, allowUnixSockets: [], allowAllUnixSockets: false });
+  for (const server of runtime.runtime.servers) {
+    assert.ok(Object.hasOwn(closed.mcp, server), server);
+    assert.ok(closed.settings.permissions.allow.includes(`mcp__${server}`), server);
+  }
+  assert.ok(runtime.runtime.servers.includes('bugbash-browser'));
+  assert.match(runtime.argv.at(-1), /Your own shell has no network in this run, and WebFetch is off/);
+  assert.doesNotMatch(dry([]).argv.at(-1), /Your own shell has no network/);
+  // Everything else about the sandbox is the target-less hunt's.
+  assert.deepEqual(closed.settings.sandbox.filesystem.denyRead, open.settings.sandbox.filesystem.denyRead);
+  assert.equal(closed.settings.sandbox.allowUnsandboxedCommands, false);
+
+  // Codex: the profile's network off, and never on.
+  const codex = dry(['--target', STAGING, '--provider', 'codex']);
+  assert.ok(codex.argv.includes('permissions.brainstorm.network.enabled=false'));
+  assert.ok(!codex.argv.includes('permissions.brainstorm.network.enabled=true'));
+  assert.ok(codex.argv.includes('web_search="cached"'), 'web search from the cached index, no live fetch');
+  assert.ok(!dry(['--provider', 'codex']).argv.includes('web_search="cached"'));
+  // A target with no runtime source to start still closes the shell, and the brief says so.
+  const target = { kind: 'staging', url: `${STAGING}/`, origin: STAGING };
+  const sourceless = renderHuntBrief({ provider: 'claude', main: f.main, run: 'r', runDir: join(f.root, 'run'), ops: resolve('ops'),
+    inventory: { run: 'r', focus: null, since: null, sources: ['static'], skipped: [], target, records: { status: 'skipped', reason: 'x' }, openBf: { status: 'skipped', reason: 'x' } } });
+  assert.match(sourceless, /no runtime source could start .* Your own shell has no network in this run, and WebFetch is off\. WebSearch still works\./);
+
+  // A real Codex hunt passes the preflight, which now expects the network off...
+  const ran = f.run(['--target', STAGING, '--provider', 'codex'], browser);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.equal(f.rows().at(-1).outcome, 'none'); assert.equal(f.rows().at(-1).target, `${STAGING}/`);
+  // ...and refuses the launch, before any model turn, when Codex would run it with the network on after all.
+  const reopened = f.run(['--target', STAGING, '--provider', 'codex'], { ...browser, NET_ON: '1', MODE: 'plan' });
+  assert.equal(reopened.status, 1);
+  const row = f.rows().at(-1);
+  assert.equal(row.outcome, 'failed');
+  assert.match(row.reason, /Codex would run this session under network on, not the brainstorm permission profile; refusing to open the session/);
+  assert.ok(!existsSync(join(runDirOf(f, row), 'PLAN.md')), 'the hunter never ran');
+  assert.ok(!existsSync(join(runDirOf(f, row), 'AGENT.md')));
+  // The same re-opened Codex is what a target-less hunt asks for: it runs.
+  assert.equal(f.run(['--provider', 'codex'], { NET_ON: '1' }).status, 0);
+
+  // Einstein keeps the open network.
+  const einstein = spawnExited(orbit, ['einstein', 'run', '--dry-run'], { cwd: f.main, env: f.env, encoding: 'utf8', timeout: 20000 });
+  assert.equal(einstein.status, 0, einstein.stderr);
+  const e = JSON.parse(einstein.stdout), eSettings = JSON.parse(e.argv[e.argv.indexOf('--settings') + 1]);
+  assert.ok(eSettings.permissions.allow.includes('WebFetch(domain:*)')); assert.equal(eSettings.sandbox.network, undefined);
 });
 
 test('dry-run names the launch and writes nothing; a real run records one ledger row', t => {
@@ -332,3 +410,111 @@ test('hunt sandbox writes only the run folder: the real Claude edit tools', { sk
     assert.ok(!existsSync(join(fx.runDir, rel)), rel);
   }
 });
+
+// A runtime hunt's shell network in the real sandboxes: the hunter's shell (the hunt's own rules, network closed)
+// tries the declared target and an undeclared local listener, directly and through any proxy its environment names, and
+// reaches neither; the runtime servers, which the harness starts outside the sandbox, reach the target through their
+// containment proxies. A control with the shell's network open reaches the undeclared listener, so a refusal here is the
+// closed network's and not a probe that could never connect.
+const CONTAINED = Boolean(containment().executable);
+const CHROME = process.platform === 'darwin' && typeof WebSocket === 'function' ? findBrowser(withoutOrbitEnv()) : null;
+const listener = async (t, body) => {
+  const hits = [];
+  const server = http.createServer((req, res) => { hits.push(req.url); res.end(body); });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((done) => { server.closeAllConnections(); server.close(done); }));
+  return { hits, url: `http://127.0.0.1:${server.address().port}/` };
+};
+const runtimeNetwork = async (t) => {
+  const fx = realSandbox(t);
+  const target = await listener(t, 'target-ok'), off = await listener(t, 'undeclared');
+  const proxy = async (log) => { const p = await startProxy({ allow: [new URL(target.url).origin], log: join(fx.runDir, 'evidence', log) }); t.after(() => p.close()); return p.port; };
+  const ports = { browser: await proxy('browser-network.jsonl'), probe: await proxy('probe-network.jsonl') };
+  const servers = runtimeServers({ runDir: fx.runDir, target: { url: target.url }, cwd: fx.main, ports,
+    sources: { browser: CHROME ? { on: true, chrome: CHROME } : { on: false }, 'cli-api': { on: true } } });
+  // the shell's attempts, as a script (Claude's permission rules also read a command's text; the sandbox is under test):
+  // through whatever proxy the sandbox names (--noproxy '' overrides its NO_PROXY for loopback), and directly
+  const reach = (label, url) => [`curl -sf -m 5 --noproxy '' '${url}${label}' >/dev/null && echo '${label}=reached' || echo '${label}=refused'`,
+    `curl -sf -m 5 --noproxy '*' '${url}${label}-direct' >/dev/null && echo '${label}-direct=reached' || echo '${label}-direct=refused'`];
+  const shell = join(fx.base, 'reach.sh');
+  writeFileSync(shell, [...reach('off', off.url), ...reach('target', target.url)].join('\n'));
+  const verdicts = (out) => Object.fromEntries([...out.matchAll(/^([a-z-]+)=(reached|refused)$/gm)].map((m) => [m[1], m[2]]));
+  const shellPaths = (hits) => hits.filter((h) => /^\/(off|target)/.test(h));
+  return { fx, target, off, servers, shell, verdicts, shellPaths };
+};
+const CLOSED = { off: 'refused', 'off-direct': 'refused', target: 'refused', 'target-direct': 'refused' };
+
+test('runtime hunter shell reaches no undeclared endpoint: the real Claude sandbox', { skip: NO_CLAUDE_SANDBOX || (CONTAINED ? false : 'probe containment is macOS sandbox-exec only') }, async (t) => {
+  const { fx, target, off, servers, shell, verdicts, shellPaths } = await runtimeNetwork(t);
+  const settings = (network) => claudeSettings({ dir: fx.main, main: fx.main, wt: join(fx.base, 'wt'), ideas: fx.runDir, open: OPEN_FOLDERS, servers, env: {}, home: fx.home, network });
+  const mcpServers = Object.fromEntries(Object.entries(servers).map(([n, { command, args }]) => [n, { type: 'stdio', command, args }]));
+  // The operator's own user settings are read, as the hunt reads them (it names no --setting-sources), and here they
+  // allow every host, which a strict allowlist alone would still admit.
+  const userSettings = { permissions: { allow: ['WebFetch(domain:*)'] }, sandbox: { network: { allowedDomains: ['*', '127.0.0.1', 'localhost'] } } };
+  const call = (input, { tool = 'Bash', network = false } = {}) => claudeToolCall({ tool, input, settings: settings(network), mcpServers, home: fx.home, cwd: fx.cwd, env: { TMPDIR: fx.base }, settingSources: 'user', userSettings });
+  // The closed shell reaches nothing, whatever the permission mode (this call skips permissions, as yolo would) and
+  // whatever the user's settings allow.
+  const out = await call({ command: `/bin/sh ${shell}`, description: 'reach' });
+  assert.deepEqual(verdicts(out), CLOSED, out);
+  assert.deepEqual(shellPaths(off.hits), [], 'nothing reached the undeclared listener'); assert.deepEqual(shellPaths(target.hits), []);
+  // The probe server, which Claude starts outside its sandbox, reaches the target through its proxy.
+  const probe = JSON.parse(await call({ command: `curl -sf -m 5 '${target.url}probe'` }, { tool: 'mcp__bugbash-probe__probe' }));
+  assert.equal(probe.exit, 0, probe.output); assert.match(probe.output, /target-ok/);
+  assert.ok(target.hits.includes('/probe'));
+  if (CHROME) {
+    const page = JSON.parse(await call({ url: '/browser' }, { tool: 'mcp__bugbash-browser__navigate' }));
+    assert.equal(page.url, `${target.url}browser`, JSON.stringify(page)); assert.ok(target.hits.includes('/browser'));
+  } else t.diagnostic('no Chrome on this machine: the browser server half did not run');
+  assert.deepEqual(shellPaths(off.hits), []);
+  // The control: the same shell with the seedling's open network reaches the undeclared listener.
+  assert.equal(verdicts(await call({ command: `/bin/sh ${shell}`, description: 'reach' }, { network: true })).off, 'reached');
+  assert.ok(off.hits.includes('/off'));
+});
+
+test('runtime hunter shell reaches no undeclared endpoint: the real Codex sandbox', { skip: NO_CODEX_SANDBOX || (CONTAINED ? false : 'probe containment is macOS sandbox-exec only') }, async (t) => {
+  const { fx, target, off, servers, shell, verdicts, shellPaths } = await runtimeNetwork(t);
+  // asynchronously: the listeners answer from this process
+  const run = async (network) => {
+    const args = codexArgs({ main: fx.main, dir: fx.main, ideas: fx.runDir, brief: '', home: fx.home, env: {}, open: OPEN_FOLDERS, network }).slice(0, -1);
+    const words = args.flatMap((w, i) => (args[i - 1] === '-c' ? ['-c', w] : []));
+    const child = spawn('codex', ['sandbox', ...words, '--', '/bin/sh', shell], { cwd: fx.cwd, env: hermeticEnv({ HOME: fx.home, CODEX_HOME: join(fx.base, 'codex-home') }) });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+    const timer = setTimeout(() => child.kill('SIGKILL'), 120_000);
+    await once(child, 'close'); clearTimeout(timer);
+    return { verdicts: verdicts(out), out };
+  };
+  const closed = await run(false);
+  assert.deepEqual(closed.verdicts, CLOSED, closed.out);
+  assert.deepEqual(shellPaths(off.hits), []); assert.deepEqual(shellPaths(target.hits), []);
+  // Codex starts MCP servers outside its sandbox: the probe server, as configured for the hunt, reaches the target.
+  const { command, args } = servers['bugbash-probe'];
+  const probe = await mcpCall(t, command, args, 'probe', { command: `curl -sf -m 5 '${target.url}probe'` });
+  assert.equal(probe.exit, 0, probe.output); assert.match(probe.output, /target-ok/);
+  assert.ok(target.hits.includes('/probe'));
+  // The control: the profile with its network on reaches the undeclared listener.
+  assert.equal((await run(true)).verdicts.off, 'reached');
+  assert.ok(off.hits.includes('/off'));
+});
+
+/** One tools/call to a stdio MCP server, as a harness makes it; the parsed text of its answer. */
+async function mcpCall(t, command, args, name, input) {
+  const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], env: withoutOrbitEnv() });
+  t.after(() => { child.stdin.end(); child.kill(); });
+  let buffer = '', stderr = '';
+  child.stderr.on('data', (d) => { stderr += d; });
+  const answer = new Promise((done, fail) => {
+    const timer = setTimeout(() => fail(new Error(`no answer from ${name}: ${stderr}`)), 60_000);
+    child.stdout.setEncoding('utf8').on('data', (d) => {
+      buffer += d;
+      const reply = buffer.split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.id === 2);
+      if (reply) { clearTimeout(timer); done(reply); }
+    });
+  });
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })}\n`);
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: input } })}\n`);
+  const { result } = await answer;
+  assert.ok(!result.isError, result.content[0].text);
+  return JSON.parse(result.content[0].text);
+}
