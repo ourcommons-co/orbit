@@ -21,4 +21,4 @@ Systematic bug hunting, open-BF re-triage, and bounded plan writing for bugbash 
 - R-bhg2 Separate agent-causal failures in the records snapshot from flakes and infra before tracing them to `HEAD`.
 - R-bhg3 Repeat runtime UI and CLI bugs from a clean state to filter flakes.
 - R-bhg4 Trace a browser symptom to the code under it before writing the reproducer.
-- R-bhg5 Keep reproducers small, `node --test` `todo`-ready and free of wall-clock sleeps (`tests/no-clock-coordination.test.mjs`).
+- R-bhg5 Keep reproducers small, `node --test` `todo`-ready and free of wall-clock sleeps (`tests/no-clock-coordination.test.mjs`), and list the narrow target source and test paths in the finding's `spec.effects.writes`: a fix whose write set is only its pending test runs alone.

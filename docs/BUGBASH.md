@@ -67,7 +67,7 @@ Run it in an adopted project, on demand (no schedule in v1). It starts one headl
 | `--provider claude\|codex` | The hunter. Default: the project's `einstein.provider`. |
 | `--dry-run` | Prints `{ provider, runDir, session, cwd, argv, sources, skipped, focus, runtime }` as JSON and starts nothing: no run folder, no ledger row, no lock, no records gather, no app and no proxy. `runtime` is `{ target, servers, appWorktree }`: the target (`{ kind, url }` or `null`), the runtime MCP servers the launch adds and the app's worktree. |
 
-The hunt reuses Einstein's launcher and caps ([EINSTEIN.md](EINSTEIN.md)): `einstein.budgetUsd` for Claude, `einstein.agentMinutes` for Codex, `orbit chain headroom` before the run. It refuses to start while another hunt is live in the same project (`<state>/bugbash/live.lock`).
+The hunt reuses Einstein's launcher and caps ([EINSTEIN.md](EINSTEIN.md)): `einstein.budgetUsd` for Claude, `einstein.agentMinutes` for Codex, `orbit chain headroom` before the run. It refuses to start while another hunt is live in the same project (`<state>/bugbash/live.lock`). While it holds that lock it publishes `<state>/bugbash/live.json` (`id`, `pid`, `started`, `provider`, `focus`, `sources`, `runDir`, `phase`, `phaseAt`), which the Ops page reads, and removes it before releasing the lock. A hunt that crashed leaves both behind: the Ops page shows a stale live record, and the next hunt refuses with the dead holder's run, pid and lock path. Neither removes the lock: inspect it and remove it yourself.
 
 ### Sources
 
@@ -497,8 +497,8 @@ A `PLAN.md` file begins with YAML front matter (`--- ... ---`), followed by:
 | `sources` | Non-empty list of distinct slugs from `static`, `records`, `browser`, `cli-api`, `open-bf`. |
 | `hunter` | Harness that ran the hunt: `claude` or `codex`. |
 | `recordsSnapshot` | `{ path, scanned_at }` (`path` non-empty, `scanned_at` valid ISO-8601 date or timestamp) for the host-provided `candidates.json`, or `null` when `records` was skipped (refused if `sources` includes `records`). |
-| `policy.maxAttempts` | Positive integer with `1 <= maxAttempts <= policy.ladder.length`. |
-| `policy.ladder` | Non-empty ordered list of Router profile ids; every id must exist in `PROFILES` and be absent from `RETIRED_PROFILES` in `lib/router/profiles.mjs` ([ROUTER.md](ROUTER.md)). |
+| `policy.maxAttempts` | Integer with `1 <= maxAttempts <= min(8, policy.ladder.length)` (8 is `BUGBASH_MAX_ATTEMPTS`, `lib/router/modes.mjs`). `1` is a non-climbing bash that needs no exception; a climbing bash (2 or more) also needs `orbit router grant bugbash`, whose `--max-attempts` takes 2 to 8 ([Bash](#bash)). |
+| `policy.ladder` | Non-empty ordered list of at most 8 distinct Router profile ids (a repeated id is refused: each rung is one profile); every id must exist in `PROFILES` and be absent from `RETIRED_PROFILES` in `lib/router/profiles.mjs` ([ROUTER.md](ROUTER.md)). |
 | `policy.rungReserveUsd` | Mapping from every id in `policy.ladder` to a positive finite list-price dollar reservation. |
 | `policy.budgetUsdPerBug` | Positive finite list-price dollars; must be at least the largest `rungReserveUsd` entry and at most `policy.budgetUsdPerBash`. |
 | `policy.budgetUsdPerBash` | Positive finite list-price dollars. A rung on paid auth must also fit the machine's paid `remaining_usd` in `lib/router/budget.mjs`, checked by the bash before it launches ([Bash](#bash)). |

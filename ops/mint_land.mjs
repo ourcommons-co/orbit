@@ -24,7 +24,7 @@ import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { findPullRequest, github, repository, publishPullRequest, landPullRequest } from '../lib/backlog-land.mjs';
 import { checkPanel, parsePanelRecord, platformRequiredReviewers } from '../lib/socrates-incorporation.mjs';
 import { agentSession } from './dispatch_review.mjs';
-import { effectiveConsequence } from '../lib/task-readiness.mjs';
+import { effectiveConsequence, matchesGlob, MAX_WRITE_PATHS } from '../lib/task-readiness.mjs';
 import { backlogOf, CLOSED, create, OPEN, originOf, parseTask, prefixOf, TASK_ID, TYPES } from './backlog_cli.mjs';
 import { buildBugfixSpec, findingSpecErrors } from './bugbash_format.mjs';
 import { slugOf } from './backlog_mint.mjs';
@@ -230,7 +230,8 @@ function setSpecBlock(lines, wantSpec, cannot) {
   if (s < 0) { lines.push(...block); return; }
   const sRest = lines[s].slice('spec:'.length).replace(/\s+#.*$/, '').trim();
   if (sRest) {
-    if (!/^(?:null|~|\{\s*\})$/.test(sRest)) throw cannot();
+    // An empty spec, or a whole single-line flow mapping (as appendSpecOutput reads one); the parse-back check confirms it.
+    if (!/^(?:null|~)$/.test(sRest) && !(sRest.startsWith('{') && sRest.endsWith('}'))) throw cannot();
     if (s + 1 < lines.length && /^\s+\S/.test(lines[s + 1])) throw cannot();
     lines.splice(s, 1, ...block);
     return;
@@ -242,9 +243,9 @@ function setSpecBlock(lines, wantSpec, cannot) {
   lines.splice(s, specEnd - s + 1, ...block);
 }
 
-function appendTaskFrontMatter(text, update, ids, main) {
+export function appendTaskFrontMatter(text, update, ids, main) {
   const { fm } = parseTask(text);
-  const cannot = () => new Error(`${update.file}: its front matter has a layout bugbash approve cannot edit safely`);
+  const cannot = (why = 'its front matter has a layout bugbash approve cannot edit safely') => new Error(`${update.file}: ${why}`);
   const m = FRONT.exec(text); // safety-allow: regular-expression match, no child process
   if (!m) throw cannot();
   if (fm.acceptance_criteria !== undefined && !Array.isArray(fm.acceptance_criteria)) {
@@ -280,6 +281,18 @@ function appendTaskFrontMatter(text, update, ids, main) {
       : [];
     newOutput = { kind: 'path', ref: pendingPath, ac: [...new Set([regId, ...extraAcs])] };
     wantSpec = { ...fm.spec, outputs: [...(fm.spec.outputs ?? []), newOutput] };
+    if (!isStarterSpec(fm.spec)) {
+      // A complete spec: the fix un-marks the pending test, so it joins the write set (and the finding's own narrow
+      // targets with it), or the post-run scope check refuses the fix; a High-tier write promotes the consequence.
+      const writes = [];
+      for (const w of [...(fm.spec.effects?.writes ?? []), ...(update.spec?.effects?.writes ?? [])]) if (typeof w === 'string' && !writes.includes(w)) writes.push(w);
+      if (!writes.some(w => matchesGlob(w, pendingPath))) writes.push(pendingPath);
+      if (writes.length > MAX_WRITE_PATHS) throw cannot(`spec.effects.writes would have ${writes.length} paths, above ${MAX_WRITE_PATHS}, with the pending reproducer merged in; narrow the write set first`);
+      const high = fm.spec.consequence === 'high' || update.spec?.consequence === 'high'
+        || effectiveConsequence({ spec: { consequence: 'low', effects: { writes } } }).consequence === 'high';
+      wantSpec = { ...wantSpec, effects: { ...fm.spec.effects, writes }, ...(high ? { consequence: 'high' } : {}) };
+      newOutput = null;
+    }
   }
 
   const lines = m[1].split('\n');

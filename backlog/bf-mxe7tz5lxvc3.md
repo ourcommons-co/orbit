@@ -139,3 +139,40 @@ Agent decision (2026-12-08, yolo): preserve non-stealing acquireStateLock with E
    - Edit `R-bhg5` **in place** in `packs/bughunt.md:24` (keeping exactly 5 bullets in `## Guidance` per `tests/packs.test.mjs:78`) to remind hunters to list narrow target source/test paths in `spec.effects.writes`.
 5. **Head-only addition exclusion in `readTaskContract` (`lib/router/seat.mjs:641-675`, `tests/independent-seat.test.mjs`):**
    - In `readTaskContract` (`lib/router/seat.mjs:643-650`), skip `changedFiles` entries where `c.status === 'A' && !c.from` (pure head-only additions under `${bDir}/`), while preserving all checks on modified/renamed/copied/deleted base files (`c.status !== 'A' || Boolean(c.from)`), `headRef`, `explicitTasks`, and `baseTasks.broken`.
+
+## Root cause and evidence (2026-12-08)
+
+Hypotheses, one per seam, each confirmed by a regression test that failed on the parent commit 4786a1a and passes after
+the fix:
+
+1. **live.json (AC1).** Hypothesis: `ops/bugbash.mjs` takes `live.lock` but never publishes `live.json`, so
+   `ops/bugbash_view.mjs readLive` sees only a bare lock (no id, pid or phase, never `stale`) and a crashed hunt reads
+   as live forever; the busy-lock message names no holder. Confirmed: the new test's hunter copies
+   `<state>/bugbash/live.json` mid-turn, and on the parent the copy failed with ENOENT, failing the hunt. Fix: publish
+   it with `writeAtomic` right after the lock, update `phase`/`phaseAt` per phase, remove it in `finally` before
+   `release()`; on `state lock busy` read `readLive` and, when stale, name the dead run, pid and lock path. The lock is
+   never removed or stolen.
+2. **Ladder bounds (AC2).** Hypothesis: `validatePolicy` checked `maxAttempts <= ladder.length` only, so a plan with a
+   repeated rung or more than `BUGBASH_MAX_ATTEMPTS` (8) rungs passed validation, then could never get a grant
+   (`orbit router grant bugbash` takes 2..8). Confirmed: on the parent, `validatePlan` returned no errors for
+   `[opus-high, astra-high, opus-high]`. Fix: import `BUGBASH_MAX_ATTEMPTS`, refuse repeats, more than 8 rungs and
+   `maxAttempts > 8`; `maxAttempts: 1` (non-climbing) stays valid.
+3. **Re-triaged BF spec (AC3).** Hypothesis: for an open BF with a complete spec, `appendTaskFrontMatter` appended the
+   pending test to `spec.outputs` only, so the fix (which un-marks that test) escapes `effects.writes` and
+   `checkScopeEscape` refuses it; `setSpecBlock` also refused a single-line flow spec. Confirmed: on the parent the
+   approved BF's writes stayed `['app.mjs']`. Fix: merge existing, finding and pending paths into writes (cap 12,
+   `cannot()` past it), promote consequence on a High-tier write or a declared high, and rewrite the block through the
+   widened `setSpecBlock`. `buildBugfixSpec` now derives an omitted consequence from the writes (it returned `low` for
+   `lib/router/**` on the parent). `checkWellScoped` serializes a pending-test-only write set against any live
+   worker (it raised no reason on the parent), and R-bhg5 asks hunters for narrow target writes.
+4. **Seat contract lookup (AC4).** Hypothesis: `readTaskContract` collected task ids from every changed backlog file,
+   including files the PR only adds (found work), then required each id at the base commit. Confirmed: on the parent
+   the new test recorded `contract-unreadable: task BF-MXFOUND00002 not found in docs/backlog/ at base commit`. Fix:
+   skip `status === 'A' && !c.from`; modified, renamed and deleted files, `--task`, the branch name and
+   `baseTasks.broken` still fail closed (covered in the same test).
+
+Sibling: `ops/drain.mjs` builds live entries without `acceptance_criteria`, so a live pending-only worker cannot yet
+hold back the rest (the reverse direction of seam 3). Found work: T-MXE8MJ59X4HQ.
+
+Agent decision (2026-12-08, yolo): support a live pending-only worker in checkWellScoped through an optional acceptance_criteria field on each liveWrites entry, and mint T-MXE8MJ59X4HQ for ops/drain.mjs to pass it. Why: ops/drain.mjs is outside this task's declared effects.writes (already 12, the cap), and the forward direction, a pending-only candidate waiting on any live worker, works with drain as it is. Alternatives: edit ops/drain.mjs here (rejected: a scope escape against the declared write set, which cannot grow past 12); detect a live pending-only worker from its writes alone (rejected: the pending test dir is configurable, so a path heuristic would misread ordinary test-only tasks).
+Agent decision (2026-12-08, yolo): export appendTaskFrontMatter from ops/mint_land.mjs and test the complete-spec and flow-spec merges against it directly, beside one end-to-end approve assertion. Why: the merge has five cases plus two refusals; driving each through a full approve publish costs seconds per case for no extra coverage of the merge. Alternatives: only end-to-end approve runs (rejected: slow, and the cap refusal would need a 12-write fixture backlog); a new helper module (rejected: moves code the scope names in place).

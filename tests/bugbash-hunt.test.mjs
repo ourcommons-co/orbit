@@ -3,7 +3,7 @@
 // inherited ORBIT_* facts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import http from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,6 +19,7 @@ import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { claudeSettings, codexArgs } from '../ops/brainstorm.mjs';
 import { OPEN_FOLDERS, renderHuntBrief } from '../ops/bugbash_brief.mjs';
 import { findBrowser, runtimeServers, startProxy } from '../ops/bugbash_runtime.mjs';
+import { readLive } from '../ops/bugbash_view.mjs';
 import { containment } from '../ops/einstein_replay.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 
@@ -70,6 +71,7 @@ function fixture(t, { provider = 'claude', backlog = true, yolo = false, bugbash
   const agent = `const fs=require('fs'), path=require('path'), args=process.argv.slice(2);
 if(process.env.NET_ON) process.argv.push('-c','permissions.brainstorm.network.enabled=true');
 ${POLICY_STUB}
+if(process.env.LIVE_COPY) fs.copyFileSync(path.join(process.env.ORBIT_STATE_DIR,'bugbash','live.json'), process.env.LIVE_COPY);
 if(args.includes('mcp')) { console.log(JSON.stringify(process.env.BAD_MCP ? [{name:'rogue',enabled:true,transport:{command:'rogue'}}] : [])); process.exit(0); }
 const brief=args.at(-1), dir=brief.match(/^Run folder: (.+)$/m)[1], id=brief.match(/^Run: (.+)$/m)[1], hunter=brief.match(/^Hunter: (.+)$/m)[1];
 const sources=brief.match(/This run hunts the sources ([^.]+)\\./)[1].split(', ');
@@ -365,6 +367,43 @@ test('an invalid plan is recorded, not hidden', t => {
     assert.match(r.stderr, /✗ Bugbash hunt · invalid · /, mode);
     assert.doesNotMatch(r.stderr, /no findings/, mode);
   }
+});
+
+test('live.json lifecycle and stale crash reporting', t => {
+  const f = fixture(t);
+  const bugbashState = join(f.state, 'bugbash'), liveFile = join(bugbashState, 'live.json'), lockPath = join(bugbashState, 'live.lock');
+  const seen = join(f.root, 'live-seen.json');
+  // The hunter reads the host's live record mid-turn: written whole, under the lock, in the hunting phase.
+  const r = f.run(['--focus', 'config loading'], { MODE: 'plan', LIVE_COPY: seen });
+  assert.equal(r.status, 0, r.stderr);
+  const live = JSON.parse(readFileSync(seen, 'utf8'));
+  const [row] = f.rows();
+  assert.deepEqual(Object.keys(live).sort(), ['focus', 'id', 'phase', 'phaseAt', 'pid', 'provider', 'runDir', 'sources', 'started']);
+  assert.equal(live.id, row.id); assert.equal(live.started, row.started); assert.equal(live.provider, 'claude');
+  assert.equal(live.focus, 'config loading'); assert.deepEqual(live.sources, ['static', 'records', 'open-bf']);
+  assert.equal(live.runDir, runDirOf(f, row)); assert.equal(live.phase, 'hunting');
+  assert.ok(Number.isSafeInteger(live.pid) && live.pid > 0);
+  assert.ok(Date.parse(live.phaseAt) >= Date.parse(live.started));
+  assert.ok(!existsSync(liveFile), 'live.json is removed when the run ends');
+  assert.ok(!existsSync(lockPath), 'live.lock is released when the run ends');
+
+  // A crashed hunt: its runner is gone, its live.json and live.lock stay.
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  writeFileSync(liveFile, `${JSON.stringify({ id: 'crashed-run', pid: dead, started: '2026-12-08T00:00:00.000Z', provider: 'claude', focus: null, sources: ['static'], runDir: join(f.ideas, 'bugbash', 'crashed-run'), phase: 'hunting', phaseAt: '2026-12-08T00:00:01.000Z' })}\n`);
+  mkdirSync(lockPath);
+  const view = spawnSync(process.execPath, ['ops/bugbash_view.mjs', 'live', '--main', f.main], { env: f.env, encoding: 'utf8' });
+  assert.equal(view.status, 1, view.stderr);
+  const record = readLive(bugbashState, { pool: join(f.ideas, 'bugbash') });
+  assert.equal(record.stale, true); assert.equal(record.pid, dead); assert.equal(record.id, 'crashed-run');
+  const rows = f.rows().length;
+  const busy = f.run([], { MODE: 'plan' });
+  assert.equal(busy.status, 1, busy.stderr);
+  assert.match(busy.stderr, new RegExp(`pid ${dead}`));
+  assert.match(busy.stderr, /crashed-run/);
+  assert.ok(busy.stderr.includes(lockPath), busy.stderr);
+  assert.ok(existsSync(lockPath), 'the stale lock is reported, never stolen');
+  assert.equal(JSON.parse(readFileSync(liveFile, 'utf8')).id, 'crashed-run', 'the stale record stays for inspection');
+  assert.equal(f.rows().length, rows, 'a refused hunt writes no ledger row');
 });
 
 // The same walls in the real sandboxes, where one can start here: a shell writing each path in turn under the hunt's
