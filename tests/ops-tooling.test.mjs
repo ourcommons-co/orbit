@@ -1927,7 +1927,7 @@ test('stranded resume chooses among branches, recreates local-only work and reje
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const call = fx.calls('claude')[0];
   assert.equal(fx.git('-C', call.cwd, 'branch', '--show-current').trim(), branch);
-  assert.match(call.argv[0], /Keep this work/);
+  assert.match(call.argv.at(-1), /Keep this work/, 'the brief is the prompt, after the launch\'s own -n and --session-id');
 });
 
 test('R8: failed agent probes stop cleanup and failed status never reads clean', { skip: NO_ZSH }, t => {
