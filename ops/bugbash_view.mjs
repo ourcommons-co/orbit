@@ -1,25 +1,33 @@
-// Read-only Bugbash projection for Ops: hunts, plans awaiting approval, and live bash rungs/attempts/budgets.
+// Read-only Bugbash projection for Ops: hunts, plans awaiting approval, review views, and live bash rungs/attempts/budgets.
 //
 //   node ops/bugbash_view.mjs preview --main <checkout> [--width N]
 //   node ops/bugbash_view.mjs pane --main <checkout> [--width N] [--row <file>]
 //   node ops/bugbash_view.mjs plans --main <checkout>
 //   node ops/bugbash_view.mjs initiatives --main <checkout>
 //   node ops/bugbash_view.mjs live --main <checkout>
+//   node ops/bugbash_view.mjs review-state --main <checkout> --run <run> [--edits <file>] [--json]
+//   node ops/bugbash_view.mjs review-rows --main <checkout> --run <run> [--edits <file>]
+//   node ops/bugbash_view.mjs review-detail <id> --main <checkout> --run <run> [--edits <file>] [--width N]
+//   node ops/bugbash_view.mjs review-edit <toggle|points|policy|reset-policy|can-approve|args> ... --main <checkout> --run <run> [--edits <file>]
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
+import { parse as parseYaml } from 'yaml';
 import { BUGBASH_LADDER, loadProject } from '../plugin/lib/config.mjs';
 import { builtinBacklog } from '../plugin/lib/builtin-backlog.mjs';
+import { resolvePath } from '../plugin/lib/installed.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
+import { writeAtomic } from '../plugin/lib/state.mjs';
 import { pendingCriterion } from '../plugin/lib/bugbash-reproducer.mjs';
 import { attemptCost, rungsOf } from '../lib/router/attempts.mjs';
 import { routerDir } from '../lib/router/gates.mjs';
 import { bugbashException } from '../lib/router/grants.mjs';
 import { backlogOf, readTasks } from './backlog_cli.mjs';
-import { defaultExclusion } from './bugbash_approve.mjs';
+import { defaultExclusion, proposal } from './bugbash_approve.mjs';
 import { parsePlan, validatePlan } from './bugbash_format.mjs';
 import { readRuns } from './einstein.mjs';
 import { drainState, loopAlive, readDrains } from './drain_view.mjs';
@@ -95,7 +103,7 @@ function readAllRouterAttemptsReadOnly(main) {
   return out;
 }
 
-function readPoolPlans({ poolRoot, approveDir, now }) {
+function readPoolPlans({ poolRoot, approveDir, mintedRuns = new Set(), now }) {
   const plans = [], invalidPlans = [];
   let entries = [];
   try { entries = readdirSync(poolRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)); }
@@ -137,18 +145,24 @@ function readPoolPlans({ poolRoot, approveDir, now }) {
         const block = readFileSync(invFile, 'utf8').match(/```json\n([\s\S]*?)\n```/);
         try { inventory = block ? JSON.parse(block[1]) : null; } catch { inventory = null; }
       }
-      const crossChecked = Boolean(crosscheck && !crosscheck.error && crosscheck.planSha256 === sha256(text) && plan.findings.every(f => f.crossCheck));
+      const planSha256 = sha256(text);
+      const crossChecked = Boolean(crosscheck && !crosscheck.error && crosscheck.planSha256 === planSha256 && plan.findings.every(f => f.crossCheck));
       if (approval?.error) {
         invalidPlans.push({ run: entry.name, reason: `unreadable approval.json: ${approval.error}`, note: join(runApproveDir, 'approval.json') });
         continue;
       }
+      const hasMinted = Boolean(approval?.minted?.initiative) || mintedRuns.has(entry.name);
+      const resumePending = Boolean(approval && !hasMinted);
+      const approved = Boolean(approval && hasMinted);
       plans.push({
         run: entry.name,
         plan,
+        planSha256,
         crossChecked,
         crossCheckError: crosscheck?.error ?? null,
         replays: crosscheck?.replays ?? {},
-        approved: Boolean(approval),
+        approved,
+        resumePending,
         approval,
         inventory,
         note: planFile,
@@ -170,7 +184,6 @@ export function readBugbashSnapshot({ main, env = process.env, now = Date.now(),
   const state = join(stateRoot, 'bugbash');
   const runs = readRuns(join(state, 'runs.jsonl'));
   const live = readLive(state, { pool: poolRoot, isAlive: isHuntAlive });
-  const { plans, invalidPlans } = readPoolPlans({ poolRoot, approveDir: join(state, 'approve'), now });
 
   const hasBacklog = Boolean(project?.backlog && builtinBacklog(repo, project.backlog));
   let tasks = [];
@@ -188,6 +201,8 @@ export function readBugbashSnapshot({ main, env = process.env, now = Date.now(),
         .map(ac => pendingCriterion(ac?.check?.command)?.test).find(Boolean) ?? null,
     }));
   }
+  const mintedRuns = new Set(tasks.filter(t => t.type === 'EN' && t.bugbash?.run).map(t => String(t.bugbash.run)));
+  const { plans, invalidPlans } = readPoolPlans({ poolRoot, approveDir: join(state, 'approve'), mintedRuns, now });
 
   const byId = new Map(tasks.map(t => [t.id, t]));
   const drainsList = readDrains(stateRoot);
@@ -248,7 +263,17 @@ export function readBugbashSnapshot({ main, env = process.env, now = Date.now(),
     };
   });
 
-  return { runs, plans, invalidPlans, live, initiatives, state, hasBacklog, now };
+  return {
+    runs,
+    plans,
+    invalidPlans,
+    live,
+    initiatives,
+    state,
+    hasBacklog,
+    pendingTest: project?.bugbash?.pendingTest ?? { dir: 'tests/bugbash', marker: 'todo' },
+    now,
+  };
 }
 
 function normalizeHunt(r) {
@@ -281,6 +306,8 @@ function summarizePlan(entry) {
   }
   const checker = findings.find(f => f.crossCheck?.provider)?.crossCheck.provider
     ?? (plan.hunter === 'claude' ? 'codex' : plan.hunter ? 'claude' : null);
+  const resumePending = Boolean(entry.resumePending ?? (entry.approval && !entry.approved && !entry.approval?.minted?.initiative));
+  const approved = Boolean(entry.approved) && !resumePending;
   return {
     run: entry.run ?? plan.run,
     hunter: plan.hunter ?? null,
@@ -293,7 +320,9 @@ function summarizePlan(entry) {
     points: findings.reduce((sum, f) => sum + (Number(f.points) || 0), 0),
     crossChecked,
     crossCheckError: entry.crossCheckError ?? null,
-    approved: Boolean(entry.approved),
+    approved,
+    resumePending,
+    planSha256: entry.planSha256 ?? null,
     defaultIncluded,
     defaultExcluded,
     openBfExcluded: entry.inventory?.openBf?.excluded?.length ?? 0,
@@ -500,7 +529,9 @@ export function previewText(view, { now = Date.now(), width = 80, animate = fals
   out.push('', paint('1', `Plans awaiting approval (${view.awaitingApproval.length})`));
   if (!view.awaitingApproval.length) add('none awaiting approval', 'dim', '  ', '  ');
   for (const p of view.awaitingApproval) {
-    const gate = p.crossChecked ? `cross-checked (${p.checker ?? 'other provider'})` : 'needs cross-check';
+    const gate = p.resumePending
+      ? 'resume pending mint'
+      : p.crossChecked ? `cross-checked (${p.checker ?? 'other provider'})` : 'needs cross-check';
     add(`${p.run} · ${plural(p.findingsCount, 'finding')} · hunter ${p.hunter ?? '?'} · ${gate}`, '36', '  ', '  ');
     const detail = [
       p.focus ? `focus ${p.focus}` : null,
@@ -560,7 +591,7 @@ export function rowText(view) {
 
 export function planRows(view) {
   return view.awaitingApproval.map(p => {
-    const gate = p.crossChecked ? 'cross-checked' : 'needs cross-check';
+    const gate = p.resumePending ? 'resume pending mint' : p.crossChecked ? 'cross-checked' : 'needs cross-check';
     const focus = p.focus ? ` · ${clean(p.focus)}` : '';
     return `${clean(p.run)}\t${clean(p.run)} · ${plural(p.findingsCount, 'finding')} (${gate})${focus}`;
   }).join('\n');
@@ -573,30 +604,426 @@ export function initiativeRows(view) {
   }).join('\n');
 }
 
+export const POLICY_KEYS = Object.freeze(['maxAttempts', 'budgetUsdPerBug', 'budgetUsdPerBash', 'ladder', 'rungReserveUsd', 'exceptionExpires']);
+export const emptyEdits = () => ({ drop: [], include: [], points: {}, policy: {} });
+
+export function normalizeEdits(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return emptyEdits();
+  return {
+    drop: Array.isArray(raw.drop) ? raw.drop.map(String) : [],
+    include: Array.isArray(raw.include) ? raw.include.map(String) : [],
+    points: raw.points && typeof raw.points === 'object' && !Array.isArray(raw.points) ? { ...raw.points } : {},
+    policy: raw.policy && typeof raw.policy === 'object' && !Array.isArray(raw.policy) ? { ...raw.policy } : {},
+  };
+}
+
+/** Convert canonical edits object to repeatable `orbit bugbash approve` CLI flags using single-line YAML 1.2 policy values. */
+export function editsToArgs(edits) {
+  const e = normalizeEdits(edits);
+  const args = [];
+  for (const id of e.drop) args.push('--drop', id);
+  for (const id of e.include) args.push('--include', id);
+  for (const [id, n] of Object.entries(e.points)) args.push('--points', `${id}=${n}`);
+  for (const [k, v] of Object.entries(e.policy)) args.push('--policy', `${k}=${JSON.stringify(v)}`);
+  return args;
+}
+
+/** Resolve an --edits scratch file strictly inside $TMPDIR (never repository or Orbit state). */
+export function assertTmpEditsPath(editsPath, env = process.env) {
+  if (typeof editsPath !== 'string' || !editsPath || /[\0\r\n]/.test(editsPath)) {
+    throw new Error('--edits takes a scratch file path inside $TMPDIR');
+  }
+  const tmpBase = resolvePath(env.TMPDIR || tmpdir());
+  const target = resolvePath(editsPath);
+  const rel = relative(tmpBase, target);
+  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(`--edits must stay inside $TMPDIR (${tmpBase})`);
+  }
+  return target;
+}
+
+function readEdits(editsPath, env = process.env, { requireTmp = false } = {}) {
+  if (!editsPath) return emptyEdits();
+  const path = requireTmp ? assertTmpEditsPath(editsPath, env) : editsPath;
+  if (typeof path !== 'string' || /[\0\r\n]/.test(path)) throw new Error('invalid --edits path');
+  if (!existsSync(path)) return emptyEdits();
+  return normalizeEdits(JSON.parse(readFileSync(path, 'utf8')));
+}
+
+function resolveReviewRun(snapshot, run) {
+  if (!run) throw new Error('--run <run> is required');
+  const entry = (snapshot.plans ?? []).find(p => (p.run ?? p.plan?.run) === run);
+  if (!entry) {
+    const inv = (snapshot.invalidPlans ?? []).find(p => p.run === run);
+    if (inv) throw new Error(`${run}: invalid plan: ${inv.reason}`);
+    throw new Error(`${run}: no waiting plan found`);
+  }
+  return { entry, pendingTest: snapshot.pendingTest ?? { dir: 'tests/bugbash', marker: 'todo' } };
+}
+
+function reviewProposal(entry, edits, pendingTest) {
+  return proposal({
+    plan: entry.plan,
+    replays: entry.replays ?? {},
+    inventory: entry.inventory ?? null,
+    edits,
+    pendingTest,
+  });
+}
+
+function reviewExistingIds(entry) {
+  const ids = new Set();
+  for (const f of entry.plan.findings) {
+    if (f.source === 'open-bf' && f.task) {
+      ids.add(f.id);
+      ids.add(f.task);
+    }
+  }
+  for (const t of entry.inventory?.openBf?.excluded ?? []) ids.add(t.id);
+  return [...ids];
+}
+
+/** Pure machine-readable review state for one plan run. */
+export function reviewState(snapshot, run, edits = null) {
+  const { entry, pendingTest } = resolveReviewRun(snapshot, run);
+  const effectiveEdits = edits !== null ? normalizeEdits(edits) : normalizeEdits(entry.approval?.edits);
+  const p = reviewProposal(entry, effectiveEdits, pendingTest);
+  const resumePending = Boolean(entry.resumePending ?? (entry.approval && !entry.approved && !entry.approval?.minted?.initiative));
+  const approved = Boolean(entry.approved) && !resumePending;
+  return {
+    run: entry.run ?? entry.plan.run,
+    crossChecked: Boolean(entry.crossChecked),
+    crossCheckError: entry.crossCheckError ?? null,
+    approved,
+    resumePending,
+    planSha256: entry.planSha256 ?? null,
+    hunter: p.hunter,
+    checker: p.checker,
+    focus: entry.plan.focus ?? null,
+    findingsCount: entry.plan.findings.length,
+    membersCount: p.members.length,
+    excludedCount: p.excluded.length,
+    existingIds: reviewExistingIds(entry),
+    policy: p.policy,
+    edits: effectiveEdits,
+    editArgs: editsToArgs(effectiveEdits),
+    errors: p.errors,
+    canApprove: p.errors.length === 0,
+  };
+}
+
+/** Pure tab-delimited rows (`<id>\t<display>`) for the ops_fzf review screen. */
+export function reviewRows(snapshot, run, edits = emptyEdits()) {
+  const { entry, pendingTest } = resolveReviewRun(snapshot, run);
+  const e = normalizeEdits(edits);
+  const p = reviewProposal(entry, e, pendingTest);
+  const membersById = new Map(p.members.map(m => [m.id, m]));
+  const excludedById = new Map(p.excluded.map(x => [x.id, x]));
+  const lines = [];
+
+  for (const f of entry.plan.findings) {
+    const m = membersById.get(f.id);
+    const ex = excludedById.get(f.id);
+    const ref = f.source === 'open-bf' && f.task ? [f.id, f.task] : [f.id];
+    const dropped = ref.some(id => e.drop.includes(id));
+    const badge = m
+      ? (m.includedDespite ? paint('warn', '✓') : paint('ok', '✓'))
+      : (dropped ? paint('fail', '✗') : paint('dim', '○'));
+    const existing = f.source === 'open-bf' && f.task;
+    const kind = existing ? 'existing BF' : f.kind === 'bugfix' ? 'new BF' : 'new RS';
+    const pts = existing ? 'own pts' : `${m ? m.points : (e.points[f.id] ?? f.points)}p`;
+    const cc = f.crossCheck ? `${clean(f.crossCheck.verdict)}/${clean(f.crossCheck.expectation)}` : 'unchecked';
+    const taskPart = f.task ? ` (${clean(f.task)})` : '';
+    lines.push(`${clean(f.id)}\t${badge} ${clean(f.id)}${taskPart} · ${kind} · ${pts} · ${cc}  ${clean(f.title)}`);
+  }
+
+  const listed = (entry.inventory?.openBf?.excluded ?? []).filter(t => !entry.plan.findings.some(f => f.task === t.id));
+  for (const t of listed) {
+    const m = membersById.get(t.id);
+    const badge = m ? paint('warn', '✓') : paint('dim', '○');
+    lines.push(`${clean(t.id)}\t${badge} ${clean(t.id)} · existing BF · own pts · hunt excluded  ${clean(t.title)}`);
+  }
+
+  const policyEdited = Object.keys(e.policy).length ? ' (edited)' : '';
+  lines.push(`__policy__\t${paint('info', '⚙')} Policy${policyEdited} · max ${p.policy.maxAttempts}/${p.policy.ladder?.length ?? 0} · ${usd(p.policy.budgetUsdPerBug)}/bug · ${usd(p.policy.budgetUsdPerBash)}/bash`);
+  if (p.errors.length === 0) {
+    lines.push(`__approve__\t${paint('ok', '▶')} Approve and mint · ${plural(p.members.length, 'member')}, ${p.excluded.length} excluded`);
+  } else {
+    lines.push(`__approve__\t${paint('fail', '✗')} Cannot approve (${plural(p.errors.length, 'error')})`);
+  }
+  return lines.join('\n');
+}
+
+/** Pure ANSI-styled detail preview for one review row, wrapped to <= width columns with untrusted plan text cleaned. */
+export function reviewDetail(snapshot, run, rowId, { edits = emptyEdits(), width = 80 } = {}) {
+  const { entry, pendingTest } = resolveReviewRun(snapshot, run);
+  const e = normalizeEdits(edits);
+  const p = reviewProposal(entry, e, pendingTest);
+  const w = Math.max(20, Number.isFinite(width) ? Math.floor(width) : 80);
+  const out = [];
+  const add = (text, role = null, indent = '  ', first = indent) => {
+    for (const l of wrap(clean(text), w, indent, first)) out.push(role ? paint(role, l) : l);
+  };
+
+  if (rowId === '__approve__') {
+    add(`Approve · ${p.run}`, '1', '', '');
+    add(`Initiative (new EN): Bugbash ${p.run}, ${plural(p.members.length, 'member')}`, '36', '', '');
+    add(`Hunter: ${p.hunter} · Checker: ${p.checker}`, 'dim', '', '');
+    if (p.errors.length) {
+      out.push('');
+      add(`Cannot approve (${plural(p.errors.length, 'error')}):`, 'fail', '', '');
+      for (const err of p.errors) add(`- ${err}`, 'fail', '  ', '  ');
+    } else {
+      out.push('');
+      add('Ready to approve: press ctrl-y or Enter on this row.', 'ok', '', '');
+    }
+    out.push('');
+    add(`Members (${p.members.length}):`, '1', '', '');
+    if (!p.members.length) add('none', 'dim', '  ', '  ');
+    for (const m of p.members) {
+      const idLabel = m.task && m.task !== m.id ? `${m.id} (${m.task})` : (m.task ?? m.id);
+      const kind = m.kind === 'existing-bf' ? 'existing BF' : m.kind === 'new-bf' ? 'new BF' : 'new RS';
+      add(`${idLabel} · ${kind} · ${m.points ?? 'own'} pts · ${m.title}`, m.includedDespite ? 'warn' : null, '  ', '  ');
+      if (m.includedDespite) add(`included despite: ${m.includedDespite.join('; ')}`, 'dim', '    ', '    ');
+    }
+    out.push('');
+    add(`Excluded (${p.excluded.length}):`, '1', '', '');
+    if (!p.excluded.length) add('none', 'dim', '  ', '  ');
+    for (const ex of p.excluded) {
+      const idLabel = ex.task && ex.task !== ex.id ? `${ex.id} (${ex.task})` : ex.id;
+      add(`${idLabel} · ${ex.title}`, 'dim', '  ', '  ');
+      add(ex.reasons.join('; '), 'dim', '    ', '    ');
+    }
+    out.push('');
+    add('Policy:', '1', '', '');
+    add(`maxAttempts: ${p.policy.maxAttempts} · ladder: ${(p.policy.ladder ?? []).join(', ')}`, null, '  ', '  ');
+    add(`budgetUsdPerBug: ${p.policy.budgetUsdPerBug} · budgetUsdPerBash: ${p.policy.budgetUsdPerBash}`, null, '  ', '  ');
+    return out.join('\n');
+  }
+
+  if (rowId === '__policy__') {
+    add(`Policy · ${p.run}`, '1', '', '');
+    add('Press e or Enter to edit a policy field or reset edits.', 'dim', '', '');
+    out.push('');
+    for (const key of POLICY_KEYS) {
+      const edited = Object.hasOwn(e.policy, key) ? ' (edited)' : '';
+      const val = key === 'ladder' || key === 'rungReserveUsd' ? JSON.stringify(p.policy[key]) : String(p.policy[key]);
+      add(`${key}${edited}: ${val}`, edited ? 'warn' : null, '  ', '  ');
+    }
+    const policyErrors = p.errors.filter(err => err.startsWith('policy'));
+    if (policyErrors.length) {
+      out.push('');
+      add('Policy errors:', 'fail', '', '');
+      for (const err of policyErrors) add(`- ${err}`, 'fail', '  ', '  ');
+    }
+    return out.join('\n');
+  }
+
+  const f = entry.plan.findings.find(item => item.id === rowId);
+  if (f) {
+    const m = p.members.find(item => item.id === f.id);
+    const ex = p.excluded.find(item => item.id === f.id);
+    const existing = f.source === 'open-bf' && f.task;
+    const kind = existing ? 'existing BF' : f.kind === 'bugfix' ? 'new BF' : 'new RS';
+    add(`${f.id}${f.task ? ` (${f.task})` : ''} · ${kind} · ${m ? 'INCLUDED' : 'EXCLUDED'}`, m ? 'ok' : 'warn', '', '');
+    add(f.title, '1', '', '');
+    add(`source: ${f.source} · severity: ${f.severity} · confidence: ${f.confidence} · points: ${existing ? 'own' : (m ? m.points : (e.points[f.id] ?? f.points))}`, 'dim', '', '');
+    if (m?.includedDespite) add(`Included despite: ${m.includedDespite.join('; ')}`, 'warn', '', '');
+    if (ex) add(`Excluded: ${ex.reasons.join('; ')}`, '33', '', '');
+    out.push('');
+    add(`Expected: ${f.expected}`, null, '  ', '');
+    add(`Actual: ${f.actual}`, null, '  ', '');
+    add(`Expectation source: ${f.expectationSource ?? 'none'}`, 'dim', '  ', '');
+    if (f.crossCheck) {
+      out.push('');
+      add(`Cross-check (${f.crossCheck.provider}): ${f.crossCheck.verdict}, expectation ${f.crossCheck.expectation}${f.crossCheck.citation ? `, cites ${f.crossCheck.citation}` : ''}`, '36', '', '');
+      add(f.crossCheck.reason, null, '  ', '  ');
+    }
+    const replay = entry.replays?.[f.id];
+    if (replay) {
+      out.push('');
+      add(`Replay: ${replay.exit === null ? 'not run' : `exit ${replay.exit}`}`, '1', '', '');
+      if (replay.reading) add(String(replay.reading).slice(0, 600), 'dim', '  ', '  ');
+    }
+    if (m?.pending) {
+      out.push('');
+      add(`Pending test: ${m.pending.test} (${m.pending.marker})`, 'dim', '', '');
+      add(`Reproducer: ${m.pending.reproducer}`, 'dim', '', '');
+    } else if (f.reproducer) {
+      out.push('');
+      add(`Reproducer: ${f.reproducer.path} (${f.reproducer.command})`, 'dim', '', '');
+    }
+    if (f.spec) {
+      out.push('');
+      add(`Spec: writes ${(f.spec.effects?.writes ?? []).join(', ') || 'none'}; consequence ${f.spec.consequence ?? 'low'}; complexity ${f.spec.complexity ?? 'ordinary'}`, 'dim', '', '');
+    }
+    return out.join('\n');
+  }
+
+  const listed = (entry.inventory?.openBf?.excluded ?? []).filter(t => !entry.plan.findings.some(item => item.task === t.id));
+  const t = listed.find(item => item.id === rowId);
+  if (t) {
+    const m = p.members.find(item => item.task === t.id);
+    add(`${t.id} · existing BF · ${m ? 'INCLUDED' : 'EXCLUDED'}`, m ? 'warn' : '33', '', '');
+    add(t.title, '1', '', '');
+    add(`status: ${t.status ?? 'unknown'} · owner: ${t.owner ?? 'unknown'}`, 'dim', '', '');
+    add(`Hunt excluded: ${t.reason}`, 'dim', '', '');
+    out.push('');
+    add('Press space to include or exclude this existing BF task.', 'dim', '', '');
+    return out.join('\n');
+  }
+
+  throw new Error(`unknown review row ${rowId || '(empty)'}`);
+}
+
+/** Pure edit state transition for `review-edit`. */
+export function applyReviewEdit(snapshot, run, edits, action, rest = []) {
+  const { entry, pendingTest } = resolveReviewRun(snapshot, run);
+  const next = normalizeEdits(edits);
+  const listed = (entry.inventory?.openBf?.excluded ?? []).filter(t => !entry.plan.findings.some(f => f.task === t.id));
+
+  if (action === 'toggle') {
+    const id = rest[0];
+    if (!id) throw new Error('review-edit toggle requires a row id');
+    if (id === '__policy__' || id === '__approve__') return { edits: next, changed: false };
+    const f = entry.plan.findings.find(item => item.id === id || (item.source === 'open-bf' && item.task === id));
+    const t = f ? null : listed.find(item => item.id === id);
+    if (!f && !t) throw new Error(`${id} is neither a finding of this plan nor an open BF task the hunt listed`);
+    const p = reviewProposal(entry, next, pendingTest);
+    const canonical = f ? f.id : t.id;
+    const refs = new Set(f && f.source === 'open-bf' && f.task ? [f.id, f.task] : [canonical]);
+    const isIncluded = p.members.some(m => m.id === canonical);
+    const defExcluded = f ? defaultExclusion(f, entry.replays?.[f.id]).length > 0 : true;
+    next.drop = next.drop.filter(x => !refs.has(x));
+    next.include = next.include.filter(x => !refs.has(x));
+    if (isIncluded && !defExcluded) next.drop.push(canonical);
+    else if (!isIncluded && defExcluded) next.include.push(canonical);
+    return { edits: next, changed: true };
+  }
+
+  if (action === 'points') {
+    const [id, rawVal] = rest;
+    if (!id || rawVal === undefined) throw new Error('review-edit points requires <id> <n|default>');
+    const f = entry.plan.findings.find(item => item.id === id || (item.source === 'open-bf' && item.task === id));
+    const t = f ? null : listed.find(item => item.id === id);
+    if (!f && !t) throw new Error(`${id} is neither a finding of this plan nor an open BF task the hunt listed`);
+    if (t || (f.source === 'open-bf' && f.task)) {
+      throw new Error(`${t?.id ?? f.task} is an existing task: edit its points in its own file`);
+    }
+    if (rawVal === 'default') {
+      delete next.points[f.id];
+      return { edits: next, changed: true };
+    }
+    if (!/^\d+$/.test(String(rawVal)) || Number(rawVal) < 1) {
+      throw new Error(`points ${rawVal}: give a positive integer or "default"`);
+    }
+    next.points[f.id] = Number(rawVal);
+    return { edits: next, changed: true };
+  }
+
+  if (action === 'policy') {
+    const [key, ...valParts] = rest;
+    if (!key || !POLICY_KEYS.includes(key)) {
+      throw new Error(`unknown policy key ${key || '(empty)'}; expected one of ${POLICY_KEYS.join(', ')}`);
+    }
+    const raw = valParts.join(' ');
+    if (!raw.trim()) throw new Error(`policy ${key}: value is required`);
+    let value;
+    try { value = parseYaml(raw); } catch (e) { throw new Error(`policy ${key}: ${e.message}`); }
+    if (value === undefined) throw new Error(`policy ${key}: value is required`);
+    next.policy[key] = value;
+    return { edits: next, changed: true };
+  }
+
+  if (action === 'reset-policy') {
+    next.policy = {};
+    return { edits: next, changed: true };
+  }
+
+  if (action === 'can-approve') {
+    const p = reviewProposal(entry, next, pendingTest);
+    if (p.errors.length) throw new Error(p.errors.join('; '));
+    return { edits: next, changed: false };
+  }
+
+  if (action === 'args') {
+    return { edits: next, changed: false, args: editsToArgs(next) };
+  }
+
+  throw new Error('usage: bugbash_view.mjs review-edit <toggle|points|policy|reset-policy|can-approve|args> ...');
+}
+
+function parseCliArgs(args) {
+  const opts = {};
+  const pos = [];
+  const VALUE_OPTS = new Set(['--main', '--width', '--row', '--run', '--edits', '--id']);
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--json') opts.json = true;
+    else if (VALUE_OPTS.has(a)) {
+      if (args[i + 1] === undefined) throw new Error(`${a} takes a value`);
+      opts[a.slice(2)] = args[++i];
+    } else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
+    else pos.push(a);
+  }
+  return { opts, pos };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const args = process.argv.slice(2);
-    const opt = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-    const main = opt('--main') || process.env.ORBIT_MAIN || process.cwd();
-    const width = Number(opt('--width')) || 80;
-    const snapshot = readBugbashSnapshot({ main });
-    const view = buildBugbashView(snapshot);
-    const cmd = args[0];
-    if (cmd === 'preview') console.log(previewText(view, { width }));
-    else if (cmd === 'pane') {
-      const rowFile = opt('--row');
-      if (rowFile) writeFileSync(rowFile, `${rowText(view)}\n`);
-      console.log(previewText(view, { width }));
-    } else if (cmd === 'plans') {
-      const out = planRows(view);
+    const { opts, pos } = parseCliArgs(process.argv.slice(2));
+    const main = opts.main || process.env.ORBIT_MAIN || process.cwd();
+    const width = Number(opts.width) || 80;
+    const cmd = pos[0];
+    if (['preview', 'pane', 'plans', 'initiatives', 'live'].includes(cmd)) {
+      const snapshot = readBugbashSnapshot({ main });
+      const view = buildBugbashView(snapshot);
+      if (cmd === 'preview') console.log(previewText(view, { width }));
+      else if (cmd === 'pane') {
+        if (opts.row) writeFileSync(opts.row, `${rowText(view)}\n`);
+        console.log(previewText(view, { width }));
+      } else if (cmd === 'plans') {
+        const out = planRows(view);
+        if (out) console.log(out);
+      } else if (cmd === 'initiatives') {
+        const out = initiativeRows(view);
+        if (out) console.log(out);
+      } else if (cmd === 'live') {
+        if (view.live && !view.live.stale) console.log(view.live.id || 'locked');
+        else process.exitCode = 1;
+      }
+    } else if (cmd === 'review-state') {
+      const snapshot = readBugbashSnapshot({ main });
+      const edits = opts.edits ? readEdits(opts.edits) : null;
+      console.log(JSON.stringify(reviewState(snapshot, opts.run, edits), null, 2));
+    } else if (cmd === 'review-rows') {
+      const snapshot = readBugbashSnapshot({ main });
+      const edits = readEdits(opts.edits);
+      const out = reviewRows(snapshot, opts.run, edits);
       if (out) console.log(out);
-    } else if (cmd === 'initiatives') {
-      const out = initiativeRows(view);
-      if (out) console.log(out);
-    } else if (cmd === 'live') {
-      if (view.live && !view.live.stale) console.log(view.live.id || 'locked');
-      else process.exitCode = 1;
-    } else throw new Error('usage: bugbash_view.mjs preview|pane|plans|initiatives|live --main <checkout> [--width N] [--row <file>]');
+    } else if (cmd === 'review-detail') {
+      const rowId = pos[1] ?? opts.id;
+      const snapshot = readBugbashSnapshot({ main });
+      const edits = readEdits(opts.edits);
+      console.log(reviewDetail(snapshot, opts.run, rowId, { edits, width }));
+    } else if (cmd === 'review-edit') {
+      const action = pos[1];
+      const mutates = ['toggle', 'points', 'policy', 'reset-policy'].includes(action);
+      if (mutates && !opts.edits) throw new Error('--edits <file> is required');
+      const editsPath = opts.edits ? assertTmpEditsPath(opts.edits) : null;
+      const edits = readEdits(editsPath, process.env, { requireTmp: Boolean(editsPath) });
+      const snapshot = readBugbashSnapshot({ main });
+      const res = applyReviewEdit(snapshot, opts.run, edits, action, pos.slice(2));
+      if (mutates) {
+        mkdirSync(dirname(editsPath), { recursive: true, mode: 0o700 });
+        writeAtomic(editsPath, `${JSON.stringify(res.edits, null, 2)}\n`, { mode: 0o600 });
+      }
+      if (action === 'args') {
+        for (const a of res.args) console.log(a);
+      }
+    } else {
+      throw new Error('usage: bugbash_view.mjs preview|pane|plans|initiatives|live|review-state|review-rows|review-detail|review-edit --main <checkout> [options]');
+    }
   } catch (e) {
     console.error(`BUGBASH: ${e.message}`);
     process.exitCode = 1;

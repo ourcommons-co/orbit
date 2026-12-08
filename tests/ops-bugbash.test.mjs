@@ -4,17 +4,19 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { BUGBASH_LADDER } from '../plugin/lib/config.mjs';
 import { grantRecord } from '../lib/router/grants.mjs';
 import { formatPlan } from '../ops/bugbash_format.mjs';
 import { textCols } from '../ops/markdown_view.mjs';
-import { buildBugbashView, initiativeRows, isRunner, planRows, previewText, readBugbashSnapshot, readLive, rowText } from '../ops/bugbash_view.mjs';
+import { applyReviewEdit, buildBugbashView, editsToArgs, initiativeRows, isRunner, planRows, previewText, readBugbashSnapshot, readLive, reviewDetail, reviewRows, reviewState, rowText } from '../ops/bugbash_view.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
+import { ownedProcesses } from './helpers/owned-processes.mjs';
+import { ptyRunFixture } from './helpers/pty-run.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OPS = join(ROOT, 'ops');
@@ -516,14 +518,14 @@ _ops_bugbash`);
   assert.equal(existsSync(calls), false);
   rmSync(join(f.bbState, 'live.lock'), { recursive: true });
 
-  // 2. Approve waiting plan runs orbit bugbash approve <run>
+  // 2. Approve waiting plan falls back cleanly to orbit bugbash approve <run> when fzf is absent
   r = runZsh(`
 ops_fzf() {
   local lines=$(cat)
   if [[ " $* " == *" --prompt run "* ]]; then print -r -- "$lines" | head -n1
   else print -r -- $'approve\\tApprove'; fi
 }
-_ops_bugbash`);
+_ops_bugbash`, { PATH: [dirname(process.execPath), '/usr/bin', '/bin'].join(':') });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(readFileSync(calls, 'utf8'), `${f.main}\nbugbash\napprove\n2026-12-08-static-wait1\n`);
   assert.match(r.stdout, /RESULT:approved 2026-12-08-static-wait1/);
@@ -547,4 +549,427 @@ _ops_bugbash`);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /RESULT:cancelled/);
   assert.equal(existsSync(calls), false);
+});
+
+test('unminted approval.json stays in awaitingApproval badged resume pending mint; review subcommands wrap, sanitize, and confine scratch edits to $TMPDIR', t => {
+  const f = fixture(t);
+  const run = '2026-12-08-static-resumable1';
+  const planObj = samplePlan({ run, crossChecked: true });
+  planObj.findings[0].title = '\x1b[31mRed\x1b[0m title\x07\twith\x1b[2J control bytes and very long words that must wrap cleanly to narrow preview widths';
+  planObj.findings[1] = {
+    ...planObj.findings[1],
+    source: 'open-bf',
+    task: 'T-MXEXISTING01',
+    kind: 'investigation',
+    dedupe: { matches: ['T-MXEXISTING01'], verdict: 'existing-open-bf' },
+  };
+  const dir = join(f.pool, run);
+  mkdirSync(dir, { recursive: true });
+  const planText = formatPlan(planObj);
+  writeFileSync(join(dir, 'PLAN.md'), planText);
+  const inv = { run, openBf: { status: 'read', candidates: [{ id: 'T-MXEXISTING01', title: 'Existing BF' }], excluded: [{ id: 'BF-MXLISTED001', title: 'Listed excluded', status: 'BLOCKED', owner: 'agent', reason: 'BLOCKED: waiting' }], closed: [] } };
+  writeFileSync(join(dir, 'INVENTORY.md'), `# Inventory\n\n\`\`\`json\n${JSON.stringify(inv, null, 2)}\n\`\`\`\n`);
+
+  const appDir = join(f.bbState, 'approve', run);
+  mkdirSync(appDir, { recursive: true });
+  const planSha = sha(Buffer.from(planText));
+  writeFileSync(join(appDir, 'crosscheck.json'), JSON.stringify({ planSha256: planSha, checker: 'codex', replays: { F1: { exit: 1, reading: '\x1b[33mfailed\x1b[0m cleanly' } } }));
+  // Unminted approval.json (no minted.initiative and no EN initiative on disk).
+  writeFileSync(join(appDir, 'approval.json'), JSON.stringify({ run, at: '2026-12-08T02:00:00.000Z', edits: { drop: ['F2'], include: ['F1'], points: { F1: 5 }, policy: { maxAttempts: 2 } }, planSha256: planSha }));
+
+  const before = digest(f.root);
+  const snap = readBugbashSnapshot({ main: f.main, env: f.env });
+  const view = buildBugbashView(snap);
+  assert.equal(view.awaitingApproval.length, 1);
+  assert.equal(view.awaitingApproval[0].resumePending, true);
+  assert.match(planRows(view), /2026-12-08-static-resumable1 .*resume pending mint/);
+  assert.match(plain(previewText(view, { width: 80 })).replace(/\s+/g, ' '), /resume pending mint/);
+
+  const state = reviewState(snap, run);
+  assert.equal(state.resumePending, true);
+  assert.equal(state.planSha256, planSha);
+  assert.deepEqual(state.existingIds.sort(), ['BF-MXLISTED001', 'F2', 'T-MXEXISTING01']);
+  assert.deepEqual(state.editArgs, ['--drop', 'F2', '--include', 'F1', '--points', 'F1=5', '--policy', 'maxAttempts=2']);
+
+  // Pure reviewRows + reviewDetail: ANSI stripped from plan text and wrapped to <= width columns.
+  const rows = reviewRows(snap, run, { drop: [], include: [], points: {}, policy: {} });
+  for (const line of rows.split('\n')) {
+    assert.equal(line.split('\t').length, 2, `each row has id<TAB>label: ${line}`);
+  }
+  assert.doesNotMatch(plain(rows), /[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
+  assert.match(rows, /^__policy__\t/m);
+  assert.match(rows, /^__approve__\t/m);
+
+  for (const width of [30, 55, 80]) {
+    for (const rowId of ['F1', 'F2', 'BF-MXLISTED001', '__policy__', '__approve__']) {
+      const detail = reviewDetail(snap, run, rowId, { width });
+      const cleaned = plain(detail);
+      assert.doesNotMatch(cleaned, /[\x00-\x09\x0b-\x1f\x7f-\x9f]/);
+      assert.doesNotMatch(detail, /\x1b\[31m|\x1b\[2J/, 'untrusted plan ANSI escapes are stripped');
+      for (const line of cleaned.split('\n')) {
+        assert.ok(textCols(line) <= width, `${rowId} width ${width}: ${JSON.stringify(line)}`);
+      }
+    }
+  }
+
+  // Read-only CLI subcommands leave fixture tree digest untouched.
+  for (const args of [
+    ['review-state', '--main', f.main, '--run', run],
+    ['review-rows', '--main', f.main, '--run', run],
+    ['review-detail', 'F1', '--main', f.main, '--run', run, '--width', '40'],
+  ]) {
+    const cliRes = spawnExited(process.execPath, [join(OPS, 'bugbash_view.mjs'), ...args], { env: f.env, encoding: 'utf8' });
+    assert.equal(cliRes.status, 0, cliRes.stderr);
+  }
+  assert.deepEqual(digest(f.root), before, 'read-only review subcommands write nothing');
+
+  // Pure edits + CLI $TMPDIR-only review-edit with failure modes.
+  const tmpScratch = mkdtempSync(join(tmpdir(), 'orbit-review-edits-'));
+  t.after(() => rmSync(tmpScratch, { recursive: true, force: true }));
+  const editsFile = join(tmpScratch, 'edits.json');
+  const cliEnv = { ...f.env, TMPDIR: tmpScratch };
+
+  const editCli = (...args) => spawnExited(process.execPath, [join(OPS, 'bugbash_view.mjs'), 'review-edit', ...args, '--main', f.main, '--run', run, '--edits', editsFile], { env: cliEnv, encoding: 'utf8' });
+  assert.equal(editCli('toggle', 'F1').status, 0); // drops F1 (default included)
+  assert.equal(editCli('can-approve').status, 1, 'nothing to mint once only default-included finding is dropped');
+  assert.equal(editCli('toggle', 'F1').status, 0); // restores F1
+  assert.equal(editCli('points', 'F1', '8').status, 0);
+  assert.equal(editCli('policy', 'ladder', '["opus-high","astra-high"]').status, 0);
+  assert.equal(editCli('policy', 'maxAttempts', '2').status, 0);
+  const argsOut = editCli('args');
+  assert.equal(argsOut.status, 0, argsOut.stderr);
+  assert.deepEqual(argsOut.stdout.trim().split('\n'), ['--points', 'F1=8', '--policy', 'ladder=["opus-high","astra-high"]', '--policy', 'maxAttempts=2']);
+  assert.equal(editCli('points', 'F1', 'default').status, 0);
+  assert.equal(editCli('reset-policy').status, 0);
+  assert.equal(editCli('args').stdout.trim(), '');
+  assert.equal(editCli('can-approve').status, 0);
+
+  // Failure modes: outside-$TMPDIR edits path refused, existing BF points refused, bad policy refused, unknown row refused.
+  const outsideEdits = join(f.main, 'outside-edits.json');
+  const outsideRes = spawnExited(process.execPath, [join(OPS, 'bugbash_view.mjs'), 'review-edit', 'toggle', 'F1', '--main', f.main, '--run', run, '--edits', outsideEdits], { env: cliEnv, encoding: 'utf8' });
+  assert.equal(outsideRes.status, 1);
+  assert.match(outsideRes.stderr, /must stay inside \$TMPDIR/);
+  assert.equal(existsSync(outsideEdits), false);
+
+  const existingPts = editCli('points', 'F2', '3');
+  assert.equal(existingPts.status, 1);
+  assert.match(existingPts.stderr, /existing task/);
+
+  const badPolicyKey = editCli('policy', 'unknownKey', '1');
+  assert.equal(badPolicyKey.status, 1);
+  assert.match(badPolicyKey.stderr, /unknown policy key/);
+
+  const badDetail = spawnExited(process.execPath, [join(OPS, 'bugbash_view.mjs'), 'review-detail', 'NO_SUCH_ROW', '--main', f.main, '--run', run], { env: cliEnv, encoding: 'utf8' });
+  assert.equal(badDetail.status, 1);
+  assert.match(badDetail.stderr, /unknown review row/);
+
+  assert.deepEqual(editsToArgs({ drop: ['F3'], include: ['F2'], points: { F1: 3 }, policy: { ladder: ['opus-high'] } }),
+    ['--drop', 'F3', '--include', 'F2', '--points', 'F1=3', '--policy', 'ladder=["opus-high"]']);
+  assert.throws(() => applyReviewEdit(snap, run, {}, 'points', ['BF-MXLISTED001', '2']), /existing task/);
+});
+
+test('real zsh _ops_bugbash_approve exercises PATH fzf stub review TUI, cross-check, sub-pickers, --plan-sha256, and unminted resume', { skip: NO_ZSH }, t => {
+  const f = fixture(t);
+  const orbitHome = join(f.root, 'orbit-home');
+  const bin = join(f.root, 'fake-bin');
+  const calls = join(f.root, 'orbit-calls');
+  const fzfLog = join(f.root, 'fzf-calls.jsonl');
+  const fzfQueue = join(f.root, 'fzf-queue.json');
+  mkdirSync(join(orbitHome, 'bin'), { recursive: true });
+  mkdirSync(bin, { recursive: true });
+
+  const runUnchecked = '2026-12-08-static-tui1';
+  const uncheckedPlan = samplePlan({ run: runUnchecked, crossChecked: false });
+  uncheckedPlan.findings[1] = {
+    ...uncheckedPlan.findings[1],
+    source: 'open-bf',
+    task: 'T-MXEXISTING01',
+    kind: 'investigation',
+    dedupe: { matches: ['T-MXEXISTING01'], verdict: 'existing-open-bf' },
+  };
+  mkdirSync(join(f.pool, runUnchecked), { recursive: true });
+  writeFileSync(join(f.pool, runUnchecked, 'PLAN.md'), formatPlan(uncheckedPlan));
+
+  // Orbit stub: logs every call; when --cross-check runs, records crosscheck.json + crossCheck fields in PLAN.md.
+  const orbitBin = join(orbitHome, 'bin/orbit');
+  writeFileSync(orbitBin, `#!${process.execPath}
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.ORBIT_CALLS, JSON.stringify({ pwd: process.cwd(), args }) + '\\n');
+if (args[0] === 'bugbash' && args[1] === 'approve' && args.includes('--cross-check')) {
+  const run = args[2];
+  const planFile = path.join(process.env.ORBIT_IDEAS, 'bugbash', run, 'PLAN.md');
+  let text = fs.readFileSync(planFile, 'utf8');
+  text = text.replace(/crossCheck: null/g, 'crossCheck: { provider: codex, verdict: confirm, expectation: supported, citation: docs/CONFIG.md, reason: ok }');
+  fs.writeFileSync(planFile, text);
+  const appDir = path.join(process.env.ORBIT_STATE_DIR, 'bugbash', 'approve', run);
+  fs.mkdirSync(appDir, { recursive: true });
+  const sha = crypto.createHash('sha256').update(text).digest('hex');
+  fs.writeFileSync(path.join(appDir, 'crosscheck.json'), JSON.stringify({ planSha256: sha, checker: 'codex', replays: { F1: { exit: 1, reading: 'failed' } } }));
+}
+`, { mode: 0o755 });
+
+  // Fake PATH fzf executable: records argv + stdin + header, and returns the next scripted response from FZF_QUEUE.
+  writeFileSync(join(bin, 'fzf'), `#!${process.execPath}
+const fs = require('fs');
+const argv = process.argv.slice(2);
+if (argv[0] === '--version') { console.log('0.75.0'); process.exit(0); }
+const stdin = fs.readFileSync(0, 'utf8');
+const queue = JSON.parse(fs.readFileSync(process.env.FZF_QUEUE, 'utf8'));
+const step = queue.shift() ?? { rc: 130, out: '' };
+fs.writeFileSync(process.env.FZF_QUEUE, JSON.stringify(queue));
+fs.appendFileSync(process.env.FZF_LOG, JSON.stringify({ argv, stdin }) + '\\n');
+if (step.out) process.stdout.write(step.out);
+process.exit(step.rc ?? 0);
+`, { mode: 0o755 });
+
+  // Scripted TUI steps:
+  // 1) main _ops_bugbash action -> approve
+  // 2) plan picker -> runUnchecked
+  // 3) review picker -> press p on F2 (existing BF) -> flashes header notice
+  // 4) review picker -> press p on F1 -> points sub-picker -> 5
+  // 5) review picker -> press e -> policy field picker -> maxAttempts -> input -> 9 (invalid!) -> flashes header notice
+  // 6) review picker -> press ctrl-y -> can-approve fails (maxAttempts=9 > ladder.length) -> flashes error notice
+  // 7) review picker -> press e -> policy field picker -> maxAttempts -> input -> 1
+  // 8) review picker -> press ctrl-y -> approves with --plan-sha256 + --points F1=5 --policy maxAttempts=1!
+  writeFileSync(fzfQueue, JSON.stringify([
+    { rc: 0, out: 'approve\tApprove a waiting plan\n' },
+    { rc: 0, out: `${runUnchecked}\t${runUnchecked}\n` },
+    { rc: 0, out: 'p\nF2\tF2\n' },
+    { rc: 0, out: 'p\nF1\tF1\n' },
+    { rc: 0, out: '5\t5 points\n' },
+    { rc: 0, out: 'e\n__policy__\tPolicy\n' },
+    { rc: 0, out: 'maxAttempts\tmaxAttempts\n' },
+    { rc: 0, out: '9\n' },
+    { rc: 0, out: 'ctrl-y\n__approve__\tApprove\n' },
+    { rc: 0, out: 'e\n__policy__\tPolicy\n' },
+    { rc: 0, out: 'maxAttempts\tmaxAttempts\n' },
+    { rc: 0, out: '1\n' },
+    { rc: 0, out: 'ctrl-y\n__approve__\tApprove\n' },
+  ]));
+
+  const tuiEnv = {
+    ...f.env,
+    PATH: [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(':'),
+    OPS_DIR: OPS,
+    ORBIT_HOME: orbitHome,
+    ORBIT_CALLS: calls,
+    FZF_LOG: fzfLog,
+    FZF_QUEUE: fzfQueue,
+  };
+  const r = spawnExited('zsh', ['-f', '-c', `
+source "$OPS_DIR/fzf_style.sh"
+source "$OPS_DIR/bugbash.zsh"
+_ops_run() { shift; "$@"; }
+ops_result() { print -r -- "RESULT:$*"; }
+_ops_bugbash`], { env: tuiEnv, encoding: 'utf8' });
+  assert.equal(r.status, 0, `${r.stderr}\n${r.stdout}`);
+  assert.match(r.stdout, new RegExp(`RESULT:approved ${runUnchecked}`));
+
+  const orbitCalls = readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(orbitCalls.length, 2);
+  assert.deepEqual(orbitCalls[0].args, ['bugbash', 'approve', runUnchecked, '--cross-check']);
+  const postCrossSha = sha(readFileSync(join(f.pool, runUnchecked, 'PLAN.md')));
+  assert.deepEqual(orbitCalls[1].args, [
+    'bugbash', 'approve', runUnchecked, '--approve', '--plan-sha256', postCrossSha,
+    '--points', 'F1=5', '--policy', 'maxAttempts=1',
+  ]);
+
+  const fzfCalls = readFileSync(fzfLog, 'utf8').trim().split('\n').map(JSON.parse);
+  const reviewCalls = fzfCalls.filter(c => c.argv.includes(`--border-label= bugbash approve · ${runUnchecked} `));
+  assert.equal(reviewCalls.length, 6);
+  const firstReview = reviewCalls[0];
+  assert.ok(firstReview.argv.includes('--no-input'));
+  assert.ok(firstReview.argv.some(a => a.startsWith('--preview-window=right,62%,nowrap,')));
+  assert.ok(firstReview.argv.includes('--track') && firstReview.argv.includes('--id-nth=1'));
+  assert.ok(firstReview.argv.some(a => a.startsWith('--bind=space:execute-silent(') && a.includes('</dev/null)+reload-sync(') && a.includes('+refresh-preview')));
+  assert.match(firstReview.stdin, /^F1\t/m);
+  assert.match(firstReview.stdin, /^__policy__\t/m);
+  assert.match(firstReview.stdin, /^__approve__\t/m);
+  assert.ok(reviewCalls[1].argv.some(a => a.startsWith('--header=') && a.includes('existing BF task')), 'p on existing BF flashes header notice');
+  assert.ok(reviewCalls[4].argv.some(a => a.startsWith('--header=') && a.includes('policy.maxAttempts')), 'invalid ctrl-y flashes error header notice');
+
+  // Unminted approval resume path: skips review picker and resumes directly with recorded edits.
+  const runResume = '2026-12-08-static-resume2';
+  const resPlan = samplePlan({ run: runResume, crossChecked: true });
+  mkdirSync(join(f.pool, runResume), { recursive: true });
+  const resText = formatPlan(resPlan);
+  writeFileSync(join(f.pool, runResume, 'PLAN.md'), resText);
+  const resAppDir = join(f.bbState, 'approve', runResume);
+  mkdirSync(resAppDir, { recursive: true });
+  writeFileSync(join(resAppDir, 'crosscheck.json'), JSON.stringify({ planSha256: sha(Buffer.from(resText)), checker: 'codex', replays: { F1: { exit: 1, reading: 'failed' } } }));
+  writeFileSync(join(resAppDir, 'approval.json'), JSON.stringify({
+    run: runResume, at: '2026-12-08T03:00:00.000Z',
+    edits: { drop: ['F2'], include: ['F1'], points: { F1: 3 }, policy: { maxAttempts: 2 } },
+    planSha256: sha(Buffer.from(resText)),
+  }));
+  writeFileSync(calls, '');
+  writeFileSync(fzfLog, '');
+  writeFileSync(fzfQueue, JSON.stringify([
+    { rc: 0, out: 'approve\tApprove a waiting plan\n' },
+    { rc: 0, out: `${runResume}\t${runResume}\n` },
+  ]));
+  const resOut = spawnExited('zsh', ['-f', '-c', `
+source "$OPS_DIR/fzf_style.sh"
+source "$OPS_DIR/bugbash.zsh"
+_ops_run() { shift; "$@"; }
+ops_result() { print -r -- "RESULT:$*"; }
+_ops_bugbash`], { env: tuiEnv, encoding: 'utf8' });
+  assert.equal(resOut.status, 0, `${resOut.stderr}\n${resOut.stdout}`);
+  assert.match(resOut.stdout, new RegExp(`RESULT:approved ${runResume}`));
+  const resumeOrbit = readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(resumeOrbit.map(c => c.args), [[
+    'bugbash', 'approve', runResume, '--approve',
+    '--drop', 'F2', '--include', 'F1', '--points', 'F1=3', '--policy', 'maxAttempts=2',
+  ]]);
+  const resumeFzf = readFileSync(fzfLog, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(resumeFzf.length, 2, 'only action and plan pickers opened; review picker skipped on resume');
+});
+
+test('AC1: _ops_tty_sane heals corrupted termios across ops() loops while preserving caller control chars, and leaves piped non-TTY sessions untouched', { skip: NO_ZSH }, t => {
+  const f = fixture(t);
+  const pty = ptyRunFixture(mkdtempSync(join(tmpdir(), 'ops-tty-sane-')));
+  t.after(() => pty.cleanup());
+  const owned = ownedProcesses(t, f.root);
+  const stubs = join(f.root, 'tty-stubs.zsh');
+  const orbitHome = join(f.root, 'tty-orbit-home');
+  const binDir = join(f.root, 'tty-bin');
+  mkdirSync(join(orbitHome, 'bin'), { recursive: true });
+  mkdirSync(binDir, { recursive: true });
+  const ttyRun = '2026-12-08-static-tty1';
+  f.putPlan(ttyRun, { crossChecked: true });
+  const ttyStepFile = join(f.root, 'tty-step');
+  writeFileSync(ttyStepFile, '0');
+
+  // Fake orbit binary checks tty inside real _ops_bugbash_approve fallback and corrupts tty on exit.
+  writeFileSync(join(orbitHome, 'bin/orbit'), `#!/bin/sh
+echo "ORBIT_TTY=$(stty -a </dev/tty | tr '\\n' ' ')"
+stty werase ^X -icrnl -isig -opost -onlcr -icanon -echo </dev/tty
+`, { mode: 0o755 });
+
+  // Fake fzf binary used by real ops_fzf inside _ops_menu_step (without fzf on PATH inside _ops_bugbash_approve -> or via stubs).
+  writeFileSync(join(binDir, 'fzf'), `#!${process.execPath}
+const fs = require('fs');
+const argv = process.argv.slice(2);
+if (argv[0] === '--version') { console.log('0.75.0'); process.exit(0); }
+const step = Number(fs.readFileSync(process.env.TTY_STEP_FILE, 'utf8').trim()) + 1;
+fs.writeFileSync(process.env.TTY_STEP_FILE, String(step));
+if (step === 1) process.stdout.write('__pull__\\n');
+else if (step === 2) process.stdout.write('__bugbash__\\n');
+else process.stdout.write('__terminal__\\n');
+`, { mode: 0o755 });
+
+  writeFileSync(stubs, `
+ORBIT_HOME=${JSON.stringify(orbitHome)}
+_orbit_here() { return 0; }
+_ops_cache_start() { _OPS_CACHE=$(mktemp -d); : > "$_OPS_CACHE/header"; : > "$_OPS_CACHE/menu.on"; : > "$_OPS_CACHE/unavailable"; : > "$_OPS_CACHE/pretype.tsv"; }
+_ops_cache_stop() { rm -rf "$_OPS_CACHE"; }
+_ops_toast() { :; }
+_ops_menu_bindings() { :; }
+_ops_list_width() { echo 80; }
+_ops_pull() {
+  print -r -- "PULL_TTY=$(stty -a </dev/tty | tr '\\n' ' ')"
+  stty werase ^X -icrnl -isig -opost -onlcr -icanon -echo </dev/tty
+}
+_ops_bugbash() {
+  # Simulate an earlier un-isolated producer corrupting /dev/tty right before _ops_bugbash_approve runs.
+  stty werase ^X -icrnl -isig -opost -onlcr -icanon -echo </dev/tty
+  PATH="${dirname(process.execPath)}:/usr/bin:/bin" _ops_bugbash_approve ${ttyRun}
+  stty werase ^X -icrnl -isig -opost -onlcr -icanon -echo </dev/tty
+}
+`);
+
+  // 1. Real PTY test: start with corrupted flags AND custom erase=^H werase=^W; run real ops() across _ops_menu_step, _ops_run, _ops_bugbash_approve, and _ops_terminal; assert termios AFTER child exit.
+  const ptyPy = `
+import json, os, select, sys, termios, time
+sys.path.insert(0, ${JSON.stringify(resolve('tests/helpers'))})
+from open_view_processes import fork
+script = sys.argv[1]
+pid, fd = fork()
+if pid == 0:
+    os.execvp('zsh', ['zsh', '-f', '-c', script])
+out, deadline = b'', time.monotonic() + 20
+while time.monotonic() < deadline:
+    if select.select([fd], [], [], 0.05)[0]:
+        try: d = os.read(fd, 65536)
+        except OSError: d = b''
+        if not d: break
+        out += d
+    done, st = os.waitpid(pid, os.WNOHANG)
+    if done == pid:
+        while select.select([fd], [], [], 0.05)[0]:
+            try: d = os.read(fd, 65536)
+            except OSError: d = b''
+            if not d: break
+            out += d
+        break
+else:
+    os.killpg(pid, 9); os.waitpid(pid, 0); os.close(fd)
+    raise SystemExit('PTY deadline exceeded')
+attrs = termios.tcgetattr(fd)
+os.close(fd)
+sys.stdout.write(json.dumps({
+    'exit': os.waitstatus_to_exitcode(st),
+    'out': out.decode('utf-8', 'replace'),
+    'icrnl': bool(attrs[0] & termios.ICRNL),
+    'opost': bool(attrs[1] & termios.OPOST),
+    'onlcr': bool(attrs[1] & termios.ONLCR),
+    'isig': bool(attrs[3] & termios.ISIG),
+    'icanon': bool(attrs[3] & termios.ICANON),
+    'echo': bool(attrs[3] & termios.ECHO),
+    'erase': ord(attrs[6][termios.VERASE]),
+    'werase': ord(attrs[6][termios.VWERASE]),
+}))
+`;
+
+  const zshScript = `
+stty erase ^H werase ^W -icrnl -isig -opost -onlcr -icanon -echo
+source ${JSON.stringify(join(OPS, 'agents.zsh'))}
+ops
+`;
+  const ptyRes = spawnExited('python3', ['-c', ptyPy, zshScript], {
+    cwd: f.main,
+    env: pty.env({
+      ...f.env,
+      PATH: [binDir, dirname(process.execPath), '/usr/bin', '/bin'].join(':'),
+      OPS_DIR: OPS,
+      ORBIT_HOME: orbitHome,
+      OPS_TEST_STUBS: stubs,
+      TTY_STEP_FILE: ttyStepFile,
+      TERM: 'xterm-256color',
+    }),
+    encoding: 'utf8',
+    timeout: 25_000,
+  });
+  assert.equal(ptyRes.status, 0, `${ptyRes.stderr}\n${ptyRes.stdout}`);
+  const after = JSON.parse(ptyRes.stdout);
+  assert.equal(after.exit, 0);
+  assert.equal(after.icrnl, true);
+  assert.equal(after.opost, true);
+  assert.equal(after.onlcr, true);
+  assert.equal(after.isig, true);
+  assert.equal(after.icanon, true);
+  assert.equal(after.echo, true);
+  assert.equal(after.erase, 8, 'caller erase (^H) survived _OPS_TTY_BASE');
+  assert.equal(after.werase, 23, 'caller werase (^W) survived _OPS_TTY_BASE');
+  assert.match(after.out, /PULL_TTY=.*icanon.*isig.*echo.*icrnl.*opost/);
+  assert.match(after.out, /ORBIT_TTY=.*icanon.*isig.*echo.*icrnl.*opost/);
+
+  // 2. Piped non-TTY no-op test (WITHOUT setsid): a piped child calling _ops_tty_sane must never mutate parent controlling terminal.
+  const pipedScript = `
+stty -icrnl -isig -opost </dev/tty
+zsh -f -c 'source ${JSON.stringify(join(OPS, 'agents.zsh'))}; _ops_tty_sane' </dev/null | cat
+`;
+  const pipedRes = spawnExited('python3', ['-c', ptyPy, pipedScript], {
+    cwd: f.main, env: pty.env({ ...f.env, OPS_DIR: OPS, TERM: 'xterm-256color' }), encoding: 'utf8', timeout: 25_000,
+  });
+  assert.equal(pipedRes.status, 0, `${pipedRes.stderr}\n${pipedRes.stdout}`);
+  const pipedAfter = JSON.parse(pipedRes.stdout);
+  assert.equal(pipedAfter.exit, 0);
+  assert.equal(pipedAfter.icrnl, false, 'piped _ops_tty_sane did not touch parent controlling terminal icrnl');
+  assert.equal(pipedAfter.isig, false, 'piped _ops_tty_sane did not touch parent controlling terminal isig');
+  assert.equal(pipedAfter.opost, false, 'piped _ops_tty_sane did not touch parent controlling terminal opost');
+  void owned;
 });

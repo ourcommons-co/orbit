@@ -152,7 +152,16 @@ export function bugbashExtras(p, { tests = [], updates = [] } = {}) {
   const checkedUpdates = updates.map(u => {
     if (!isPlainObject(u)) throw new Error('bugbash extras: an update must be an object');
     const id = String(u.id ?? '');
-    if (!TASK_ID.test(id) || prefixOf(id) !== 'BF') throw new Error(`bugbash extras: ${id || 'an update'} is not a BF task id`);
+    const file = `${backlogDir}/${id.toLowerCase()}.md`;
+    let isBf = TASK_ID.test(id) && prefixOf(id) === 'BF';
+    if (!isBf && TASK_ID.test(id)) {
+      const onMain = containedPath(p.main, file);
+      if (existsSync(onMain) && statSync(onMain).isFile()) {
+        const { fm } = parseTask(readFileSync(onMain, 'utf8'));
+        isBf = fm?.id === id && fm?.type === 'BF';
+      }
+    }
+    if (!isBf) throw new Error(`bugbash extras: ${id || 'an update'} is not a BF task id`);
     const badKey = Object.keys(u).find(k => !UPDATE_KEYS.has(k));
     if (badKey) throw new Error(`bugbash extras: unexpected field ${badKey} in update of ${id}`);
     if (typeof u.append !== 'string' || !u.append.trim()) throw new Error(`bugbash extras: the update of ${id} appends nothing`);
@@ -166,7 +175,6 @@ export function bugbashExtras(p, { tests = [], updates = [] } = {}) {
       if (errs.length) throw new Error(errs[0]);
     }
     const criterion = u.criterion === undefined ? null : validateUpdateCriterion(id, u.criterion, checkedTests);
-    const file = `${backlogDir}/${id.toLowerCase()}.md`;
     once(file);
     return { id, file, append: u.append, ...(criterion ? { criterion } : {}), ...(u.suite ? { suite: u.suite } : {}), ...(u.spec !== undefined ? { spec: u.spec } : {}) };
   });
@@ -409,7 +417,16 @@ function confine(record, git) {
     // The test root and the backlog folder as Git names them, so a link in the worktree cannot move a file across.
     const root = `${gitPath(cwd, record.extras.dir)}/`, backlog = `${gitPath(cwd, record.extras.backlog)}/`;
     if (tests.some(f => !f.startsWith(root) || f.startsWith(backlog))) throw new Error(`bugbash approve writes pending tests only under ${record.extras.dir}`);
-    if (updates.some(f => !f.startsWith(backlog) || !/^bf-[0-9a-z]{12}\.md$/.test(basename(f)))) throw new Error('bugbash approve updates only backlog/bf-*.md task files');
+    if (updates.some(f => {
+      if (!f.startsWith(backlog) || f.slice(backlog.length).includes('/')) return true;
+      const base = basename(f);
+      if (!/^(?:bf|t)-[0-9a-z]{8,16}\.md$/.test(base)) return true;
+      if (base.startsWith('t-')) {
+        const { fm } = parseTask(readFileSync(containedPath(cwd, f), 'utf8'));
+        return fm?.type !== 'BF';
+      }
+      return false;
+    })) throw new Error('bugbash approve updates only open BF task files in the backlog folder');
   }
   for (const file of [...files, ...tests]) {
     if (git(cwd, 'ls-tree', fork, '--', file)) throw new Error(files.includes(file) ? 'mint cannot overwrite an existing task' : `bugbash approve cannot overwrite the existing file ${file}`);
