@@ -16,6 +16,7 @@ import { ownedProcesses } from './helpers/owned-processes.mjs';
 import { parseTask } from '../ops/backlog_cli.mjs';
 import { parsePlan } from '../ops/bugbash_format.mjs';
 import { pendingTest } from '../ops/bugbash_approve.mjs';
+import { appendTaskFrontMatter } from '../ops/mint_land.mjs';
 
 const orbit = resolve('bin/orbit');
 const BACKLOG_CLI = resolve('ops/backlog_cli.mjs');
@@ -399,6 +400,9 @@ The earlier report of ${EXISTING}.
       { kind: 'path', ref: 'app.mjs', ac: ['AC1'] },
       { kind: 'path', ref: pendingPath, ac: ['AC3'] },
     ]);
+    // the fix un-marks the pending test: it is in the write set, or checkScopeEscape refuses the fix
+    assert.deepEqual(now.fm.spec.effects.writes, ['app.mjs', pendingPath]);
+    assert.equal(now.fm.spec.consequence, 'low');
     ok(spawnExited(process.execPath, [BACKLOG_CLI, 'lint'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
     ok(spawnExited(process.execPath, [BACKLOG_CLI, 'ready', EXISTING], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
     const pol = bugbashPolicy(clone, EXISTING);
@@ -451,6 +455,68 @@ An ops-view BF.
     ok(spawnExited(process.execPath, [BACKLOG_CLI, 'ready', EXISTING], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
     assert.equal(bugbashPolicy(clone, EXISTING)?.policy?.reproducer, pendingPath);
   });
+});
+
+test('a re-triaged BF with a complete block or single-line flow spec gets the pending test in its writes', () => {
+  const pending = `tests/bugbash/${RUN}-f2.test.mjs`;
+  const update = (spec) => ({
+    id: EXISTING, file: `backlog/${EXISTING.toLowerCase()}.md`, append: '## Bugbash',
+    criterion: { covers: 'regression-test', text: 'Repro passes', check: { command: `node --test ${pending} && ! grep -q bugbash-pending ${pending}`, expected_exit: 0 } },
+    ...(spec ? { spec } : {}),
+  });
+  const task = (specLines) => `---
+id: ${EXISTING}
+title: "Defect ${EXISTING}"
+type: BF
+status: TODO
+owner: agent
+stream: implement
+kind: bugfix
+points: 2
+depends_on: []
+blocked_reason: null
+created: 2026-12-01
+acceptance_criteria:
+  - id: AC1
+    covers: regression-test
+    text: Earlier check
+    check: { command: node --test app.test.mjs, expected_exit: 0 }
+  - id: AC2
+    covers: suite-green
+    text: Suite passes
+    check: { command: node --test, expected_exit: 0 }
+${specLines}
+---
+
+The earlier report.
+`;
+  const specOf = (text) => parseTask(text).fm.spec;
+
+  // a complete block spec: the pending test joins writes and outputs; nothing on a High-tier glob, consequence stays
+  const block = specOf(appendTaskFrontMatter(task('spec:\n  outputs:\n    - { kind: path, ref: app.mjs, ac: [AC1] }\n  effects:\n    writes: [app.mjs]\n  consequence: low\n  complexity: ordinary'), update(), [], null));
+  assert.deepEqual(block.effects.writes, ['app.mjs', pending]);
+  assert.deepEqual(block.outputs, [{ kind: 'path', ref: 'app.mjs', ac: ['AC1'] }, { kind: 'path', ref: pending, ac: ['AC3'] }]);
+  assert.equal(block.consequence, 'low');
+
+  // a single-line flow spec, with the finding's own narrow target on a High-tier glob: merged in order and promoted
+  const flow = 'spec: { outputs: [{ kind: path, ref: app.mjs, ac: [AC1] }], effects: { writes: [app.mjs], changes: [cli-surface] }, consequence: low, complexity: ordinary }';
+  const flowed = specOf(appendTaskFrontMatter(task(flow), update({ effects: { writes: ['lib/router/seat.mjs', 'app.mjs'] } }), [], null));
+  assert.deepEqual(flowed.effects, { writes: ['app.mjs', 'lib/router/seat.mjs', pending], changes: ['cli-surface'] });
+  assert.deepEqual(flowed.outputs.at(-1), { kind: 'path', ref: pending, ac: ['AC3'] });
+  assert.equal(flowed.consequence, 'high');
+  assert.equal(flowed.complexity, 'ordinary');
+
+  // a finding that declares high consequence promotes it; a write glob already covering the pending test adds nothing
+  const declared = specOf(appendTaskFrontMatter(task('spec:\n  effects:\n    writes: [app.mjs, tests/bugbash/**]\n  consequence: low\n  complexity: ordinary'), update({ consequence: 'high' }), [], null));
+  assert.deepEqual(declared.effects.writes, ['app.mjs', 'tests/bugbash/**']);
+  assert.equal(declared.consequence, 'high');
+
+  // failure mode: a merge past MAX_WRITE_PATHS is refused, never written
+  const twelve = Array.from({ length: 12 }, (_, i) => `src/f${i}.mjs`).join(', ');
+  assert.throws(() => appendTaskFrontMatter(task(`spec:\n  effects:\n    writes: [${twelve}]\n  consequence: low\n  complexity: ordinary`), update(), [], null),
+    /spec\.effects\.writes would have 13 paths, above 12/);
+  // failure mode: a multi-line flow spec still cannot be edited safely
+  assert.throws(() => appendTaskFrontMatter(task('spec: { effects: { writes: [app.mjs] },\n  consequence: low, complexity: ordinary }'), update(), [], null), /cannot edit safely/);
 });
 
 test('a pending reproducer fails only once un-marked', t => {

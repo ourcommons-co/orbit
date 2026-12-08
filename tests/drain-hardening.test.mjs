@@ -89,6 +89,26 @@ test('all 8 zero-LLM well-scoped predicates pass on a clean task and reject each
   assert.equal(matchesGlob('lib/router/**', 'lib/router/budget.mjs'), true);
 });
 
+test('a pending-test-only bugbash write set runs alone, under any bugbash.pendingTest.dir', () => {
+  const pendingAc = (test) => ({ id: 'AC1', covers: 'regression-test', text: 'repro', check: { command: `node --test ${test} && ! grep -q bugbash-pending ${test}`, expected_exit: 0 } });
+  const bugfix = (test) => baseTask({ id: 'BF-PENDING00001', kind: 'bugfix', acceptance_criteria: [pendingAc(test)],
+    spec: { ...baseTask().spec, outputs: [{ kind: 'path', ref: test, ac: ['AC1'] }], effects: { writes: [test] } } });
+  for (const test of ['tests/bugbash/run-f1.test.mjs', 'qa/pending/run-f1.test.mjs']) {
+    // its target files are unknown, so any live worker, with or without write metadata, may collide with it
+    assert.ok(checkWellScoped(bugfix(test)).ok, test);
+    const busy = checkWellScoped(bugfix(test), { liveWrites: [{ task: 'T-LIVE1', writes: ['lib/other.mjs'] }], liveCount: 1 });
+    assert.ok(busy.reasons.some((r) => r.code === 'write_overlap' && /pending reproducer only/.test(r.detail)), `${test}: ${JSON.stringify(busy.reasons)}`);
+    assert.ok(checkWellScoped(bugfix(test), { liveCount: 1 }).reasons.some((r) => r.code === 'write_overlap'), test);
+    // a live pending-only worker holds back a task whose writes are disjoint from its declared ones
+    const behind = checkWellScoped(baseTask(), { liveWrites: [{ task: 'BF-PENDING00001', writes: [test], acceptance_criteria: [pendingAc(test)] }], liveCount: 1 });
+    assert.ok(behind.reasons.some((r) => r.code === 'write_overlap' && /BF-PENDING00001/.test(r.detail)), `${test}: ${JSON.stringify(behind.reasons)}`);
+  }
+  // a bugfix that names its target alongside the pending test runs beside disjoint workers as before
+  const named = baseTask({ acceptance_criteria: [pendingAc('tests/bugbash/run-f1.test.mjs')],
+    spec: { ...baseTask().spec, effects: { writes: ['lib/admission.mjs', 'tests/bugbash/run-f1.test.mjs'] } } });
+  assert.ok(checkWellScoped(named, { liveWrites: [{ task: 'T-LIVE1', writes: ['lib/other.mjs'] }], liveCount: 1 }).ok);
+});
+
 test('all 5 deterministic mid-run tripwires trigger accurately and stay silent on healthy runs', () => {
   const healthy = evaluateTripwires({
     failureSignatures: ['err-a', 'err-b'], churnLines: 120, churnEdits: 2, newPassingAssertions: 3,
