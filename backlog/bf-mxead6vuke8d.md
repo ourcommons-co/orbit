@@ -2,7 +2,7 @@
 id: BF-MXEAD6VUKE8D
 title: Pre-approve sandboxed Bash in einsteinLaunch so Claude dontAsk bugbash hunts can write reproducers
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "einsteinLaunch in ops/einstein.mjs includes 'Bash' in allow alongside Write(/<runDir>/**) for Claude --permission-mode dontAsk launches (where sandbox.enabled, failIfUnavailable, and allowUnsandboxedCommands: false confine every Bash call inside Seatbelt), and tests/einstein.test.mjs verifies both that settings.permissions.allow includes 'Bash' while keeping yolo: false free of '--dangerously-skip-permissions' and (where NO_CLAUDE_SANDBOX is false, via claudeToolCall with permissionMode: 'dontAsk', settingSources: 'user', and userSettings { permissions: { defaultMode: 'auto' } }) that real Claude writes a .test.mjs reproducer into <runDir>/reproducers/ with zero permission denials while Seatbelt still blocks writes to the repository checkout."
     check:
@@ -57,6 +58,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { harness: antigravity, session: 394a193d-3e99-43a1-b4bc-a131537fa4a3 }
 ---
 
 Operator decision (2026-12-08): Mint a 1-point BF allowing sandboxed Bash in einsteinLaunch so Claude bugbash hunts running under --permission-mode dontAsk can write executable .test.mjs reproducers into <runDir>/reproducers/. Why: Orbit's debut dogfood bugbash hunt (2026-12-08-static-records-08c0ce41) hit 8 Claude dontAsk permission_denials whenever the hunter tried to write .test.mjs reproducers via shell heredocs under user settings permissions.defaultMode: auto, forcing all 11 findings to degrade to kind: investigation without reproducers. Alternatives: switch bugbash hunts to --dangerously-skip-permissions (rejected: breaks BF-MW3DJJAYOZQ9's Edit/Write link-swap permission guard on open folders); open Write/Edit tools directly on reproducers/ (rejected: Write/Edit run outside Seatbelt and editAllowed intentionally restricts them to top-level Markdown files).
