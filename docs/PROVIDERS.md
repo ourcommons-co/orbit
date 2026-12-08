@@ -146,8 +146,8 @@ const result = await readNativeSessionEvidence({ provider: 'codex', nativeId: th
 |---|---|---|
 | Claude | Claude configuration home. For a child, pass its agent ID as `nativeId` and its parent's UUID as `parentId`. | Searches the home's project folders for a unique UUID transcript or `<parentId>/subagents/agent-<nativeId>.jsonl`. User or assistant records must confirm the session and cwd. A child record must also name the agent. The parent transcript identifies a root. |
 | Codex | One Codex home, primary or worker. | A unique matching rollout under `sessions/` must start with `session_meta` naming the exact thread and cwd. A parent thread ID or subagent source identifies a child. Both parent fields must agree when present. A CLI, exec or VS Code source identifies a root. Other sources leave lineage unknown. |
-| Mirror | Path of the native CLI database, typically `~/.mirror/cli.db`. Supply `recordFile` (the Orbit launch record) and `hostedProvider` (`reflection` or `openrouter`). | Checks the launch's harness, host, conversation, worktree and model against the selected scope. The native conversation's message rows must agree on the launch cwd and model. The CLI store supplies no qualified parent link. |
-| Antigravity | Selected worker home. Supply `runDir`, the headless dispatch directory containing `run.json` and `events.jsonl`. | Verifies the launch provider, worktree and routed worker home, then reads the stream's conversation ID. A populated run session and the stream's reported IDs and init cwd must agree. The stream can verify identity while the run session is still pending. Lineage is unknown. |
+| Mirror | Path of the native CLI database, typically `~/.mirror/cli.db`. For an Orbit launch, supply `recordFile` (the launch record) and `hostedProvider` (`reflection` or `openrouter`). For a receiptless, hand-started conversation, omit `recordFile`; `hostedProvider` is then optional. | With a record, checks the launch's harness, host, conversation, worktree and model against the selected scope. With or without one, the native conversation's message rows must agree on one cwd (the requested one) and name a model, and with a record that model must be the launch's. The CLI store supplies no qualified parent link. |
+| Antigravity | Selected worker home. Supply `runDir`, the headless dispatch directory containing `run.json` and `events.jsonl`. | Verifies the launch provider, worktree and routed worker home, then reads the stream's conversation ID. A populated run session and the stream's reported IDs and init cwd must agree. The stream can verify identity while the run session is still pending. Lineage is unknown. Without `runDir`, or with a `runDir` that lacks `run.json` or `events.jsonl`, the result is `unsupported-evidence`: Antigravity keeps no local conversation store Orbit can read. |
 
 On success, `ok: true` comes with `provider`, `nativeId`, the canonical `store` path, `cwd`, the
 `sources` paths, `lineage` (`root`, `child` or `unknown`) and `parentId` (null when unavailable).
@@ -155,7 +155,8 @@ Mirror also returns `hostedProvider`. Keep the provider and store with the nativ
 UUID with a Claude agent ID. These records can identify a conversation after it exits.
 
 An unresolved result has the shape `{ ok: false, reason }`. An unsupported provider, invalid ID or
-incomplete scope yields `unsupported-provider`, `invalid-id` or `invalid-scope`. Missing records or
+incomplete scope yields `unsupported-provider`, `invalid-id` or `invalid-scope`; Antigravity without stream/run
+evidence yields `unsupported-evidence`. Missing records or
 identity fields that have yet to arrive can yield `missing-evidence`. Unreadable or malformed files
 yield `unreadable-evidence` or `malformed-evidence`. Conflicting metadata yields `record-mismatch`,
 a source outside the selected store yields `scope-mismatch`, and multiple candidate records yield
@@ -230,6 +231,7 @@ native ID binds a new name.
 | `orbit session list [--all] [--status <state>] [--project <dir> \| --state <dir>] [--json]` | List active (`bound`, `pending`, `conflict`) project sessions. Pass `--all` or inspect `settled` in `--json` to see `superseded` and `withdrawn` reservations whose names stay reserved. |
 | `orbit session show <name> [--project <dir> \| --state <dir>] [--json]` | Exact lookup of one bare spoken name in the selected project, returning provider, store, native key, optional parent/task, workspace and live evidence verification. |
 | `orbit session self [--project <dir> \| --state <dir>] [--json]` | Identify the calling session from positive caller evidence only: a Claude ancestor PID session record, `CODEX_THREAD_ID`, a workspace-matched `ORBIT_DISPATCH_RUN` (`run.json`), a workspace-matched `ORBIT_MIRROR_RECORD`, BATCH `CHAIN_*` variables, or a workspace-matched pending `ORBIT_SESSION_LAUNCH_REF`. |
+| `orbit session register [--provider <p> --native-id <id> [--cwd <dir>] [--store <path>] [--run-dir <dir>] [--host <h>]] [--json]` | Name a hand-started conversation from the caller's own evidence or an explicit, verified native ID ([Registering a hand-started conversation](#registering-a-hand-started-conversation)). |
 
 `orbit session self` refuses to identify a caller from `cwd` alone (`missing`, `no-caller-evidence`,
 exit `1`). A bare `ORBIT_SESSION_LAUNCH_REF` without corroborating provider evidence can report its
@@ -239,6 +241,65 @@ Disagreeing caller signals or contradicting native records report `conflict` (ex
 Exit codes: `0` for `list` and resolved `bound`, `pending`, `superseded` or `withdrawn` lookups;
 `1` for `missing` or `conflict`; `2` for invalid arguments or malformed names, an unadopted
 repository, or a symlinked/corrupt binding store.
+
+## Interactive launches and hand-started sessions
+
+A session launched through Orbit is named before it starts; a session started by hand is named only when it asks,
+with `orbit session register` (operator decision Q3, 2026-12-07: hand-started sessions are never published on
+directory entry). Both use the binding index above.
+
+### Which launches show a spoken name
+
+| Launch | When the name appears | How it binds |
+|---|---|---|
+| `claude` through Orbit's wrapper, fresh, in the foreground | The launch prints `session: quiet-fern (pending ...)`; the native display name becomes `quiet-fern` (followed by a `T-` task label when there is one) unless the operator passed `-n`/`--name`, which is kept as given; the `session-name` SessionStart hook shows `SESSION NAME: quiet-fern` in the session's own context. | The wrapper reserves the name and gives the launch its UUID up front (`--session-id`, or the router's when routed), and hands the session `ORBIT_SESSION_LAUNCH_REF`. The hook joins its `session_id`; at exit the wrapper runs `orbit session finish`, which binds once the transcript has a turn, so a launch whose hooks never ran still binds. |
+| `claude --bg` task dispatch | `ops/dispatch_bg.mjs` prints `dispatch-bg: session quiet-fern (...)`; the dispatch's own `-n` display name is kept. | Claude's daemon may predate the launching shell and lack its environment, so no launch reference reaches the session. The name binds to the conversation in the job this launch printed, and only that job (`--session-launch-ref` on the launch record, re-checked by the job observer). |
+| `codex` through Orbit's wrapper, fresh | Codex's own SessionStart hook (`codex/hooks/session-start.mjs`) shows `SESSION NAME: ...`. | The hook joins its `session_id` (the thread); the wrapper binds at exit once the rollout exists. Without a hook, the wrapper withdraws the unused name at exit. |
+| `agy` through Orbit's wrapper, fresh | The Antigravity SessionStart hook shows the name as pending. | The hook joins its `conversationId`, but an interactive conversation has no local stream Orbit can verify, so the name stays `pending` with `unsupported-evidence`. |
+| Beam (Mirror) tab (`task mirror-tab`, BACKLOG) | Mirror runs no Orbit hook, so the name is the first line of the exec brief and is printed when the turn ends. | `mirror_dispatch.mjs prepare` reserves the name on the launch record (`sessionName`, `sessionLaunchRef`); `run` binds the conversation Mirror prints, verified against Mirror's native store. |
+| Resume (`claude -r`, `codex resume`, Mirror reopen) | The startup hook shows the existing name. | No reservation: a verified resume keeps its name. A `/clear` that allocates a new UUID under the same launch is a new conversation and gets a new name; the old one keeps its own. |
+| Started by hand | Nothing, until `orbit session register`. | Explicit registration, below. |
+
+Each launch clears an inherited `ORBIT_SESSION_LAUNCH_REF` and `ORBIT_SESSION_NAME` before it sets its own, so a
+session started from inside another never claims its parent's name. Outside an adopted project, or with
+`ORBIT_NO_SESSION_NAME=1`, the launch goes ahead unnamed (and without the added `--session-id` and `-n`). `orbit session reserve` and `orbit session finish` are the launchers' plumbing.
+
+### Registering a hand-started conversation
+
+```bash
+orbit session register                                    # this session, from its own evidence
+orbit session register --provider claude --native-id <uuid> [--cwd <dir>] [--store <dir>]
+orbit session register --provider codex  --native-id <thread> [--cwd <dir>] [--store <codex home>]
+orbit session register --provider mirror --native-id <conversation> [--cwd <dir>] [--store <cli.db>] [--host reflection|openrouter]
+```
+
+Without `--provider`/`--native-id`, the caller's own evidence names the conversation (a Claude ancestor's session
+record, `CODEX_THREAD_ID`, and the other caller signals `orbit session self` reads); the binding is then the
+caller's verified identity (`identity: self`, `self: verified`). With them, the conversation is verified against
+that provider's own store and bound, but that explicit native lookup proves nothing about who ran the command:
+the output says `self: unknown` unless the caller's own evidence names the same conversation, and `orbit session
+self` stays `missing` for a caller without evidence. Registration takes only the binding index's lock, never a
+worktree lock, and keeps the operator's native display name, provider permissions and resume rules as they are.
+
+| Provider | Native evidence `register` accepts (default store) |
+|---|---|
+| Claude | The transcript store: a unique `projects/<folder>/<uuid>.jsonl` under `$CLAUDE_CONFIG_DIR` (else `~/.claude`) whose turns name the UUID and the `--cwd` (default: the caller's directory). |
+| Codex | The rollout store: a unique `sessions/.../rollout-...-<uuid>.jsonl` under `$CODEX_HOME` (else `~/.codex`) whose `session_meta` names the thread and cwd. |
+| Mirror | The native conversation store `~/.mirror/cli.db` (`$MIRROR_CLI_DB`): its rows for the conversation agree on one cwd and name a model. No `.orbit/mirror/.../record.json` is needed. |
+| Antigravity | Only a launch's stream (`--run-dir` with `run.json` and `events.jsonl`). A hand-started conversation has none, so `register` refuses with `unsupported-evidence` and says why. |
+
+Exit `0` when the conversation is bound (newly, or `already registered as ...`); `1` when evidence is missing,
+conflicting or unsupported (the diagnostic names the store it searched, so evidence that belongs to another store,
+or another provider, reads as `missing-evidence` there); `2` for usage errors such as `--provider` without
+`--native-id`.
+
+### Looking up an unmanaged conversation from another worktree
+
+Every linked worktree shares the project's binding index, so once a conversation is registered (from any of
+them), any worktree resolves it without entering the conversation's workspace: `orbit session list` shows its
+name and `orbit session show quiet-fern [--json]` returns its provider, store, native ID, cwd and live evidence.
+A conversation that was never registered has no name: register it by its native ID, from wherever you are, with
+`--cwd` set to the directory it runs in.
 
 ## Which guards cover a session
 

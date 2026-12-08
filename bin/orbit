@@ -39,7 +39,7 @@
 #   orbit router gate record|except|show ...   the operator's Router gate records (docs/ROUTER.md)
 #   orbit router grant <kind>|show|withdraw ...   the operator's Router grants (docs/ROUTER.md)
 #   orbit router severity <base> <head> [--task <id>]... [--json]   a change's severity tier, with every reason (docs/ROUTER.md)
-#   orbit session list|show|self [--json]      project-local session names and exact lookup (docs/PROVIDERS.md)
+#   orbit session list|show|self|register [--json]   project-local session names, exact lookup and registration (docs/PROVIDERS.md)
 #   orbit sessions [--since 7d] [--json]       the session roll-up over ~/.claude/logs/orbit-sessions.jsonl
 #   orbit deck [--check] [--open]              compile Agent Deck for the default project (macOS); --open opens it
 #   orbit yolo on|off|status|rules|report [dir]   yolo mode for a repository (docs/CONFIG.md yolo)

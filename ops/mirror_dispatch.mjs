@@ -37,11 +37,12 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFil
 import { basename, dirname, join, resolve } from 'node:path';
 import { isMain } from '../lib/is-main.mjs';
 import {
-  CONVERSATION_ID, HOSTED_PROVIDERS, MIRROR_CHECKED, MirrorAdapterError, consentStatus, findExecutable, launch, launchPlan, mirrorHome,
+  CONVERSATION_ID, HOSTED_PROVIDERS, MIRROR_CHECKED, MirrorAdapterError, cliDatabase, consentStatus, findExecutable, launch, launchPlan, mirrorHome,
   readSessionActivitySync, readSessionRecordSync, readSessionUsageSync, resumePlan,
 } from '../lib/mirror-adapter.mjs';
 import { summaryLine, watchTurn } from './mirror_progress.mjs';
 import { prependPack } from '../lib/pack-delivery.mjs';
+import { attachLaunchSession, reserveSession } from '../lib/session-names.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
 import { withGuidance } from '../plugin/lib/delegation-guidance.mjs';
 import { mainCheckout } from '../plugin/lib/config.mjs';
@@ -161,7 +162,7 @@ export function trustDirectory({ env = process.env, worktree } = {}) {
  * explicitly (BEAM unless the caller chose another id) and starts with no conversation; a resume (`resume` is the
  * recorded conversation id) keeps the record and saves the resume brief beside it. Returns {dir, record}.
  */
-export function prepare({ task = null, worktree, brief, provider = BEAM.provider, model = mirrorSelection(provider).model, root, resume = null, now = new Date() } = {}) {
+export function prepare({ task = null, worktree, brief, provider = BEAM.provider, model = mirrorSelection(provider).model, root, resume = null, now = new Date(), env = process.env } = {}) {
   if (typeof brief !== 'string' || !brief.trim()) refuse('the brief is empty');
   if (!Object.hasOwn(HOSTED_PROVIDERS, provider)) refuse(`unsupported provider ${JSON.stringify(provider)}: the qualified hosted route is ${BEAM.provider}`);
   if (typeof model !== 'string' || !model.trim() || model.startsWith('-')) refuse(`the model must be an explicit id, got ${JSON.stringify(model)}`);
@@ -181,9 +182,33 @@ export function prepare({ task = null, worktree, brief, provider = BEAM.provider
     harness: HARNESS, version: MIRROR_CHECKED.version, task, worktree: real, provider, api: hosted.api, endpoint: hosted.endpoint, model,
     prepared: now.toISOString(), started: null, ended: null, session: null, pid: null, phase: 'prepared', permission_mode: null, exec: null,
     previous: existing?.session ?? null,
+    ...reserveName({ root, env, task, worktree: real, provider, now }),
   };
   writeRecord(dir, record);
   return { dir, record };
+}
+
+/**
+ * A fresh dispatch's pending spoken session name (lib/session-names.mjs), kept on the record as sessionName and
+ * sessionLaunchRef. Mirror runs no Orbit hook, so the name reaches the session in its exec brief and binds once Mirror
+ * prints the conversation. A project whose state cannot hold a name dispatches unnamed.
+ */
+function reserveName({ root, env, task, worktree, provider, now }) {
+  // No recordFile: Mirror's own store verifies the binding, so a later dispatch rewriting record.json cannot contradict it.
+  try {
+    const r = reserveSession({ stateDir: dirname(root), env, provider: HARNESS, store: cliDatabase(env), sessionCwd: worktree, task,
+      hostedProvider: provider, now });
+    return r.ok ? { sessionName: r.record.name, sessionLaunchRef: r.record.launchRef } : {};
+  } catch { return {}; }
+}
+
+/** Join the conversation Mirror printed to this dispatch's reserved name; binds once Mirror's store has the turn. */
+async function bindName({ record, root, env, worktree }) {
+  if (!record.sessionLaunchRef || !record.session) return null;
+  try {
+    return await attachLaunchSession({ stateDir: dirname(root), env, launchRef: record.sessionLaunchRef, provider: HARNESS,
+      store: cliDatabase(env), nativeId: record.session, sessionCwd: worktree });
+  } catch { return null; }
 }
 
 /** The approval mode the launch flags select: yolo's `--approval-mode auto` (plugin/lib/autonomy.mjs), else approve. */
@@ -246,7 +271,10 @@ export async function run({ worktree, root, env = process.env, flags = [], resum
     if (trust.wrote) say(`trusted ${real} for Mirror on your behalf, as an Orbit task worktree; undo by removing it from trusted_directories in ${trust.file}`);
   }
   let plan;
-  try { plan = launchPlan({ brief, worktree: real, provider: record.provider, model: record.model, permissionMode, env: childEnv }); }
+  const named = record.sessionName
+    ? `Your Orbit session name is ${record.sessionName} (pending until Mirror records this conversation); peers look it up with \`orbit session show ${record.sessionName}\`.\n\n${brief}`
+    : brief;
+  try { plan = launchPlan({ brief: named, worktree: real, provider: record.provider, model: record.model, permissionMode, env: childEnv }); }
   catch (e) { if (e instanceof MirrorAdapterError) refuse(`${e.message}; nothing was launched`); throw e; }
   update({ phase: 'exec', started: now().toISOString(), ended: null, permission_mode: permissionMode, session: null, pid: null, exec: null });
   const tee = (command, args, options) => {
@@ -281,6 +309,11 @@ export async function run({ worktree, root, env = process.env, flags = [], resum
     update({ phase: 'failed', ended: now().toISOString() });
     const kind = outcome.failure?.kind ?? outcome.state;
     refuse(`mirror started no conversation (${kind}: ${outcome.failure?.message ?? `exit ${outcome.exit.code}`}); ${ADVICE[kind] ?? 'see the record folder\'s mirror-stderr.log'}: ${dir}`);
+  }
+  const naming = await bindName({ record, root, env: childEnv, worktree: real });
+  if (naming?.name) {
+    update({ sessionName: naming.name, sessionBinding: naming.status });
+    say(`session ${naming.name} (${naming.status}${naming.status === 'bound' ? `, conversation ${record.session}` : naming.reason ? `: ${naming.reason}` : ''}); look it up with orbit session show ${naming.name}`);
   }
   if (outcome.state !== 'answered') say(`the unattended turn ended ${outcome.state}${outcome.failure ? ` (${outcome.failure.kind}: ${outcome.failure.message})` : ''}; continue it in the interactive view`);
   const plan2 = await resumePlan({ session: record.session, worktree: real, provider: record.provider, model: record.model, record, env: childEnv });
@@ -421,7 +454,7 @@ export async function main(argv = process.argv.slice(2), { env = process.env, ou
         // registry row delivers in the brief (chain/harnesses.mjs); a resume's brief is only what it asks.
         const input = readFileSync(0, 'utf8');
         const brief = flags.resume ? input : withGuidance(prependPack(dir(), input), HARNESSES[HARNESS], { env });
-        const r = prepare({ task: flags.task ?? null, worktree: dir(), brief, ...mirrorSelection(flags.host, flags.model), root: root(), resume: flags.resume ?? null });
+        const r = prepare({ task: flags.task ?? null, worktree: dir(), brief, ...mirrorSelection(flags.host, flags.model), root: root(), resume: flags.resume ?? null, env });
         print({ dir: r.dir, record: r.record }); return 0;
       }
       case 'run': return await run({ worktree: dir(), root: root(), env, flags: passed, resume: Boolean(flags.resume), stdout: out, stderr: err, spawn });

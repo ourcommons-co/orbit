@@ -3488,9 +3488,11 @@ _agent_exit_plan() {
 }
 
 _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
-  local tool=$1 target=$2 label exitf='' rc; shift 2
+  local tool=$1 target=$2 label exitf='' rc name_slot='' sname='' sref='' snative='' sline; shift 2
   local -a exitrec bgrec
   local receipt='' receipt_session=''
+  # Each launch names its own session (lib/session-names.mjs): an inherited reference or name is the parent's.
+  local ORBIT_SESSION_LAUNCH_REF ORBIT_SESSION_NAME; unset ORBIT_SESSION_LAUNCH_REF ORBIT_SESSION_NAME
   # Read and validate before reserving a worktree. Pass-through commands receive no added argv or environment.
   if ! _agent_passthrough "$1"; then
     local caps capline _target_main; local -a capargs
@@ -3520,11 +3522,11 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
     AGENT_ROLE=$tool
     _agent_tint "$tool"
     (cd "$target" && _agent_retitle "$tool")
-    # Name new Claude sessions after the task, so agent view and /resume show the id.
+    # Name new Claude sessions with their spoken session name and the task, so agent view and /resume show both
+    # (the name is added below, once reserved). An operator's own -n/--name is kept as given.
     if [[ $tool == claude ]] &&
        (( ! ${argv[(I)(-n|--name|--name=*|-r|--resume|--resume=*|-c|--continue|-p|--print)]} )); then
-      label=$(_task_label "$target")
-      [[ $label == T-* ]] && set -- -n "${label// /-}" "$@"
+      label=$(_task_label "$target"); name_slot=1
     fi
     exitrec=(${(f)"$(_agent_exit_plan "$tool" "$target" "$@")"})
     exitf="${TMPDIR:-/tmp}/ops-tab.$$.${EPOCHREALTIME/./}"
@@ -3616,6 +3618,59 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
       unset ORBIT_ROUTER_PARENT; route_parent=''
     fi
   fi
+  # A fresh managed session gets a pending spoken name before it starts (lib/session-names.mjs reserve). Its startup
+  # hook joins its native ID through ORBIT_SESSION_LAUNCH_REF; a fresh Claude launch also gets its UUID up front
+  # (--session-id, or the router's), so absent hooks still bind at exit. A background launch is joined through the job
+  # it returns (dispatch_bg.mjs), since Claude's daemon may lack this shell's environment. Outside an adopted project,
+  # or when the reservation fails, the launch goes ahead unnamed.
+  # ORBIT_NO_SESSION_NAME=1 launches unnamed (and without the added --session-id and -n).
+  if ! _agent_passthrough "$1" && [[ $tool == (claude|codex|antigravity) && -z ${ORBIT_NO_SESSION_NAME:-} ]]; then
+    local -a sargs=(--provider "$tool" --cwd "$target") fresh=()
+    [[ ${label%% *} =~ "^(${_task_codes})-[0-9A-Z]{12}$" ]] && sargs+=(--task "${label%% *}")
+    case $tool in
+      claude)
+        if (( ${argv[(I)(--bg|--background)]} )); then
+          (( $#bgrec && ! ${argv[(I)(-r|--resume|--resume=*|-c|--continue)]} )) && fresh=(1)
+        elif (( ! ${argv[(I)(-r|--resume|--resume=*|-c|--continue|-p|--print)]} )); then
+          fresh=(1)
+          local sarg='' sprev='' given=''
+          for sarg in "$@"; do
+            [[ $sprev == --session-id ]] && given=$sarg
+            [[ $sarg == --session-id=* ]] && given=${sarg#*=}
+            sprev=$sarg
+          done
+          if [[ -n $given ]]; then sargs+=(--native-id "$given"); else sargs+=(--preallocate); fi
+        fi ;;
+      codex) (( ! ${argv[(I)(resume|exec|e|fork)]} )) && fresh=(1) ;;
+      antigravity) (( ! ${argv[(I)(-r|--resume|--resume=*|-p|--print)]} )) && fresh=(1) ;;
+    esac
+    if (( $#fresh )) && [[ -n $_target_main && -f $_target_main/.orbit/config.json ]]; then
+      for sline in "${(@f)$(node "$ORBIT_HOME/lib/session-names.mjs" reserve "${sargs[@]}" 2>/dev/null)}"; do
+        case $sline in
+          name=*) sname=${sline#name=} ;;
+          launch_ref=*) sref=${sline#launch_ref=} ;;
+          native_id=*) snative=${sline#native_id=} ;;
+        esac
+      done
+      [[ -n $sname && -n $sref ]] || { sname=''; sref=''; snative=''; }
+    fi
+    if [[ -n $sref ]]; then
+      if (( $#bgrec )); then
+        bgrec+=(--session-launch-ref "$sref" --session-name "$sname")
+      else
+        local -x ORBIT_SESSION_LAUNCH_REF=$sref ORBIT_SESSION_NAME=$sname
+        if [[ $tool == claude && -n $snative ]] && (( ! ${argv[(I)(--session-id|--session-id=*)]} )); then
+          set -- --session-id "$snative" "$@"
+        fi
+        print -u2 -r -- "session: $sname (pending until its first turn); look it up with: orbit session show $sname"
+      fi
+    fi
+  fi
+  if [[ -n $name_slot ]]; then
+    local display=$sname
+    [[ $label == T-* ]] && display="${sname:+$sname }${label// /-}"
+    [[ -n $display ]] && set -- -n "$display" "$@"
+  fi
   # always: zsh abandons the function when the agent dies of SIGINT (Ctrl-C before its TUI is up),
   # and the watcher still needs a final state then (130 = done). No watcher left, no file.
   # The durable exit record comes first, watcher or none: nothing else keeps an interactive dispatch's exit code.
@@ -3645,6 +3700,8 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
     fi
     (( $#exitrec )) && node "$OPS_DIR/dispatch_tab.mjs" record "${exitrec[@]}" --code ${rc:-130} >/dev/null 2>&1
     [[ -n $receipt ]] && node "$ORBIT_HOME/lib/router/launch-site.mjs" end-interactive "$receipt" "$receipt_session"
+    # Bind what this launch named (or withdraw a name no session ever reported); a background job binds on its own.
+    [[ -n $sref ]] && (( ! $#bgrec )) && node "$ORBIT_HOME/lib/session-names.mjs" finish --launch-ref "$sref" --cwd "$target" >&2 2>/dev/null
     [[ -n $exitf ]] && kill -0 $_TAB_WATCH_PID 2>/dev/null && print -r -- ${rc:-130} > "$exitf"
   }
   _agent_passthrough "$1" || _agent_ops_hint
