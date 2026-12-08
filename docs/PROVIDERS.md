@@ -161,6 +161,85 @@ yield `unreadable-evidence` or `malformed-evidence`. Conflicting metadata yields
 a source outside the selected store yields `scope-mismatch`, and multiple candidate records yield
 `ambiguous-evidence`. For activity and newest-copy lookup, use `orbit chain transcript`.
 
+## Project-local session names and lookup
+
+Verified provider conversations can be given persistent, project-local spoken names through
+`lib/session-names.mjs` and inspected with `orbit session`. The existing `orbit sessions` roll-up
+(`lib/session-rollup.mjs`, over `~/.claude/logs/orbit-sessions.jsonl`) keeps its historical meaning.
+
+### Storage and project scope
+
+Bindings are stored in a private index inside the adopted project's shared state directory,
+`<main>/.orbit/sessions/bindings.json` (directory mode `0700`, file mode `0600`), guarded by the
+recoverable lock `<main>/.orbit/sessions/bindings.lock` (`acquireHeldLock`/`withHeldLock` and
+`writeAtomic` from `plugin/lib/state.mjs`). All linked worktrees of the same repository share one
+binding index and see the same stable name without entering one another's workspace.
+
+The complete local address is `(project-state namespace, name)`. A bare name resolves strictly
+within the selected project (`--project <dir>`, `--state <dir>`, `ORBIT_STATE_DIR`, or the current
+git checkout's adopted main repository):
+
+- A name bound only in another project misses (`missing`, `unknown-name`, exit `1`).
+- An identical bare name allocated in two different projects resolves strictly to the selected
+  project's native key and state namespace.
+
+### Spoken form, collisions and non-reuse
+
+Spoken names use lowercase `adjective-noun` pairs joined by a hyphen (for example `quiet-fern`,
+spoken "quiet fern"). Allocation runs inside the project lock against the persisted `usedNames`
+set:
+
+- **Collision handling:** if a chosen two-word pair is already in `usedNames`, allocation probes
+  deterministically across the remaining unused base pairs before overflowing.
+- **Exhaustion overflow:** once every base `adjective-noun` pair is used, allocation appends a
+  spoken positive integer starting at `-2` (`quiet-fern-2`, `quiet-fern-3`, and so on).
+- **No name recycling:** every allocated name remains in `usedNames` permanently—even after a
+  session exits, an unused pending reservation is withdrawn, or a losing concurrent reservation is
+  settled.
+
+### Reservations, verified bindings and resolution after exit
+
+The unit of identity is one scoped native provider conversation `(provider, store, parentScope, nativeId)`
+(for Claude subagents, `parentScope` is the parent session UUID; for Codex, Mirror and Antigravity,
+`parentScope` is `null`). An explicit resume (`resumeSession` or re-binding an already-bound native
+key) reuses the existing verified name; a fresh handover, retry or `/clear` that allocates a new
+native ID binds a new name.
+
+- **Pending pre-transcript reservations (`reserveSession`):** fresh launches—including fresh Claude
+  `--session-id` preallocations and `SessionStart` hooks before `<uuid>.jsonl` records a turn—allocate
+  a spoken name in `status: pending` (distinct from verified `bound` bindings). Attempting to bind
+  while `readNativeSessionEvidence` still reports `missing-evidence` keeps the reservation `pending`.
+- **Verified bindings and concurrent settlement (`bindSession`):** binding verifies native evidence
+  through `readNativeSessionEvidence` before committing `status: bound`. Simultaneous binds to one
+  scoped native key and crash/restart recovery via `withHeldLock` settle deterministically on one
+  canonical binding (ordering competing pending claims on the same provisional key by
+  `(reservedAt, launchRef, name)`), marking any losing concurrent reservation `superseded` without
+  recycling its already-published name.
+- **Resolution after exit:** bindings stay in `bindings.json` after the provider process exits.
+  `orbit session show <name>` continues to return the persisted provider, store, native key,
+  optional parent/task and workspace. If the native transcript or record is later removed, the
+  historical binding name is preserved and reported with `evidence.state: missing`
+  (`missing-evidence`) rather than selecting a successor, sibling or newest session in that folder.
+  If live native evidence contradicts the binding (`record-mismatch`, `ambiguous-evidence`,
+  `scope-mismatch` or `malformed-evidence`), lookup preserves the name and reports `status: conflict`.
+
+### Commands
+
+| Command | Purpose |
+|---|---|
+| `orbit session list [--all] [--status <state>] [--project <dir> \| --state <dir>] [--json]` | List active (`bound`, `pending`, `conflict`) project sessions. Pass `--all` or inspect `settled` in `--json` to see `superseded` and `withdrawn` reservations whose names stay reserved. |
+| `orbit session show <name> [--project <dir> \| --state <dir>] [--json]` | Exact lookup of one bare spoken name in the selected project, returning provider, store, native key, optional parent/task, workspace and live evidence verification. |
+| `orbit session self [--project <dir> \| --state <dir>] [--json]` | Identify the calling session from positive caller evidence only: a Claude ancestor PID session record, `CODEX_THREAD_ID`, a workspace-matched `ORBIT_DISPATCH_RUN` (`run.json`), a workspace-matched `ORBIT_MIRROR_RECORD`, BATCH `CHAIN_*` variables, or a workspace-matched pending `ORBIT_SESSION_LAUNCH_REF`. |
+
+`orbit session self` refuses to identify a caller from `cwd` alone (`missing`, `no-caller-evidence`,
+exit `1`). A bare `ORBIT_SESSION_LAUNCH_REF` without corroborating provider evidence can report its
+matching `pending` reservation (or `conflict`), but never establishes a verified `bound` identity.
+Disagreeing caller signals or contradicting native records report `conflict` (exit `1`).
+
+Exit codes: `0` for `list` and resolved `bound`, `pending`, `superseded` or `withdrawn` lookups;
+`1` for `missing` or `conflict`; `2` for invalid arguments or malformed names, an unadopted
+repository, or a symlinked/corrupt binding store.
+
 ## Which guards cover a session
 
 [AGENTS.md](../AGENTS.md#what-stops-a-mistake) lists each guard and whether it covers a Codex session. They come in
