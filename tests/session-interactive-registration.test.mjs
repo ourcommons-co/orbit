@@ -10,7 +10,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { readStore, registerSession, resolveProjectState } from '../lib/session-names.mjs';
+import { identifySelf, readStore, registerSession, resolveProjectState } from '../lib/session-names.mjs';
 import { projectDir } from '../plugin/lib/claude-paths.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
@@ -108,7 +108,7 @@ function stub(f, tool) {
   if (bg) {
     // Claude --bg: the daemon (reused, so without this shell's environment) hosts the session; the client prints its job.
     const job = 'job' + process.pid;
-    const jobDir = path.join(process.env.HOME, '.claude', 'jobs', job);
+    const jobDir = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME, '.claude'), 'jobs', job);
     fs.mkdirSync(jobDir, { recursive: true });
     fs.writeFileSync(path.join(jobDir, 'state.json'), JSON.stringify({ state: 'done', sessionId: id, ended: new Date().toISOString() }));
     process.stdout.write('Started background job ' + job + '\\n');
@@ -184,12 +184,16 @@ test('managed Claude keeps an operator\'s explicit --name, and absent hooks stil
     [false, 'T-ABCDEFGHIJKL-Fixture-task', null, used], 'ORBIT_NO_SESSION_NAME=1 launches as before, unnamed');
 });
 
-test('managed Claude --bg: two simultaneous launches in a reused daemon each bind the job they returned', { skip: NO_ZSH }, async (t) => {
+test('managed Claude --bg: two simultaneous launches in a reused daemon each bind the job they returned, under a non-default CLAUDE_CONFIG_DIR', { skip: NO_ZSH }, async (t) => {
   const f = fixture(t); stub(f, 'claude');
+  // Claude's home is not ~/.claude here: the job registry and the transcripts both live under CLAUDE_CONFIG_DIR.
+  const config = join(f.root, 'claude-config');
+  f.env.CLAUDE_CONFIG_DIR = config;
   const [a, b] = await Promise.all([
     launch(f, 'claude', f.trees['wt-a'], ['--bg', 'hello'], { env: { STUB_TURN: '1' }, sync: false }),
     launch(f, 'claude', f.trees['wt-b'], ['--bg', 'hello'], { env: { STUB_TURN: '1' }, sync: false }),
   ]);
+  assert.equal(existsSync(join(f.home, '.claude')), false, 'nothing was read or written under the default home');
   assert.equal(a.status, 0, a.stderr); assert.equal(b.status, 0, b.stderr);
   const byCwd = Object.fromEntries(calls(f).map((c) => [c.cwd, c]));
   for (const c of Object.values(byCwd)) assert.equal(c.ref, null, 'the daemon-hosted session sees no launch reference');
@@ -200,7 +204,7 @@ test('managed Claude --bg: two simultaneous launches in a reused daemon each bin
     const call = byCwd[rec.worktree];
     assert.deepEqual([rec.job_id, rec.session, rec.session_binding], [`job${/job(\d+)/.exec(rec.job_id)[1]}`, call.id, 'bound']);
     const shown = json(orbit(f, ['show', rec.session_name, '--json']));
-    assert.deepEqual([shown.status, shown.session.nativeId, shown.session.cwd], ['bound', call.id, rec.worktree], 'each name resolves to its own job\'s conversation');
+    assert.deepEqual([shown.status, shown.session.nativeId, shown.session.cwd, shown.session.store], ['bound', call.id, rec.worktree, config], 'each name resolves to its own job\'s conversation');
     names.add(rec.session_name);
     assert.match(rec.worktree === f.trees['wt-a'] ? a.stderr : b.stderr, new RegExp(`dispatch-bg: session ${rec.session_name} \\(bound, job ${rec.job_id}\\)`));
   }
@@ -210,8 +214,13 @@ test('managed Claude --bg: two simultaneous launches in a reused daemon each bin
 test('managed Codex: its SessionStart hook input joins the thread; absent hooks withdraw the name and self stays unknown', { skip: NO_ZSH }, (t) => {
   const f = fixture(t); stub(f, 'codex');
   const wt = f.trees['wt-a'];
+  // This Codex home runs Orbit's SessionStart hook (the shape lib/codex-hooks.mjs installs).
+  const hooksFile = join(f.home, '.codex', 'hooks.json');
+  mkdirSync(dirname(hooksFile), { recursive: true });
+  writeFileSync(hooksFile, JSON.stringify({ hooks: { SessionStart: [{ matcher: '', hooks: [{ type: 'command', command: `node "${HOOKS.codex}"`, timeout: 10 }] }] } }));
   const r = launch(f, 'codex', wt, ['hello'], { env: { STUB_HOOK: '1', STUB_TURN: '1', STUB_ID: THREAD } });
   assert.equal(r.status, 0, r.stderr);
+  assert.equal(calls(f)[0].argv.at(-1), 'hello', 'with its hook, the session learns its name from the hook, not the prompt');
   const name = spokenIn(hooks(f)[0].out);
   assert.ok(name, `the Codex hook shows a name: ${hooks(f)[0].out}`);
   assert.match(r.stderr, new RegExp(`session ${name}: bound \\(codex ${THREAD}\\)`));
@@ -219,11 +228,13 @@ test('managed Codex: its SessionStart hook input joins the thread; absent hooks 
   const self = json(orbit(f, ['self', '--json'], { cwd: wt, env: { CODEX_THREAD_ID: THREAD } }));
   assert.deepEqual([peer.session.nativeId, self.status, self.session.name], [THREAD, 'bound', name], 'self and peer agree');
 
-  rmSync(join(f.root, 'calls.jsonl'));
+  rmSync(join(f.root, 'calls.jsonl')); rmSync(hooksFile);
   const hookless = launch(f, 'codex', f.trees['wt-b'], ['hello'], { env: { STUB_ID: UUID_C, STUB_TURN: '1' } });
   assert.equal(hookless.status, 0, hookless.stderr);
   const withdrawn = /session ([a-z]+-[a-z]+(?:-\d+)?): withdrawn/.exec(hookless.stderr)?.[1];
   assert.ok(withdrawn, `a name no hook claimed is withdrawn at exit: ${hookless.stderr}`);
+  assert.equal(calls(f)[0].argv.at(-1), `Your Orbit session name is ${withdrawn} (pending until Codex records this thread); peers look it up with \`orbit session show ${withdrawn}\`.\n\nhello`,
+    'without a hook, the session receives its name in its own prompt');
   assert.equal(json(orbit(f, ['show', withdrawn, '--json'])).status, 'withdrawn');
   const unknown = orbit(f, ['self', '--json'], { cwd: f.trees['wt-b'], env: { CODEX_THREAD_ID: UUID_C } });
   assert.deepEqual([unknown.status, json(unknown).status, json(unknown).reason], [1, 'missing', 'unbound-session'], 'missing join evidence leaves self unknown');
@@ -274,13 +285,24 @@ process.stdout.write('Done.\\n');
   assert.match(run.stderr, new RegExp(`session ${record.sessionName} \\(bound, conversation ${MIRROR_ID}\\)`));
   const peer = json(orbit(f, ['show', record.sessionName, '--json']));
   assert.deepEqual([peer.status, peer.session.provider, peer.session.nativeId, peer.session.hostedProvider, peer.session.evidence.state],
-    ['bound', 'mirror', MIRROR_ID, 'reflection', 'verified']);
+    ['bound', 'mirror', MIRROR_ID, null, 'verified'], 'Mirror\'s store records no hosted route, so the binding names none');
   const recordFile = join(f.main, '.orbit', 'mirror', readdirSync(join(f.main, '.orbit', 'mirror'))[0], 'record.json');
   const self = json(orbit(f, ['self', '--json'], { cwd: wt, env: { ORBIT_MIRROR_RECORD: recordFile } }));
   assert.deepEqual([self.status, self.session.name], ['bound', record.sessionName], 'self (its launch record) and peer agree');
+
+  const reopened = dispatch(['run', '--dir', wt, '--resume']);
+  assert.equal(reopened.status, 0, reopened.stderr);
+  assert.match(reopened.stderr, new RegExp(`mirror dispatch: session ${record.sessionName} \\(bound\\); look it up with orbit session show ${record.sessionName}`),
+    'no startup hook: the reopen itself prints the name');
+
+  const optOut = spawnExited(process.execPath, [join(ROOT, 'ops', 'mirror_dispatch.mjs'), 'prepare', '--dir', f.trees['wt-b']],
+    { cwd: f.trees['wt-b'], env: { ...env, ORBIT_NO_SESSION_NAME: '1' }, input: 'Fix the lexer.', encoding: 'utf8', timeout: 30_000 });
+  assert.equal(optOut.status, 0, optOut.stderr);
+  const plain = JSON.parse(optOut.stdout).record;
+  assert.deepEqual([plain.sessionName ?? null, plain.sessionLaunchRef ?? null, store(f).usedNames.length], [null, null, 1], 'ORBIT_NO_SESSION_NAME=1: a Mirror tab dispatches unnamed');
 });
 
-test('Claude hook: a verified resume keeps its name, a /clear that allocates a new UUID gets a new one, a native rename changes nothing', (t) => {
+test('Claude hook: a verified resume keeps its name, a /clear that allocates a new UUID gets a new one (and self resolves it), a native rename changes nothing', async (t) => {
   const f = fixture(t);
   const wt = f.trees['wt-a'];
   const reserved = orbit(f, ['reserve', '--provider', 'claude', '--cwd', wt, '--native-id', UUID_A]);
@@ -295,10 +317,16 @@ test('Claude hook: a verified resume keeps its name, a /clear that allocates a n
   claudeTurn(f, wt, UUID_A);
   const cleared = spokenIn(hook({ session_id: UUID_B, source: 'clear' }, { ORBIT_SESSION_LAUNCH_REF: ref }));
   assert.ok(cleared && cleared !== first, '/clear with a new UUID is a new conversation and a new name');
+  // Inside the cleared session: the process still carries the launch's base reference, its ancestor record the new UUID.
+  const inCleared = { cwd: wt, env: { ...f.env, ORBIT_SESSION_LAUNCH_REF: ref }, claudeAncestor: { session: UUID_B, pid: 4242 } };
+  const pendingSelf = await identifySelf(inCleared);
+  assert.deepEqual([pendingSelf.status, pendingSelf.session?.name], ['pending', cleared], 'self names the cleared conversation, not a conflict with the base reservation');
   claudeTurn(f, wt, UUID_B);
   const finished = orbit(f, ['finish', '--launch-ref', ref, '--cwd', wt]);
   assert.match(finished.stdout, new RegExp(`session ${first}: bound \\(claude ${UUID_A}\\)`));
   assert.match(finished.stdout, new RegExp(`session ${cleared}: bound \\(claude ${UUID_B}\\)`));
+  const boundSelf = await identifySelf(inCleared);
+  assert.deepEqual([boundSelf.status, boundSelf.session?.name], ['bound', cleared]);
   const used = store(f).usedNames.length;
   appendFileSync(join(projectDir(wt, f.env), `${UUID_A}.jsonl`), `${JSON.stringify({ type: 'custom-title', customTitle: 'renamed by the operator', sessionId: UUID_A })}\n`);
   const resumed = hook({ session_id: UUID_A, source: 'resume' });
@@ -306,6 +334,22 @@ test('Claude hook: a verified resume keeps its name, a /clear that allocates a n
   assert.deepEqual([json(orbit(f, ['show', first, '--json'])).session.evidence.state, store(f).usedNames.length], ['verified', used], 'renamed: still verified, no name allocated');
   assert.equal(hook({ session_id: UUID_C, source: 'startup' }), '', 'a hand-started session is never published by the hook');
   assert.equal(store(f).usedNames.length, used);
+
+  // A CLI started by hand inside the managed session inherits its reference: neither a new Claude conversation that is
+  // not a /clear nor another provider's conversation may use it.
+  assert.equal(hook({ session_id: UUID_C, source: 'startup' }, { ORBIT_SESSION_LAUNCH_REF: ref }), '', 'an inherited reference publishes nothing');
+  const codex = spawnExited(process.execPath, [HOOKS.codex], { input: JSON.stringify({ cwd: wt, session_id: THREAD, hook_event_name: 'SessionStart', source: 'startup' }),
+    env: { ...f.env, ORBIT_SESSION_LAUNCH_REF: ref }, encoding: 'utf8' });
+  assert.equal(codex.status, 0, codex.stderr);
+  assert.doesNotMatch(codex.stdout, /SESSION NAME/, 'another provider cannot claim a Claude launch\'s reference');
+  assert.equal(store(f).usedNames.length, used, 'no name was reserved for either');
+
+  // A resume announces a stored binding only while the native store still agrees with it.
+  writeJsonl(join(projectDir(wt, f.env), `${UUID_A}.jsonl`), { type: 'user', sessionId: UUID_A, cwd: f.trees['wt-b'], isSidechain: false });
+  const contradicted = hook({ session_id: UUID_A, source: 'resume' });
+  assert.match(contradicted, new RegExp(`SESSION NAME: ${first} is in conflict \\(record-mismatch\\)`));
+  rmSync(join(projectDir(wt, f.env), `${UUID_A}.jsonl`));
+  assert.equal(hook({ session_id: UUID_A, source: 'resume' }), '', 'without native evidence the stale name is withheld');
 });
 
 test('orbit session register: Claude transcript store, two hand-started conversations sharing a folder, explicit lookup is not self', async (t) => {
@@ -329,6 +373,15 @@ test('orbit session register: Claude transcript store, two hand-started conversa
   assert.deepEqual([peer.session.nativeId, peer.session.evidence.state], [UUID_A, 'verified']);
   assert.doesNotMatch(spawnExited('git', ['worktree', 'list', '--porcelain'], { cwd: f.main, env: f.env, encoding: 'utf8' }).stdout, /^locked/m,
     'registration takes no worktree lock');
+
+  // A shell whose evidence names two conversations (a Claude ancestor and a Codex thread) may still register a named
+  // conversation from its store, but its own identity stays in conflict, as orbit session self reports it.
+  const mixed = { cwd: wt, env: { ...f.env, CODEX_THREAD_ID: THREAD }, claudeAncestor: { session: UUID_B, pid: 4242 } };
+  const explicitFromMixed = await registerSession({ ...mixed, provider: 'claude', nativeId: UUID_B, sessionCwd: wt });
+  assert.deepEqual([explicitFromMixed.status, explicitFromMixed.name, explicitFromMixed.self, explicitFromMixed.selfReason],
+    ['bound', b.name, 'conflict', 'conflicting-caller-evidence'], 'never self: verified while self is in conflict');
+  const mixedSelf = await identifySelf(mixed);
+  assert.deepEqual([mixedSelf.status, mixedSelf.reason], ['conflict', 'conflicting-caller-evidence']);
 });
 
 test('orbit session register: Codex rollout store from the caller\'s own thread, and evidence that belongs to another store', (t) => {

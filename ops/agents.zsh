@@ -3488,7 +3488,9 @@ _agent_exit_plan() {
 }
 
 _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
-  local tool=$1 target=$2 label exitf='' rc name_slot='' sname='' sref='' snative='' sline; shift 2
+  local tool=$1 target=$2 label exitf='' rc name_slot='' sname='' sref='' snative='' shooks='' sline; shift 2
+  local -i lead=0   # how many leading arguments the yolo and route flags take: naming flags go after them
+  local -a sflags
   local -a exitrec bgrec
   local receipt='' receipt_session=''
   # Each launch names its own session (lib/session-names.mjs): an inherited reference or name is the parent's.
@@ -3538,7 +3540,7 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
   fi
   if ! _agent_passthrough "$1" && [[ -z $ORBIT_INTERACTIVE_NO_YOLO ]] && ! _yolo_own_flag "$tool" "$@"; then
     local -a yolo; yolo=(${(f)"$(_yolo_flags "$tool" "$target")"})
-    (( $#yolo )) && set -- "${yolo[@]}" "$@"
+    (( $#yolo )) && set -- "${yolo[@]}" "$@" && lead+=$#yolo
   fi
   # A routed launch (router.mode; lib/router/launch-site.mjs): the adapter's arguments come first and its environment
   # is this command's. Fixed prints nothing, so the command line is unchanged; an operator's own -m or --model is kept.
@@ -3611,7 +3613,7 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
         done
       fi
     fi
-    (( $#route )) && set -- "${route[@]}" "$@"
+    (( $#route )) && set -- "${route[@]}" "$@" && lead+=$#route
     # An interactive task session registered as a Router parent: this shell owns it until the session ends (always,
     # below). If it cannot be attached, the session starts without children rather than not at all.
     if [[ -n $route_parent ]] && ! node "$ORBIT_HOME/lib/router/children.mjs" attach-parent "$route_parent" $$; then
@@ -3650,6 +3652,7 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
           name=*) sname=${sline#name=} ;;
           launch_ref=*) sref=${sline#launch_ref=} ;;
           native_id=*) snative=${sline#native_id=} ;;
+          hooks=*) shooks=${sline#hooks=} ;;
         esac
       done
       [[ -n $sname && -n $sref ]] || { sname=''; sref=''; snative=''; }
@@ -3660,7 +3663,12 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
       else
         local -x ORBIT_SESSION_LAUNCH_REF=$sref ORBIT_SESSION_NAME=$sname
         if [[ $tool == claude && -n $snative ]] && (( ! ${argv[(I)(--session-id|--session-id=*)]} )); then
-          set -- --session-id "$snative" "$@"
+          sflags+=(--session-id "$snative")
+        fi
+        # A Codex home without Orbit's startup hook never shows the name in-session: the operator's prompt carries it.
+        if [[ $tool == codex && $shooks == absent ]] && (( $# > lead )) && [[ ${@[-1]} != -* ]] &&
+           { (( $# == lead + 1 )) || [[ ${@[-2]} != (-m|--model|-c|--config|-C|--cd|-s|--sandbox|-a|--ask-for-approval|-p|--profile|-i|--image|--add-dir|--enable|--disable|--local-provider) ]]; }; then
+          set -- "${@[1,-2]}" "Your Orbit session name is $sname (pending until Codex records this thread); peers look it up with \`orbit session show $sname\`."$'\n\n'"${@[-1]}"
         fi
         print -u2 -r -- "session: $sname (pending until its first turn); look it up with: orbit session show $sname"
       fi
@@ -3669,8 +3677,10 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
   if [[ -n $name_slot ]]; then
     local display=$sname
     [[ $label == T-* ]] && display="${sname:+$sname }${label// /-}"
-    [[ -n $display ]] && set -- -n "$display" "$@"
+    [[ -n $display ]] && sflags=(-n "$display" "${sflags[@]}")
   fi
+  # After the yolo and route flags, so a permission flag stays first and the prompt stays last.
+  (( $#sflags )) && set -- "${@[1,lead]}" "${sflags[@]}" "${@[lead+1,-1]}"
   # always: zsh abandons the function when the agent dies of SIGINT (Ctrl-C before its TUI is up),
   # and the watcher still needs a final state then (130 = done). No watcher left, no file.
   # The durable exit record comes first, watcher or none: nothing else keeps an interactive dispatch's exit code.

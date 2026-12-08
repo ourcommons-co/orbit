@@ -42,7 +42,7 @@ import {
 } from '../lib/mirror-adapter.mjs';
 import { summaryLine, watchTurn } from './mirror_progress.mjs';
 import { prependPack } from '../lib/pack-delivery.mjs';
-import { attachLaunchSession, reserveSession } from '../lib/session-names.mjs';
+import { attachLaunchSession, findNativeSession, reserveSession } from '../lib/session-names.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
 import { withGuidance } from '../plugin/lib/delegation-guidance.mjs';
 import { mainCheckout } from '../plugin/lib/config.mjs';
@@ -182,7 +182,7 @@ export function prepare({ task = null, worktree, brief, provider = BEAM.provider
     harness: HARNESS, version: MIRROR_CHECKED.version, task, worktree: real, provider, api: hosted.api, endpoint: hosted.endpoint, model,
     prepared: now.toISOString(), started: null, ended: null, session: null, pid: null, phase: 'prepared', permission_mode: null, exec: null,
     previous: existing?.session ?? null,
-    ...reserveName({ root, env, task, worktree: real, provider, now }),
+    ...reserveName({ root, env, task, worktree: real, now }),
   };
   writeRecord(dir, record);
   return { dir, record };
@@ -193,13 +193,20 @@ export function prepare({ task = null, worktree, brief, provider = BEAM.provider
  * sessionLaunchRef. Mirror runs no Orbit hook, so the name reaches the session in its exec brief and binds once Mirror
  * prints the conversation. A project whose state cannot hold a name dispatches unnamed.
  */
-function reserveName({ root, env, task, worktree, provider, now }) {
-  // No recordFile: Mirror's own store verifies the binding, so a later dispatch rewriting record.json cannot contradict it.
+function reserveName({ root, env, task, worktree, now }) {
+  if (env.ORBIT_NO_SESSION_NAME) return {};   // the adopter's opt-out (changelog.d/en-mx5g8h29icer.md)
+  // No recordFile and no host: Mirror's own store verifies the binding (cwd and model; it records no host), so a later
+  // dispatch rewriting record.json cannot contradict it.
   try {
-    const r = reserveSession({ stateDir: dirname(root), env, provider: HARNESS, store: cliDatabase(env), sessionCwd: worktree, task,
-      hostedProvider: provider, now });
+    const r = reserveSession({ stateDir: dirname(root), env, provider: HARNESS, store: cliDatabase(env), sessionCwd: worktree, task, now });
     return r.ok ? { sessionName: r.record.name, sessionLaunchRef: r.record.launchRef } : {};
   } catch { return {}; }
+}
+
+/** The name this project holds for a Mirror conversation (bound or pending), or null; reads, never publishes. */
+function spokenName({ root, env, session }) {
+  try { return findNativeSession({ stateDir: dirname(root), env, provider: HARNESS, store: cliDatabase(env), nativeId: session }); }
+  catch { return null; }
 }
 
 /** Join the conversation Mirror printed to this dispatch's reserved name; binds once Mirror's store has the turn. */
@@ -258,6 +265,9 @@ export async function run({ worktree, root, env = process.env, flags = [], resum
       say(`the resume brief above is saved at ${briefFile}; Mirror's interactive session takes no prompt from the command line, so point it at what you need`);
     }
     say(`resuming conversation ${record.session} (${record.model} via ${record.api}) in ${real}`);
+    // Mirror runs no Orbit startup hook: the reopen itself says which name this conversation holds.
+    const named = spokenName({ root, env, session: record.session });
+    if (named) say(`session ${named.name} (${named.status}); look it up with orbit session show ${named.name}`);
     return interactive(plan, update, spawn, say, now);
   }
   const brief = existsSync(join(dir, 'brief.md')) ? readFileSync(join(dir, 'brief.md'), 'utf8') : refuse(`${dir}: no brief.md; prepare the dispatch again`);
@@ -271,7 +281,7 @@ export async function run({ worktree, root, env = process.env, flags = [], resum
     if (trust.wrote) say(`trusted ${real} for Mirror on your behalf, as an Orbit task worktree; undo by removing it from trusted_directories in ${trust.file}`);
   }
   let plan;
-  const named = record.sessionName
+  const named = record.sessionName && !env.ORBIT_NO_SESSION_NAME
     ? `Your Orbit session name is ${record.sessionName} (pending until Mirror records this conversation); peers look it up with \`orbit session show ${record.sessionName}\`.\n\n${brief}`
     : brief;
   try { plan = launchPlan({ brief: named, worktree: real, provider: record.provider, model: record.model, permissionMode, env: childEnv }); }

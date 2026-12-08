@@ -13,7 +13,9 @@ import { writeAtomic } from '../plugin/lib/state.mjs';
 export const JOB_DONE = new Set(['done', 'completed']);
 export const JOB_FAILED = new Set(['failed', 'stopped', 'cancelled', 'canceled', 'error']);
 export const JOB_LIVE = new Set(['working', 'running', 'idle', 'blocked', 'pending', 'starting']);
-export const jobsRoot = () => join(homedir(), '.claude', 'jobs');
+/** Claude's configuration home: $CLAUDE_CONFIG_DIR, else ~/.claude. Its jobs/ registry and its transcripts live there. */
+export const claudeHome = (env = process.env) => env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
+export const jobsRoot = (env = process.env) => join(claudeHome(env), 'jobs');
 export function readJob(root, id) {
   if (!/^[a-zA-Z0-9_-]+$/.test(id ?? '')) return { error: 'the launch holds no valid job id' };
   try {
@@ -57,7 +59,7 @@ export async function bindJobSession(file, root = jobsRoot(), env = process.env)
   try {
     const { attachLaunchSession } = await import('../lib/session-names.mjs');
     outcome = await attachLaunchSession({ stateDir: dirname(dirname(file)), env, launchRef: record.session_launch_ref, provider: 'claude',
-      store: dirname(root), nativeId: record.session, sessionCwd: record.launch_cwd ?? record.worktree });
+      store: claudeHome(env), nativeId: record.session, sessionCwd: record.launch_cwd ?? record.worktree });
   } catch (e) { outcome = { status: 'unresolved', reason: e.code ?? e.message, name: null }; }
   const latest = JSON.parse(readFileSync(file, 'utf8'));
   save(file, { ...latest, session_name: outcome.name ?? latest.session_name ?? null, session_binding: outcome.status,

@@ -4,9 +4,10 @@
 //
 // A managed launch (claude through Orbit's wrapper) reserves a spoken session name and hands the session its launch
 // reference in ORBIT_SESSION_LAUNCH_REF; this hook joins the hook's session_id to that reservation and shows the name
-// in the session's own context. A /clear that allocates a new UUID under the same launch gets a new name; a resume
-// of a conversation this project already named keeps its name. Without a launch reference it only reads an existing
-// binding: a hand-started session is never published here (it registers explicitly with `orbit session register`).
+// in the session's own context. A /clear (source "clear") that allocates a new UUID under the same launch gets a new
+// name; a resume of a conversation this project already named keeps its name, announced only while its transcript
+// still agrees. A hand-started session is never published here, even one that inherited a managed shell's reference
+// (another provider, or a startup with a new ID): it registers explicitly with `orbit session register`.
 //
 // The binding store lives in Orbit's lib/ (lib/session-names.mjs): in a checkout this file finds it two folders up;
 // installed as a plugin, in the installed copy. Without either it does nothing. It never blocks: it always exits 0.
@@ -26,7 +27,7 @@ try {
   if (!file) process.exit(0);
   const { sessionStartIdentity } = await import(pathToFileURL(file).href);
   const cwd = payload.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const identity = await sessionStartIdentity({ provider: "claude", nativeId: payload.session_id, cwd, env: process.env });
+  const identity = await sessionStartIdentity({ provider: "claude", nativeId: payload.session_id, cwd, source: payload.source ?? null, env: process.env });
   if (identity?.context) {
     process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: identity.context } })}\n`);
   }

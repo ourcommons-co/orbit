@@ -83,7 +83,7 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
     const namesPath = fileURLToPath(new URL('../../../../lib/session-names.mjs', import.meta.url));
     if (session && existsSync(namesPath)) {
       const { sessionStartIdentity } = await import(pathToFileURL(namesPath).href);
-      const identity = await sessionStartIdentity({ provider: 'antigravity', nativeId: session, cwd, env: process.env });
+      const identity = await sessionStartIdentity({ provider: 'antigravity', nativeId: session, cwd, source: payload.source ?? null, env: process.env });
       if (identity?.context) messages.push(identity.context);
     }
   } catch { /* non-blocking */ }
