@@ -393,20 +393,33 @@ test('cli-api probing permits declared target and blocks undeclared endpoint', {
   const proxy = await startProxy({ allow: [target], log });
   t.after(() => proxy.close());
   const probe = await mcpServer(t, ['probe-mcp', '--run', runDir, '--cwd', APP, '--target', target, '--proxy', String(proxy.port), '--timeout', '30', '--output-bytes', '65536'], withoutOrbitEnv());
-  const fetchIt = (url, label) => `node -e "fetch('${url}').then(async (r) => console.log('${label}', r.status, await r.text()), (e) => console.log('${label}', 'refused', e.cause?.code ?? e.message))"`;
+  const fetchIt = (url, label) => `node -e "fetch('${url}').then(async (r) => console.log('${label}', r.status, await r.text()), (e) => console.log('${label}', 'refused', e.cause?.cause?.message ?? e.cause?.code ?? e.message))"`;
+  const offHost = new URL(off.origin).host;
+  const targetHost = new URL(target).host;
   const command = [
     'node cli.mjs add hello', 'node cli.mjs list',
-    fetchIt(`${off.origin}/via-proxy`, 'undeclared-proxied'),
+    fetchIt(`${off.origin}/via-proxy`, 'undeclared-http-fetch'),
+    fetchIt(`https://${offHost}/via-https`, 'undeclared-https-fetch'),
+    `curl -s -i -m 5 ${off.origin}/via-curl`,
     `curl -s --noproxy '*' -m 5 ${off.origin}/direct && echo direct-reached || echo direct-refused`,
     `curl -s -m 5 ${target}health`,
   ].join('; ');
   const record = JSON.parse((await probe.call('probe', { command })).text);
   assert.match(record.output, /^added 1$/m); assert.match(record.output, /^1: hello$/m);
-  assert.match(record.output, /^undeclared-proxied 403 blocked by the bugbash containment/m);
+  assert.match(
+    record.output,
+    /^undeclared-http-fetch (?:403 blocked by the bugbash containment|refused Proxy response \(403\) !== 200 when HTTP Tunneling$)/m,
+  );
+  assert.match(record.output, /^undeclared-https-fetch refused Proxy response \(403\) !== 200 when HTTP Tunneling$/m);
+  assert.match(record.output, /403/);
+  assert.match(record.output, /blocked by the bugbash containment/);
   assert.match(record.output, /^direct-refused$/m, 'a direct connection past the proxy is refused by the process sandbox');
   assert.match(record.output, /ok$/m);
   assert.deepEqual(off.hits, [], 'nothing reached the undeclared endpoint');
   const decisions = jsonLines(readFileSync(log, 'utf8'));
-  assert.ok(decisions.some((e) => e.decision === 'blocked' && e.url === `${off.origin}/via-proxy`));
-  assert.ok(decisions.some((e) => e.decision === 'allowed' && e.url === `${target}api/notes`));
+  assert.ok(decisions.some((e) => e.decision === 'blocked' && e.url === `${off.origin}/via-curl`));
+  assert.ok(decisions.some((e) => e.decision === 'blocked' && e.method === 'CONNECT' && e.url === offHost));
+  assert.ok(decisions.some((e) => e.decision === 'blocked' && (e.url === `${off.origin}/via-proxy` || (e.method === 'CONNECT' && e.url === offHost))));
+  assert.ok(decisions.some((e) => e.decision === 'allowed' && e.url === `${target}health`));
+  assert.ok(decisions.some((e) => e.decision === 'allowed' && (e.url === `${target}api/notes` || (e.method === 'CONNECT' && e.url === targetHost))));
 });

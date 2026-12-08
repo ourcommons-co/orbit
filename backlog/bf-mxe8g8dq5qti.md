@@ -2,7 +2,7 @@
 id: BF-MXE8G8DQ5QTI
 title: Fix bugbash-runtime cli-api probe test for Node 22 Undici CONNECT-tunnel 403 on macOS CI
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "In tests/bugbash-runtime.test.mjs ('cli-api probing permits declared target and blocks undeclared endpoint'), proxy-blocking and proxy-allowance assertions handle both plain-HTTP forward-proxying (curl and Node 24+/Undici v7) and CONNECT-tunnel proxying (Node 22/Undici v6 NODE_USE_ENV_PROXY=1 on http:// and Node 22-26 on https://, where startProxy refuses CONNECT with 403, fetch rejects with DOMException wrapping e.cause.cause 'Proxy response (403) !== 200 when HTTP Tunneling', and probe-network.jsonl logs method: 'CONNECT'), probing both http:// and https:// undeclared URLs via Node fetch plus curl so the test exercises both forward and CONNECT 403 paths on every Node version while still failing if any request bypasses startProxy onto Seatbelt EPERM or reaches the undeclared origin."
     check:
@@ -46,6 +47,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { harness: antigravity, session: 9ff79f5b-a13b-4353-ae68-9afe5c537319 }
 ---
 
 Operator decision (2026-12-08): Mint a 1-point BF fixing the Node 22 macOS CI failure in tests/bugbash-runtime.test.mjs ('cli-api probing permits declared target and blocks undeclared endpoint') that blocks version.yml from tagging main for orbit update. Why: GitHub Actions macOS runs (47984692749, 47986476997, 47988704000) run Node 22 whereas local macOS development runs Node 26, and the single failing subtest in test-macos-subset and test-macos-full prevents version.yml from cutting 2026.12.08-1 to ship Ops -> WORK -> BUGBASH to the installed checkout. Alternatives: leave macOS CI red until GitHub Actions upgrades setup-node from Node 22 to Node 24+ (rejected: blocks every Orbit version tag and orbit update across machines); disable or skip the cli-api probe test on Node 22 (rejected: drops macOS CI coverage of Seatbelt and proxy containment).
