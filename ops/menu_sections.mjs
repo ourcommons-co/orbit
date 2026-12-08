@@ -8,7 +8,7 @@ import { ansiTokens, ansiPrefix, linkClose, linkPattern, sgr } from './style.mjs
 
 export const sections = [
   ['home', 'HOME', ['__home__']],
-  ['work', 'WORK', ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__']],
+  ['work', 'WORK', ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__bugbash__', '__drain__', '__unblock__']],
   ['maintain', 'MAINTAIN', ['__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__stranded__', '__update__', '__rollback__']],
   ['config', 'CONFIG', ['__tokens__', '__load__', '__keep_awake__', '__terminal__', '__yolo__']],
 ];

@@ -273,7 +273,7 @@ cost no attention between actions.
 |---|---|---|
 | 1 | HOME | Permanent project home base (what needs you, backlog, agents, systems), selected on a fresh Ops open |
 | — | FOR YOU | Attention rows below HOME; omitted when empty |
-| 2 | WORK | PM, BACKLOG, SEEDLING, EINSTEIN, ARISTOTLE, DRAIN, UNBLOCK |
+| 2 | WORK | PM, BACKLOG, SEEDLING, EINSTEIN, ARISTOTLE, BUGBASH, DRAIN, UNBLOCK |
 | 3 | MAINTAIN | PULL, WORKTREES, MERGE QUEUE, REFRESH, DIAGRAMS, conditional NOT LANDED, UPDATE and ROLL BACK |
 | 4 | CONFIG | TOKENS, LOAD, KEEP AWAKE, TERMINAL, YOLO |
 
@@ -3000,6 +3000,25 @@ The background builder caches this preview through the existing menu publisher w
 another Node process; reopen Ops to refresh it. Moving to the row
 only reads the temporary cache and never changes the profile, notes or repository.
 
+## BUGBASH: hunt, cross-check, approve and bash
+
+The unnumbered **🐛 BUGBASH** row follows ARISTOTLE in WORK (before DRAIN). `ops/bugbash_view.mjs` builds
+both the menu row (`<cache>/bugbash.row`, rendered in the spinner colour while a hunt lock or bash drain is live)
+and the read-only preview pane (`pane.__bugbash__`) through `ops/menu_state.mjs` when Ops opens, adding
+no extra Node startup. Reading the view never creates `.orbit/router/` or writes to the repository.
+
+The preview summarizes:
+
+- live hunt status (`<state>/bugbash/live.lock` or `live.json`, flagging a stale `live.json` when its runner pid is gone) and recent hunts from `<state>/bugbash/runs.jsonl` (`run`, `sources`, `outcome`, `findings`, and `cost`);
+- plans awaiting approval under `<ideas>/bugbash/<run>/PLAN.md`, distinguishing cross-checked runs (with default included/excluded counts) from runs still needing `--cross-check`, while isolating malformed or symlink-escaping plans under `INVALID plans`;
+- active and open bugbash bashes (`EN` initiatives with a `bugbash:` policy): drain state, scoped `orbit router grant bugbash` exception standing, bash spend against `budgetUsdPerBash`, and for each member its `rung n of N`, `attempts`, and `budget used` (plus live reserve/unknown-cost markers and any `reproducer-challenged`, `reproducer-altered`, or budget stop).
+
+Enter opens `ops/bugbash.zsh` (`_ops_bugbash`) with three actions, each invoking the earlier bugbash commands directly ([BUGBASH.md](BUGBASH.md)):
+
+- **Hunt now (optional focus):** prompts for an optional area (`--focus`) and runs `orbit bugbash hunt`, refusing while `<state>/bugbash/live.lock` or a live hunt runner holds the lock.
+- **Approve a waiting plan:** picks an unapproved waiting plan (`bugbash_view.mjs plans`) and runs `orbit bugbash approve <run>` directly with terminal I/O intact (running `--cross-check` automatically if needed, interactive review/edits/whole-plan approval, and confined mint).
+- **Drain an approved bugbash initiative:** picks an open bugbash initiative (`bugbash_view.mjs initiatives`, previewing `orbit drain <EN> --check`) and starts `orbit drain <EN> --provider auto` (in a Ghostty tab through `_ops_drain_launch`, or foreground outside Ghostty).
+
 ## EINSTEIN: run and qualify investigations
 
 The **🔬 EINSTEIN** row follows SEEDLING in WORK and opens the Einstein page: its actions beside a wide
@@ -3910,6 +3929,9 @@ viewer (`ops/open_file.mjs`).
   pure fixture projections, area levels and dates, latest note date, recorded gap/taught/stale counts,
   the no-baseline state, unchanged tree digests, and source plus real-zsh provider picker/tab wiring.
 
+- **BUGBASH previews hunts, waiting plans and live bashes and launches its actions** (`tests/ops-bugbash.test.mjs`, `tests/ops-menu-sections.test.mjs`, `tests/ops-ui.test.mjs`):
+  pure fixture projections for hunts (`run`, `sources`, `outcome`, `findings`, `cost`), plans awaiting approval (cross-checked vs needs cross-check, default included/excluded counts, INVALID isolation) and live bashes (each member's `rung n of N`, `attempts` and `budget used`) with ANSI stripped, width wrapping and control sanitization, unchanged repository and router digests (`'view writes nothing'`), WORK placement alongside ARISTOTLE via `ops/menu_state.mjs` with zero added Node startups, and source plus `{ skip: NO_ZSH }` zsh wiring for hunt (optional focus and live-lock refusal), approve and drain.
+
 - **EINSTEIN previews and qualifies run-scoped proposals** (`tests/ops-einstein.test.mjs`,
   `tests/brainstorm-brief.test.mjs`, `tests/backlog-cli.test.mjs`): pure last-run/open-proposal/rate fixtures,
   unchanged tree digests, malformed/link escape refusals, preserved proposal provenance and Codex headers,
@@ -4648,6 +4670,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | `ops/fzf_style.sh` | The shared fzf style: `ops_fzf`, which every Ops picker calls instead of `fzf`. Sourced by `agents.zsh` (zsh) and the project's refresh command (bash). |
 | `ops/tab_status.mjs` | The live tab status watcher `claude` and `codex` start in Ghostty: polls the agent's session and keeps its state in the tab title, including not landed for a mint tab whose task never reached `origin/<base>`, and speaks each change as a cue (needs your input, finished, failed, merged) with a bell on that tab. |
 | `ops/unblock_view.mjs` | The pure UNBLOCK row, queue pane and dry-run protocol, with read-only local worktree planning shared with `ops/unblock.mjs`. |
+| `ops/bugbash_view.mjs`, `ops/bugbash.zsh` | The pure BUGBASH projection (`runs.jsonl`, waiting plans, active bash rungs/attempts/budgets) and Ops Enter picker for hunt, approve, and drain. Read-only. |
 | `ops/load.mjs` | The LOAD machine pane and row, history polling, `orbit load check` and `orbit load forecast`. Uses only local readers. |
 | `ops/load_forecast.mjs`, `ops/load_state.mjs` | Local history, process-tree attribution, per-kind medians and slot forecasts; read-only program/run projection. |
 | `ops/tokens.mjs` | The TOKENS pane and row: Claude Code's and Codex's account plan limits (or their newer status-line/rollout readings), and Claude transcript token use, Antigravity's subscription quota (`agy -p /usage`, read by `ops/plan-limits.mjs`), the Router paid budget, GitHub's API pools through a one-a-minute `gh` cache and Actions spend through a 15-minute billing cache, and the machine file's command providers. Read-only but for its own cache under `~/.cache/orbit/`. |

@@ -2582,6 +2582,7 @@ _wt_resume() {
 # ── Ops: housekeeping for the main checkout (on the base branch) that every other worktree builds on ──
 # ops, its preview cache, the completion toast and the activity log: ops_menu.zsh beside this file.
 source "$OPS_DIR/einstein.zsh"
+source "$OPS_DIR/bugbash.zsh"
 source "$OPS_DIR/ops_menu.zsh"
 
 # BACKLOG (the view _task_select opens, its live facts and the double-dispatch guard): backlog.zsh beside this file.

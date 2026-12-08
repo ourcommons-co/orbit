@@ -234,6 +234,14 @@ ROWS
   if [ "$einstate" = live ]; then printf "%s\t  ${OPS_BOLD_SPINNER}🔬  %s${OPS_RESET}\n" __einstein__ "$einrow"
   else printf '%s\t  🔬  %s\n' __einstein__ "$einrow"; fi
   printf '%s\t  🧠  ARISTOTLE: open a teaching session\n' __aristotle__
+  # BUGBASH (no key): from <cache>/bugbash.row ("<live|idle><TAB><text>", _ops_bugbash_put),
+  # in the spinner colour while a hunt or bash is live
+  bbstate=idle bbrow='BUGBASH: hunt, cross-check, approve and bash'
+  if [ -n "$cache" ] && [ -r "$cache/bugbash.row" ]; then
+    IFS='	' read -r bbstate bbrow < "$cache/bugbash.row"
+  fi
+  if [ "$bbstate" = live ]; then printf '%s\t  %s🐛  %s%s\n' __bugbash__ "$OPS_BOLD_SPINNER" "$bbrow" "$OPS_RESET"
+  else printf '%s\t  🐛  %s\n' __bugbash__ "$bbrow"; fi
   if [ "$stranded" -gt 0 ] 2>/dev/null; then
     noun=tasks; [ "$stranded" -eq 1 ] && noun=task
     printf '%s\t  %s\n' __stranded__ "${OPS_BOLD_WARN}📤  $stranded $noun not landed${OPS_RESET}"
@@ -353,7 +361,7 @@ name() {
     __pull__) echo "PULL $(base_name "${2:-}")" ;; __worktrees__) echo WORKTREES ;; __pm__) echo 'PM (front door)' ;; __brainstorm__) echo 'SEEDLING (brainstorm)' ;;
     __backlog__) echo BACKLOG ;; __refresh__) echo REFRESH ;;
     __terminal__) echo TERMINAL ;; __drain__) echo DRAIN ;; __mq__) echo 'MERGE QUEUE' ;; __diagrams__) echo DIAGRAMS ;;
-    __einstein__) echo EINSTEIN ;; __aristotle__) echo ARISTOTLE ;; __unblock__) echo UNBLOCK ;; __load__) echo LOAD ;; __tokens__) echo TOKENS ;; __stranded__) echo 'NOT LANDED' ;; __update__) echo 'UPDATE Orbit' ;; __rollback__) echo 'ROLL BACK Orbit' ;; __yolo__) echo YOLO ;;
+    __einstein__) echo EINSTEIN ;; __aristotle__) echo ARISTOTLE ;; __bugbash__) echo BUGBASH ;; __unblock__) echo UNBLOCK ;; __load__) echo LOAD ;; __tokens__) echo TOKENS ;; __stranded__) echo 'NOT LANDED' ;; __update__) echo 'UPDATE Orbit' ;; __rollback__) echo 'ROLL BACK Orbit' ;; __yolo__) echo YOLO ;;
     *) echo "$1" ;;
   esac
 }

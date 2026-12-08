@@ -980,7 +980,7 @@ const MENU = read(MENU_FILE);
 const NO_PTY = NO_ZSH || (onPath('python3') ? false : 'python3 is not installed here (it drives the pseudo-terminal)');
 const view = (args, env = {}) => spawnExited('sh', [VIEW, ...args], { encoding: 'utf8', env: childEnv({ ...env }) });
 const menuBody = (name) => MENU.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(`ops_menu.zsh defines ${name}()`);
-const ROW_KEYS = ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
+const ROW_KEYS = ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__bugbash__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
 const actionRows = rows => rows.filter(row => !/^__(?:sep|spacer)_/.test(row));
 // rows with a live pane of their own (a watch job beside the builder), not built by _ops_cache_build
 const LIVE_KEYS = ['__mq__', '__tokens__', '__load__', '__einstein__'];
@@ -1083,6 +1083,8 @@ function assertOpsStartup(t, { r, log }, { budget = true } = {}) {
     'retired PROGRAMS watcher never starts');
   assert.equal(starts.filter(x => x.tool === 'node' && x.args.split(' ')[0].endsWith('/aristotle_view.mjs')).length, 0,
     'Aristotle shares the menu publisher rather than adding a Node startup');
+  assert.equal(starts.filter(x => x.tool === 'node' && x.args.split(' ')[0].endsWith('/bugbash_view.mjs')).length, 0,
+    'Bugbash shares the menu publisher rather than adding a Node startup');
   const queue = starts.filter(x => x.tool === 'node' && x.args.startsWith('scripts/merge-status.mjs'));
   for (let i = 1; i < queue.length; i++) assert.ok(queue[i].second - queue[i - 1].second >= 2, 'idle queue polls no faster than two seconds');
   if (budget) for (const tool of ['node', 'git']) assert.ok(measured.filter(x => x.tool === tool).length <= 25, `${tool} exceeds 25 starts`);
@@ -2409,9 +2411,11 @@ for (const age of [5, 10]) test(`preview reads cache: the preview command only r
   assert.doesNotMatch(MENU.slice(MENU.indexOf('sel=$(ops_fzf'), MENU.indexOf('_ops_cache_stop   #')).split('\n').filter(l => l.includes('--preview=') || l.includes('every(')).join('\n'), /source|_ops_preview/, 'fzf never sources agents.zsh for the menu');
   const build = menuBody('_ops_cache_build');
   const built = [...build.matchAll(/for k in ([_a-z ]+); do \{? ?_ops_cache_put/g)].flatMap((m) => m[1].trim().split(/\s+/));
-  built.push('__backlog__', '__worktrees__', '__pull__', '__stranded__', '__aristotle__', '__keep_awake__');
+  built.push('__backlog__', '__worktrees__', '__pull__', '__stranded__', '__aristotle__', '__bugbash__', '__keep_awake__');
   assert.match(build, /_ops_aristotle_put "\$c"/);
   assert.match(menuBody('_ops_aristotle_put'), /_ops_state_request "\$c" aristotle/);
+  assert.match(build, /_ops_bugbash_put "\$c"/);
+  assert.match(menuBody('_ops_bugbash_put'), /_ops_state_request "\$c" bugbash/);
   assert.match(menuBody('_ops_local_collect'), /_backlog_pane "\$c"/);
   assert.ok(menuBody('_ops_local_collect').includes('_ops_preview __worktrees__ "$c"'));
   for (const key of ['__pull__', '__stranded__']) assert.ok(menuBody('_ops_remote_collect').includes(`_ops_cache_put "$c" ${key}`));
@@ -3277,8 +3281,8 @@ test('unavailable destinations are hidden without changing section shortcut mean
   const out = fx.run('_ops_capabilities > "$CAP/unavailable"; _ops_menu_state "$CAP" >/dev/null; cat "$CAP/menu.on"; sh "$OPS_DIR/ops_view.sh" pick "$CAP" 3; sh "$OPS_DIR/ops_view.sh" pick "$CAP" 1', { CAP: c });
   assert.equal(out.status, 0, out.stderr);
   const keys = out.stdout.split('\n').filter(s => s.startsWith('__')).map(s => s.split('\t')[0]);
-  assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__pm__', '__brainstorm__', '__einstein__', '__aristotle__', '__sep_maintain__', '__pull__', '__worktrees__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
-  assert.match(out.stdout, /pos\(9\)/); // MAINTAIN starts at PULL in this displayed fixture
+  assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__pm__', '__brainstorm__', '__einstein__', '__aristotle__', '__bugbash__', '__sep_maintain__', '__pull__', '__worktrees__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
+  assert.match(out.stdout, /pos\(10\)/); // MAINTAIN starts at PULL in this displayed fixture
   assert.doesNotMatch(out.stdout, /accept/, 'section navigation never executes');
   const toggled = fx.run('COLUMNS=400; _ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"; _ops_preview __refresh__', { CAP: c });
   assert.match(toggled.stdout, /unavailable: commands.refresh/);
@@ -4671,7 +4675,7 @@ test('file opener keys are advertised in both pickers and only change the result
 // while filtering the memory browser. View, menu and input modes have no typed filter, so letters are fine there.
 test('a picker that filters on typed text binds no bare printable key (source)', () => {
   const offenders = [];
-  for (const file of ['agents.zsh', 'ops_menu.zsh', 'backlog.zsh', 'einstein.zsh', 'help.zsh']) {
+  for (const file of ['agents.zsh', 'ops_menu.zsh', 'backlog.zsh', 'einstein.zsh', 'bugbash.zsh', 'help.zsh']) {
     const lines = read(join(OPS, file)).split('\n');
     for (let i = 0; i < lines.length; i++) {
       if (/^\s*#/.test(lines[i]) || !/\bops_fzf\b/.test(lines[i])) continue;
@@ -5612,7 +5616,7 @@ test('UNBLOCK ends WORK with a cached label, and is unavailable without backlog'
   writeFileSync(join(c, 'unblock.row'), 'UNBLOCK · 3 holds · frees 7\n');
   let rows = view(['rows', '0', '0', 'on', '1', '', '', '', '', '', c]).stdout.trimEnd().split('\n');
   const workEnd = rows.findIndex(row => row.startsWith('__sep_maintain__\t'));
-  assert.deepEqual(rows.slice(workEnd - 4, workEnd).map(s => s.split('\t')[0]), ['__einstein__', '__aristotle__', '__drain__', '__unblock__']);
+  assert.deepEqual(rows.slice(workEnd - 5, workEnd).map(s => s.split('\t')[0]), ['__einstein__', '__aristotle__', '__bugbash__', '__drain__', '__unblock__']);
   assert.equal(plain(rows.find(l => l.startsWith('__unblock__'))), '__unblock__\t  🔓  UNBLOCK · 3 holds · frees 7');
   writeFileSync(join(c, 'unavailable'), '__unblock__\tbacklog\n');
   assert.doesNotMatch(view(['rows', '0', '0', 'on', '0', '', '', '', '', '', c]).stdout, /__unblock__/);

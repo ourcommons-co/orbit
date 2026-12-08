@@ -25,7 +25,7 @@ function fixture(t) {
   const rows = (env = {}) => run(['rows', '3', '0', 'on', '2', '', '', '', '', '', c], env);
   return { c, run, rows };
 }
-const work = ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__'];
+const work = ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__bugbash__', '__drain__', '__unblock__'];
 const maintain = ['__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__stranded__', '__update__', '__rollback__'];
 const config = ['__tokens__', '__load__', '__keep_awake__', '__terminal__', '__yolo__'];
 const ids = s => s.trimEnd().split('\n').map(l => l.split('\t')[0]);
@@ -69,7 +69,7 @@ test('40/60/80-column rows fit and align icons; the header is centred and loader
     const out = rows({ OPS_LIST_COLUMNS: String(width), NO_COLOR: '1' });
     assert.doesNotMatch(out, /\x1b|··/);
     for (const row of out.trimEnd().split('\n')) assert.ok(textCols(row.split('\t')[1]) <= width, row);
-    for (const [id, label] of [['__pull__', 'PULL'], ['__load__', 'LOAD'], ['__einstein__', 'EINSTEIN'], ['__aristotle__', 'ARISTOTLE'], ['__brainstorm__', 'SEEDLING']]) {
+    for (const [id, label] of [['__pull__', 'PULL'], ['__load__', 'LOAD'], ['__einstein__', 'EINSTEIN'], ['__aristotle__', 'ARISTOTLE'], ['__bugbash__', 'BUGBASH'], ['__brainstorm__', 'SEEDLING']]) {
       const line = out.split('\n').find(l => l.startsWith(id + '\t')).split('\t')[1];
       assert.equal(textCols(line.slice(0, line.indexOf(label))), 6, line);
     }

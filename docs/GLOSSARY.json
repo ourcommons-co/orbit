@@ -135,6 +135,12 @@
       "text": "Preview the saved learner profile, then choose Claude or Codex to open orbit aristotle in a new tab. It teaches the repository from its record: a baseline quiz on the first session, then a chat, over the restricted session host and optional local voice worker. The command also supports a fresh session fed the digest of a brake. See docs/ARISTOTLE.md for qualification and voice setup."
     },
     {
+      "term": "BUGBASH",
+      "where": "Ops · WORK",
+      "short": "Hunt bugs, approve a waiting plan, and watch a bash drain",
+      "text": "Preview recent hunts, plans awaiting approval, and live bashes with each member's rung, attempts, and budget used. Enter offers Hunt now (with optional focus), Approve a waiting plan (cross-check, review, and mint), and Drain an approved bugbash initiative. See docs/BUGBASH.md."
+    },
+    {
       "term": "Agent Deck",
       "where": "the window",
       "short": "Orbit's three-tab Ghostty window",

@@ -2,17 +2,43 @@
 
 [Documentation index](README.md)
 
-Orbit's bugbash turns systematic bug hunting, open-BF re-triage, cross-provider reproducer verification, and bounded multi-rung fixing into one control-plane workflow. The method and evidence behind it live in [the bugbash method write-up](research/bugbash-method.md).
+Orbit's bugbash turns systematic bug hunting, open-BF re-triage, cross-provider reproducer verification, and bounded multi-rung fixing into one control-plane workflow from Ops or the shell. The method and evidence behind it live in [the bugbash method write-up](research/bugbash-method.md).
 
-Currently shipped:
+Components:
 
-- `packs/bughunt.md` and `plugin/skills/bughunt/SKILL.md` (hunter pack and portable cross-harness skill)
-- `ops/bugbash_format.mjs` (pure plan parser, validator, and `validate` CLI)
+- `packs/bughunt.md` and `plugin/skills/bughunt/SKILL.md` (hunter pack and portable cross-harness skill; [Pack and skill](#pack-and-skill))
+- `ops/bugbash_format.mjs` (pure plan parser, validator, and `validate` CLI; [Plan format](#plan-format))
 - `orbit bugbash hunt` (`ops/bugbash.mjs`, `ops/bugbash_brief.mjs`): the hunt over the static, records and open-BF sources ([Hunt](#hunt)), and over the runtime browser and CLI/API sources when it has a target (`ops/bugbash_runtime.mjs`, [Runtime sources](#runtime-sources))
-- `orbit bugbash approve` (`ops/bugbash_approve.mjs`): the cross-check, the operator's review and the mint of the bugbash initiative ([Approve](#approve))
-- the bash: `orbit drain <EN>` over the minted initiative, under its bugbash policy and the operator's scoped exception (`orbit router grant bugbash`): more attempts, an escalation ladder, then the operator ([Bash](#bash))
+- `orbit bugbash approve` (`ops/bugbash_approve.mjs`): the cross-check, the operator's whole-plan review and the mint of the bugbash initiative ([Approve](#approve))
+- the bash: `orbit drain <EN> --provider auto` over the minted initiative, under its bugbash policy and the operator's scoped exception (`orbit router grant bugbash`): more attempts, an escalation ladder, then the operator ([Bash](#bash))
+- Ops `BUGBASH` (`ops/bugbash_view.mjs`, `ops/bugbash.zsh`): read-only overview of hunts, waiting plans, and live bashes beside interactive hunt, approve, and drain triggers ([Ops](#ops))
 
-The Ops entry is tracked as a subsequent task in the bugbash initiative.
+## Workflow end to end
+
+```text
+1. Hunt        orbit bugbash hunt [--focus <area>] [--since <ref>] [--target <url>]
+                 -> writes FINDINGS.md, reproducers/, evidence/, and PLAN.md in <ideas>/bugbash/<run>/
+2. Cross-check orbit bugbash approve <run> [--cross-check]
+   & Approve     -> replays reproducers offline under Seatbelt; opposing provider judges failure + expectation
+                 -> operator drops/includes items and approves once; mints EN + BF/RS + pending tests in one PR
+3. Exception   orbit router grant bugbash --initiative <EN> --max-attempts <n> --ladder <p...> --reference <r> --expires <date>
+   & Bash      orbit drain <EN> --provider auto [--check]
+                 -> climbs ladder rungs per policy & exception while reproducer stays intact and budget holds
+4. Ops         BUGBASH row in Ops WORK menu (next to EINSTEIN and ARISTOTLE)
+                 -> read-only status of hunts, waiting plans, and each member's rung n of N / attempts / spend
+```
+
+Nothing mutates backlog tasks until whole-plan approval ([Approve](#approve)), and no bug climbs beyond two attempts without an active operator exception ([Bash](#bash)).
+
+## Ops
+
+The **🐛 BUGBASH** row in the Ops **WORK** section (after `ARISTOTLE`, before `DRAIN`; [OPS-MENU.md](OPS-MENU.md#bugbash-hunt-cross-check-approve-and-bash)) gives one read-only view over the entire loop:
+
+- **Hunts:** live hunt lock/status and recent runs (`run`, `sources`, `outcome`, `findings`, and `cost`) from `<state>/bugbash/runs.jsonl`.
+- **Plans awaiting approval:** unapproved valid `PLAN.md` files with findings, whether cross-check is done or still needed (`--cross-check`), and default included/excluded counts. Malformed or escaping plans appear under `INVALID plans` without hiding valid ones.
+- **Bashes:** active and open bugbash `EN` initiatives, drain state, `orbit router grant bugbash` standing, overall bash spend against `budgetUsdPerBash`, and per-member `rung n of N`, `attempts`, `budget used` (with live reserves and unknown-cost flags), and any stop condition (`reproducer-challenged`, `reproducer-altered`, `budget-exhausted`, `cost-unknown-budget-hold`).
+
+Pressing **Enter** on `BUGBASH` only dispatches the existing commands: **Hunt now** (`orbit bugbash hunt`, with optional `--focus`, refusing a second live hunt), **Approve a waiting plan** (`orbit bugbash approve <run>` interactively with direct TTY prompts), or **Drain an approved bugbash initiative** (`orbit drain <EN> --provider auto`). Reading the Ops row and preview writes nothing to the repository or router store.
 
 ## Pack and skill
 
