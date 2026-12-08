@@ -325,7 +325,10 @@ path is refused before publication:
 - **New task files:**
   - one EN initiative, whose `depends_on` lists every member and whose front matter carries the `bugbash:` policy
     block ([TEMPLATES.md](TEMPLATES.md#the-bugbash-policy-block));
-  - a BF (`kind: bugfix`) for each approved bugfix;
+  - a BF (`kind: bugfix`) for each approved bugfix, carrying a typed `spec:` block (`effects.writes`, `outputs` mapping the
+    pending reproducer criterion `AC1`, `consequence`, `complexity`, and any `inputs`, `effects.changes`, `capabilities`,
+    `autonomy`, `constraints` supplied by the finding; defaulting to `[<pending test>]`, `low`, and `ordinary` when
+    omitted);
   - an RS for each investigation.
 
   Each body carries:
@@ -335,10 +338,12 @@ path is refused before publication:
 - **The selected open BF tasks:** each re-triaged `backlog/bf-*.md` gets an appended `## Bugbash finding` section.
   When the member has a committed pending reproducer (a `bugfix` finding), the update also appends a regression
   criterion running that pending reproducer (`node --test <test> && ! grep -q bugbash-pending <test>`), setting
-  `kind: bugfix` and a `suite-green` criterion when missing and mapping `spec.outputs` when a `spec:` block is
-  present; its `origin`, points, and existing metadata stay unchanged. An investigation finding or an excluded BF
-  included by the operator leaves front matter unchanged. The task joins as a member and is not duplicated. It must
-  still be open on the base.
+  `kind: bugfix` and a `suite-green` criterion when missing, emitting a valid `spec:` block when the task had none (or
+  completing an unfilled starter `spec:`, mapping the regression criterion and any pre-existing non-`suite-green`
+  criteria in `spec.outputs`), and appending the new `outputs` entry when a complete `spec:` block is already present;
+  its `origin`, points, and existing metadata stay unchanged. An investigation finding or an excluded BF included by the
+  operator leaves front matter unchanged. The task joins as a member and is not duplicated. It must still be open on the
+  base.
 - **Pending tests** under the project test root (`bugbash.pendingTest.dir`, default `tests/bugbash`):
   - the reproducer, committed byte for byte as `<run>-<finding>.reproducer.<ext>`;
   - `<run>-<finding>.test.mjs`, a `node:test` file that runs the reproducer from the repository root, marked `todo`
@@ -498,6 +503,7 @@ A `PLAN.md` file begins with YAML front matter (`--- ... ---`), followed by:
 | `points` | Positive integer size estimate. |
 | `cluster` | Non-empty kebab-case slug grouping findings by suspected root cause. |
 | `dedupe` | `{ matches, verdict }` where `matches` is a list of inspected task or finding ids (may be empty) and `verdict` is `new`, `existing-open-bf`, `duplicate-drop`, or `regression-of-archived`. |
+| `spec` | Optional typed spec block ([TEMPLATES.md](TEMPLATES.md#the-typed-spec-block)): for `kind: bugfix`, `effects.writes` (1 to 11 narrow relative paths or globs, no bare `*` or `**`), optional `consequence` (`low` \| `high`), `complexity` (`small` \| `ordinary` \| `complex` \| `consequential`), `inputs`, `effects.changes`, `capabilities`, `autonomy`, `constraints`, and `outputs` (without `ac`, which approval assigns). Omitted fields default at approval (`[<pending test>]`, `low`, `ordinary`, and mapped `outputs`). |
 
 ### Example PLAN.md
 
@@ -558,6 +564,21 @@ Scanned `static` and `records` at `HEAD` abc1234 (snapshot age 5m). Skipped `bro
   dedupe:
     matches: []
     verdict: new
+  spec:
+    inputs:
+      - { kind: path, ref: plugin/lib/config.mjs }
+    effects:
+      writes:
+        - plugin/lib/config.mjs
+        - tests/config.test.mjs
+      changes:
+        - config-schema
+    capabilities:
+      required:
+        - node-tests
+      tier_hint: standard
+    consequence: low
+    complexity: ordinary
 ```
 
 ## Excluded
