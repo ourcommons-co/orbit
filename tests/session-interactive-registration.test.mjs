@@ -93,7 +93,7 @@ function stub(f, tool) {
     const input = tool === 'claude' ? { session_id: id, cwd, hook_event_name: 'SessionStart', source: 'startup' }
       : tool === 'codex' ? { cwd, session_id: id, hook_event_name: 'SessionStart', source: 'startup' }
       : { cwd, conversationId: id, workspacePaths: [cwd] };
-    const r = spawnSync(process.execPath, [${JSON.stringify(HOOKS)}[tool]], { input: JSON.stringify(input), encoding: 'utf8', env: process.env });
+    const r = spawnSync(process.execPath, [${JSON.stringify(HOOKS)}[tool]], { input: JSON.stringify(input), encoding: 'utf8' });
     fs.appendFileSync(path.join(${JSON.stringify(f.root)}, 'hooks.jsonl'), JSON.stringify({ tool, id, out: r.stdout }) + '\\n');
   }
   if (process.env.STUB_TURN === '1') {
@@ -133,8 +133,14 @@ function launch(f, tool, dir, args, { env = {}, task = TASK, sync = true } = {})
     child.on('close', (status) => resolveRun({ status, stdout, stderr }));
   });
 }
-const calls = (f) => (existsSync(join(f.root, 'calls.jsonl')) ? readFileSync(join(f.root, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
-const hooks = (f) => (existsSync(join(f.root, 'hooks.jsonl')) ? readFileSync(join(f.root, 'hooks.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+// A stub that never ran leaves no log: that reads as no rows, any other read failure stays an error.
+function jsonLines(file) {
+  let text;
+  try { text = readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+  return text.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+const calls = (f) => jsonLines(join(f.root, 'calls.jsonl'));
+const hooks = (f) => jsonLines(join(f.root, 'hooks.jsonl'));
 const spokenIn = (text) => /SESSION NAME: ([a-z]+-[a-z]+(?:-\d+)?)/.exec(text)?.[1] ?? null;
 
 test('managed interactive Claude: a pending name and preallocated UUID before start, mirrored --name, the hook shows it, exit binds it; self and peer agree', { skip: NO_ZSH }, async (t) => {
