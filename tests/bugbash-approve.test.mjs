@@ -287,6 +287,172 @@ test('an approved plan mints one bugbash initiative with its new BF, the re-tria
   ok(lint);
 });
 
+test('a re-triaged BF gets its pending-reproducer criterion', async t => {
+  const { bugbashPolicy } = await import('../lib/router/attempts.mjs');
+  const { reproducersTouched } = await import('../plugin/lib/bugbash-reproducer.mjs');
+  const retriaged = (f, { preCommit } = {}) => {
+    if (preCommit) preCommit();
+    const plan = parsePlan(readFileSync(join(f.runDir, 'PLAN.md'), 'utf8'));
+    const f1 = plan.findings.find(x => x.id === 'F1');
+    const f2 = plan.findings.find(x => x.id === 'F2');
+    Object.assign(f2, { kind: 'bugfix', expectationSource: 'docs/APP.md#add', reproducer: f1.reproducer });
+    const front = { run: RUN, focus: plan.focus, sources: plan.sources, hunter: plan.hunter, recordsSnapshot: plan.recordsSnapshot, policy: plan.policy };
+    writeFileSync(join(f.runDir, 'PLAN.md'),
+      `---\n${JSON.stringify(front, null, 2)}\n---\n\n# Bugbash plan\n\n## Coverage\n\n${plan.coverage}\n\n## Findings\n\n\`\`\`yaml\n${JSON.stringify(plan.findings, null, 2)}\n\`\`\`\n\n## Excluded\n\n${plan.excluded}\n`);
+    ok(f.run(['--cross-check']));
+    ok(f.run(['--approve', '--include', 'F2', '--drop', 'F1', '--drop', 'F3', '--drop', 'F4']));
+    const [pr] = f.calls('gh').filter(c => c.argv[1] === 'create');
+    const branch = pr.argv[pr.argv.indexOf('--head') + 1];
+    const show = p => f.git('show', `origin/${branch}:${p}`);
+    const clone = join(f.root, 'clone-retriaged');
+    assert.equal(spawnExited('git', ['clone', '-q', '--no-local', '-b', branch, f.origin, clone], { env: f.env }).status, 0); hermeticGit(clone);
+    return { branch, show, clone, pendingPath: `tests/bugbash/${RUN}-f2.test.mjs` };
+  };
+
+  await t.test('bare open BF gets kind, regression criterion, suite-green, lint, ready, ac mark and ladder policy', t => {
+    const f = fixture(t);
+    const { branch, show, clone, pendingPath } = retriaged(f);
+    const was = parseTask(f.git('show', `origin/main:backlog/${EXISTING.toLowerCase()}.md`));
+    const now = parseTask(show(`backlog/${EXISTING.toLowerCase()}.md`));
+    assert.deepEqual(now.fm.origin, was.fm.origin);
+    assert.equal(now.fm.points, was.fm.points);
+    assert.equal(now.fm.kind, 'bugfix');
+    assert.ok(now.body.startsWith(was.body.trim()));
+    assert.match(now.body, /## Bugbash finding F2/);
+    assert.match(show(pendingPath), new RegExp(`\\{ todo: 'bugbash-pending: ${EXISTING}' \\}`));
+    const reg = now.fm.acceptance_criteria.find(ac => ac.check?.command === `node --test ${pendingPath} && ! grep -q bugbash-pending ${pendingPath}`);
+    assert.ok(reg, `expected regression criterion for ${pendingPath}, got ${JSON.stringify(now.fm.acceptance_criteria)}`);
+    assert.deepEqual([reg.id, reg.covers, reg.check.expected_exit], ['AC1', 'regression-test', 0]);
+    const suiteAc = now.fm.acceptance_criteria.find(ac => ac.covers === 'suite-green');
+    assert.deepEqual([suiteAc.id, suiteAc.check.command], ['AC2', 'node --test']);
+    assert.deepEqual(reproducersTouched({
+      changed: [`backlog/${EXISTING.toLowerCase()}.md`],
+      read: (rev, p) => (rev === 'head' ? show(p) : f.git('show', `origin/main:${p}`)),
+      baseRev: 'base', headRev: 'head',
+    }), [pendingPath]);
+    ok(spawnExited(process.execPath, [BACKLOG_CLI, 'lint'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+    ok(spawnExited(process.execPath, [BACKLOG_CLI, 'ready', EXISTING], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+    ok(spawnExited(process.execPath, [BACKLOG_CLI, 'ac', EXISTING, reg.id], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+    assert.equal(parseTask(readFileSync(join(clone, 'backlog', `${EXISTING.toLowerCase()}.md`), 'utf8')).fm.acceptance_criteria[0].done, true);
+    const pol = bugbashPolicy(clone, EXISTING);
+    assert.equal(pol?.error, undefined);
+    assert.equal(pol?.policy?.reproducer, pendingPath);
+  });
+
+  await t.test('open BF with existing criteria and spec appends next AC and maps spec.outputs under requireSpec', t => {
+    const f = fixture(t);
+    const { show, clone, pendingPath } = retriaged(f, { preCommit: () => {
+      const cfg = JSON.parse(readFileSync(join(f.main, '.orbit/config.json'), 'utf8'));
+      cfg.backlog.requireSpec = true;
+      writeFileSync(join(f.main, '.orbit/config.json'), JSON.stringify(cfg));
+      writeFileSync(join(f.main, 'backlog', `${EXISTING.toLowerCase()}.md`), `---
+id: ${EXISTING}
+title: "Defect ${EXISTING}"
+type: BF
+status: TODO
+owner: agent
+stream: implement
+kind: bugfix
+points: 2
+depends_on: []
+blocked_reason: null
+created: 2026-12-01
+origin: { by: operator, via: seedling, note: "an earlier report" }
+acceptance_criteria:
+  - id: AC1
+    covers: regression-test
+    text: Existing regression check
+    check:
+      command: node --test app.test.mjs
+      expected_exit: 0
+  - id: AC2
+    covers: suite-green
+    text: Suite passes
+    check:
+      command: node --test
+      expected_exit: 0
+spec:
+  inputs:
+    - { kind: path, ref: app.mjs }
+  outputs:
+    - { kind: path, ref: app.mjs, ac: [AC1] }
+  effects:
+    writes: [app.mjs]
+  consequence: low
+  complexity: ordinary
+---
+
+The earlier report of ${EXISTING}.
+`);
+      f.git('add', '.'); f.git('commit', '-qm', 'existing BF with spec'); f.git('push', '-qu', 'origin', 'main');
+    } });
+    const now = parseTask(show(`backlog/${EXISTING.toLowerCase()}.md`));
+    assert.equal(now.fm.acceptance_criteria.length, 3);
+    assert.equal(now.fm.acceptance_criteria[0].id, 'AC1');
+    assert.equal(now.fm.acceptance_criteria[1].id, 'AC2');
+    assert.deepEqual(now.fm.acceptance_criteria[2], {
+      id: 'AC3', covers: 'regression-test',
+      text: `The pending reproducer ${pendingPath} passes with its todo marker removed: add returns the sum`,
+      check: { command: `node --test ${pendingPath} && ! grep -q bugbash-pending ${pendingPath}`, expected_exit: 0 },
+    });
+    assert.deepEqual(now.fm.spec.outputs, [
+      { kind: 'path', ref: 'app.mjs', ac: ['AC1'] },
+      { kind: 'path', ref: pendingPath, ac: ['AC3'] },
+    ]);
+    ok(spawnExited(process.execPath, [BACKLOG_CLI, 'lint'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+    ok(spawnExited(process.execPath, [BACKLOG_CLI, 'ready', EXISTING], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+    const pol = bugbashPolicy(clone, EXISTING);
+    assert.equal(pol?.error, undefined);
+    assert.equal(pol?.policy?.reproducer, pendingPath);
+  });
+
+  await t.test('open BF with another valid kind keeps its kind and omits foreign covers', t => {
+    const f = fixture(t);
+    const { show, clone, pendingPath } = retriaged(f, { preCommit: () => {
+      writeFileSync(join(f.main, 'backlog', `${EXISTING.toLowerCase()}.md`), `---
+id: ${EXISTING}
+title: "Defect ${EXISTING}"
+type: BF
+status: TODO
+owner: agent
+stream: implement
+kind: ops-view
+points: 1
+depends_on: []
+blocked_reason: null
+created: 2026-12-01
+origin: { by: operator }
+acceptance_criteria:
+  - id: AC1
+    covers: view-test
+    text: View tested
+    check: { command: node --test view.test.mjs, expected_exit: 0 }
+  - id: AC2
+    covers: docs-updated
+    text: Docs updated
+    check: { command: test -f docs/OPS-MENU.md, expected_exit: 0 }
+  - id: AC3
+    covers: suite-green
+    text: Suite passes
+    check: { command: node --test, expected_exit: 0 }
+---
+
+An ops-view BF.
+`);
+      f.git('add', '.'); f.git('commit', '-qm', 'ops-view BF'); f.git('push', '-qu', 'origin', 'main');
+    } });
+    const now = parseTask(show(`backlog/${EXISTING.toLowerCase()}.md`));
+    assert.equal(now.fm.kind, 'ops-view');
+    const reg = now.fm.acceptance_criteria[3];
+    assert.equal(reg.id, 'AC4');
+    assert.equal(reg.covers, undefined);
+    assert.equal(reg.check.command, `node --test ${pendingPath} && ! grep -q bugbash-pending ${pendingPath}`);
+    ok(spawnExited(process.execPath, [BACKLOG_CLI, 'lint'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+    ok(spawnExited(process.execPath, [BACKLOG_CLI, 'ready', EXISTING], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' }));
+    assert.equal(bugbashPolicy(clone, EXISTING)?.policy?.reproducer, pendingPath);
+  });
+});
+
 test('a pending reproducer fails only once un-marked', t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'bugbash-pending-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));

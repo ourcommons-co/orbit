@@ -3,7 +3,8 @@
 // --repo lands in another adopted project's main checkout, reading only its config, backlog, hooks and yolo state;
 // --pr repairs a mint pull request this attempt record does not know; a repeated --from lands several drafts.
 // `orbit bugbash approve` (ops/bugbash_approve.mjs) lands through the same transaction, widened only as far as its
-// bugbash extras: pending reproducer tests under bugbash.pendingTest.dir and an appended section on selected open BF tasks.
+// bugbash extras: pending reproducer tests under bugbash.pendingTest.dir and updates (appended section plus optional
+// pending-reproducer regression criterion) on selected open BF tasks.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
@@ -11,9 +12,10 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { stringify } from 'yaml';
 import { CONFIG_FILE, expandHome, loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
+import { pendingCriterion } from '../plugin/lib/bugbash-reproducer.mjs';
 import { resolvePath, where } from '../plugin/lib/installed.mjs';
 import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
@@ -25,6 +27,7 @@ import { agentSession } from './dispatch_review.mjs';
 import { effectiveConsequence } from '../lib/task-readiness.mjs';
 import { backlogOf, CLOSED, create, OPEN, originOf, parseTask, prefixOf, TASK_ID, TYPES } from './backlog_cli.mjs';
 import { slugOf } from './backlog_mint.mjs';
+import { checked as hasCheck, coversOf } from './kind-gaps.mjs';
 import { critiquePath } from './socrates.mjs';
 
 export const USAGE = 'usage: orbit mint --from <draft> [--from <draft> ...] [--repo <main checkout>] [--pr <n>] [--note <note.md>] [--allow-degraded <reason>] [--skip-panel <reason>] [--check] [--json]';
@@ -95,11 +98,40 @@ export function checkPlaceholders(texts) {
   texts.forEach((_, i) => visit(i));
 }
 
+const UPDATE_KEYS = new Set(['id', 'append', 'criterion', 'suite']);
+const CRITERION_KEYS = new Set(['text', 'check', 'covers']);
+const CHECK_KEYS = new Set(['command', 'expected_exit']);
+const FRONT = /^---\n([\s\S]*?)\n---(?:\n|$)/;
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const suiteCommandOf = main => {
+  try { if (JSON.parse(readFileSync(join(main, 'package.json'), 'utf8')).scripts?.test) return 'npm test'; } catch { /* no package.json */ }
+  return 'node --test';
+};
+
+function validateUpdateCriterion(id, c, checkedTests) {
+  if (!isPlainObject(c)) throw new Error(`bugbash extras: ${id} criterion must be an object`);
+  const badCrit = Object.keys(c).find(k => !CRITERION_KEYS.has(k));
+  if (badCrit) throw new Error(`bugbash extras: unexpected field ${badCrit} in ${id} criterion`);
+  if (typeof c.text !== 'string' || !c.text.trim()) throw new Error(`bugbash extras: ${id} criterion needs non-empty text`);
+  if (c.covers !== undefined && c.covers !== 'regression-test') throw new Error(`bugbash extras: ${id} criterion covers must be regression-test`);
+  if (!isPlainObject(c.check)) throw new Error(`bugbash extras: ${id} criterion needs a check`);
+  const badCheck = Object.keys(c.check).find(k => !CHECK_KEYS.has(k));
+  if (badCheck) throw new Error(`bugbash extras: unexpected field ${badCheck} in ${id} criterion check`);
+  if (c.check.expected_exit !== undefined && c.check.expected_exit !== 0) throw new Error(`bugbash extras: ${id} criterion expected_exit must be 0`);
+  const cmd = c.check.command;
+  if (typeof cmd !== 'string' || /[\r\n]/.test(cmd) || cmd.trim() !== cmd) throw new Error(`bugbash extras: ${id} criterion check command must be a single trimmed line`);
+  const pending = pendingCriterion(cmd);
+  if (!pending) throw new Error(`bugbash extras: ${id} criterion check must be a pending-reproducer command (node --test <test> && ! grep -q bugbash-pending <test>)`);
+  if (!checkedTests.some(t => t.path === pending.test)) throw new Error(`bugbash extras: ${id} criterion names ${pending.test}, which is not among this approval's pending tests`);
+  return { ...(c.covers ? { covers: c.covers } : {}), text: c.text, check: { command: cmd, expected_exit: 0 } };
+}
+
 /**
  * A bugbash approval's extras, checked before anything is cut: `tests` are new pending reproducer files, each under the
  * project's test root (bugbash.pendingTest.dir) and outside the backlog folder; `updates` name existing BF tasks by id,
- * each getting `append` (Markdown) after its body, nothing else in the file changed. Text may use MINT-ID-<n>
- * placeholders. Returns { dir, tests, updates, digest }, the digest binding an attempt to this exact payload.
+ * each getting `append` (Markdown) after its body and optionally a confined pending-reproducer regression `criterion`
+ * (and `suite`), nothing else in the file changed. Text may use MINT-ID-<n> placeholders. Returns { dir, tests, updates,
+ * digest }, the digest binding an attempt to this exact payload.
  */
 export function bugbashExtras(p, { tests = [], updates = [] } = {}) {
   const dir = p.bugbash?.pendingTest?.dir ?? 'tests/bugbash';
@@ -116,26 +148,125 @@ export function bugbashExtras(p, { tests = [], updates = [] } = {}) {
     return { path: t.path, text: t.text };
   });
   const checkedUpdates = updates.map(u => {
-    const id = String(u?.id ?? '');
+    if (!isPlainObject(u)) throw new Error('bugbash extras: an update must be an object');
+    const id = String(u.id ?? '');
     if (!TASK_ID.test(id) || prefixOf(id) !== 'BF') throw new Error(`bugbash extras: ${id || 'an update'} is not a BF task id`);
+    const badKey = Object.keys(u).find(k => !UPDATE_KEYS.has(k));
+    if (badKey) throw new Error(`bugbash extras: unexpected field ${badKey} in update of ${id}`);
     if (typeof u.append !== 'string' || !u.append.trim()) throw new Error(`bugbash extras: the update of ${id} appends nothing`);
+    if (u.suite !== undefined) {
+      if (u.suite !== 'npm test' && u.suite !== 'node --test') throw new Error(`bugbash extras: ${id} suite must be "npm test" or "node --test"`);
+      if (u.criterion === undefined) throw new Error(`bugbash extras: ${id} names suite without a criterion`);
+    }
+    const criterion = u.criterion === undefined ? null : validateUpdateCriterion(id, u.criterion, checkedTests);
     const file = `${backlogDir}/${id.toLowerCase()}.md`;
     once(file);
-    return { id, file, append: u.append };
+    return { id, file, append: u.append, ...(criterion ? { criterion } : {}), ...(u.suite ? { suite: u.suite } : {}) };
   });
   const digest = createHash('sha256').update(JSON.stringify({ dir, tests: checkedTests, updates: checkedUpdates })).digest('hex');
   return { dir, tests: checkedTests, updates: checkedUpdates, digest };
 }
 
-/** The selected open BF task with `append` after its body, read from the attempt's fork so a resumed run writes the same. */
-function updatedBf(record, update, ids, env) {
+const yamlItems = (list, indent) => stringify(list, { lineWidth: 0 }).trimEnd().split('\n').map(l => `${indent}${l}`);
+
+function appendYamlList(lines, { key, at, endLimit, keyIndent, current, added, cannot }) {
+  if (at < 0) { lines.splice(endLimit + 1, 0, `${keyIndent}${key}:`, ...yamlItems(added, `${keyIndent}  `)); return; }
+  const rest = lines[at].slice(`${keyIndent}${key}:`.length).replace(/\s+#.*$/, '').trim();
+  if (rest) {
+    if (!rest.startsWith('[') || !rest.endsWith(']')) throw cannot();
+    lines.splice(at, 1, `${keyIndent}${key}:`, ...yamlItems([...current, ...added], `${keyIndent}  `));
+    return;
+  }
+  let end = at;
+  for (let i = at + 1; i <= endLimit; i++) {
+    const l = lines[i];
+    if (l.trim() === '' || /^#/.test(l)) continue;
+    if (l.startsWith(keyIndent) && !l.startsWith(`${keyIndent} `) && !l.startsWith(`${keyIndent}-`)) break;
+    end = i;
+  }
+  const indent = /^(\s*)- /.exec(lines.slice(at + 1, end + 1).find(l => /^\s*- /.test(l)) ?? '')?.[1] ?? `${keyIndent}  `; // safety-allow: regular-expression match, no child process
+  lines.splice(end + 1, 0, ...yamlItems(added, indent));
+}
+
+function setTaskKind(lines, kind) {
+  const k = lines.findIndex(l => /^kind:/.test(l));
+  if (k >= 0) { lines[k] = `kind: ${kind}`; return; }
+  const after = ['stream', 'type', 'title'].map(key => lines.findIndex(l => l.startsWith(`${key}:`))).find(i => i >= 0);
+  lines.splice(after == null ? lines.length : after + 1, 0, `kind: ${kind}`);
+}
+
+function appendSpecOutput(lines, fm, newOutput, wantOutputs, cannot) {
+  const s = lines.findIndex(l => /^spec:/.test(l));
+  if (s < 0) throw cannot();
+  const sRest = lines[s].slice('spec:'.length).replace(/\s+#.*$/, '').trim();
+  if (sRest) {
+    if (!sRest.startsWith('{') || !sRest.endsWith('}')) throw cannot();
+    lines.splice(s, 1, 'spec:', ...yamlItems({ ...fm.spec, outputs: wantOutputs }, '  '));
+    return;
+  }
+  let specEnd = s;
+  for (let i = s + 1; i < lines.length && (/^\s/.test(lines[i]) || lines[i].trim() === '' || /^#/.test(lines[i])); i++) {
+    if (lines[i].trim()) specEnd = i;
+  }
+  const childKey = lines.slice(s + 1, specEnd + 1).map(l => /^(\s+)[A-Za-z_][\w-]*:/.exec(l)).find(Boolean); // safety-allow: regular-expression match, no child process
+  const specIndent = childKey?.[1] ?? '  ';
+  const o = lines.findIndex((l, i) => i > s && i <= specEnd && l.startsWith(`${specIndent}outputs:`));
+  appendYamlList(lines, { key: 'outputs', at: o, endLimit: specEnd, keyIndent: specIndent, current: fm.spec.outputs ?? [], added: [newOutput], cannot });
+}
+
+function appendTaskFrontMatter(text, update, ids, main) {
+  const { fm } = parseTask(text);
+  const cannot = () => new Error(`${update.file}: its front matter has a layout bugbash approve cannot edit safely`);
+  const m = FRONT.exec(text); // safety-allow: regular-expression match, no child process
+  if (!m) throw cannot();
+  if (fm.acceptance_criteria !== undefined && !Array.isArray(fm.acceptance_criteria)) {
+    throw new Error(`${update.file}: acceptance_criteria is not a list`);
+  }
+  const acs = fm.acceptance_criteria ?? [];
+  let n = Math.max(0, ...acs.map(a => Number(/^AC(\d+)$/.exec(String(a?.id ?? ''))?.[1] ?? 0))); // safety-allow: regular-expression match, no child process
+  const setKindTo = fm.kind == null ? 'bugfix' : null;
+  const effectiveKind = setKindTo ?? fm.kind;
+  const regId = `AC${++n}`;
+  const added = [{
+    id: regId,
+    ...(effectiveKind === 'bugfix' ? { covers: 'regression-test' } : {}),
+    text: fillNumbered(update.criterion.text, ids),
+    check: { command: update.criterion.check.command, expected_exit: 0 },
+  }];
+  if (effectiveKind === 'bugfix' && !acs.some(a => coversOf(a).includes('suite-green') && hasCheck(a))) {
+    added.push({ id: `AC${++n}`, covers: 'suite-green', text: 'The whole suite passes.', check: { command: update.suite ?? suiteCommandOf(main), expected_exit: 0 } });
+  }
+  const newOutput = isPlainObject(fm.spec) && (fm.spec.outputs === undefined || Array.isArray(fm.spec.outputs))
+    ? { kind: 'path', ref: pendingCriterion(update.criterion.check.command).test, ac: [regId] } : null;
+  const wantOutputs = newOutput ? [...(fm.spec.outputs ?? []), newOutput] : null;
+
+  const lines = m[1].split('\n');
+  const at = lines.findIndex(l => /^acceptance_criteria:/.test(l));
+  appendYamlList(lines, { key: 'acceptance_criteria', at, endLimit: lines.length - 1, keyIndent: '', current: acs, added, cannot });
+  if (setKindTo) setTaskKind(lines, setKindTo);
+  if (newOutput) appendSpecOutput(lines, fm, newOutput, wantOutputs, cannot);
+
+  const next = `---\n${lines.join('\n')}\n---${text.slice(m[0].length) ? `\n${text.slice(m[0].length)}` : '\n'}`;
+  const p = parseTask(next);
+  const mask = obj => ({ ...obj, kind: null, acceptance_criteria: null, ...(newOutput ? { spec: null } : {}) });
+  const wantSpec = newOutput ? { ...fm.spec, outputs: wantOutputs } : fm.spec;
+  if (!p.fm || p.fm.kind !== effectiveKind || !isDeepStrictEqual(p.fm.acceptance_criteria ?? [], [...acs, ...added])
+    || (newOutput && !isDeepStrictEqual(p.fm.spec, wantSpec)) || !isDeepStrictEqual(mask(p.fm), mask(fm))) {
+    throw cannot();
+  }
+  return next;
+}
+
+/** The selected open BF task with `append` after its body (and optional regression criterion), read from the attempt's fork so a resumed run writes the same. */
+function updatedBf(record, update, ids, env, main) {
   const rel = gitPath(record.worktree, update.file);
   const at = run(record.worktree, 'git', ['show', `${record.fork}:${rel}`], { env });
   if (at.status !== 0) throw new Error(`bugbash approve updates only an existing open BF task: ${update.file} is not on ${record.base}`);
   const { fm } = parseTask(at.stdout);
   if (fm?.id !== update.id || (fm.type ?? prefixOf(fm.id)) !== 'BF') throw new Error(`bugbash approve: ${update.file} is not the BF task ${update.id}`);
   if (CLOSED.includes(fm.status) || !OPEN.includes(fm.status)) throw new Error(`bugbash approve updates only an open BF task: ${update.id} is ${fm.status}`);
-  return `${at.stdout.trimEnd()}\n\n${fillNumbered(update.append, ids).trim()}\n`;
+  const base = update.criterion ? appendTaskFrontMatter(at.stdout, update, ids, main) : at.stdout;
+  return `${base.trimEnd()}\n\n${fillNumbered(update.append, ids).trim()}\n`;
 }
 
 /**
@@ -612,7 +743,7 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
       containedPath(record.worktree, t.path);
       writeAtomic(file, fillNumbered(t.text, ids), { mode: 0o644 });
     }
-    for (const u of extras?.updates ?? []) writeAtomic(containedPath(record.worktree, u.file), updatedBf(record, u, ids, env), { mode: 0o644 });
+    for (const u of extras?.updates ?? []) writeAtomic(containedPath(record.worktree, u.file), updatedBf(record, u, ids, env, p.main), { mode: 0o644 });
     update({ state: 'checking', error: null });
     confine(record, git);
     preflight(p, record, line, env);
