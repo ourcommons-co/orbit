@@ -954,8 +954,16 @@ ops
   assert.equal(after.echo, true);
   assert.equal(after.erase, 8, 'caller erase (^H) survived _OPS_TTY_BASE');
   assert.equal(after.werase, 23, 'caller werase (^W) survived _OPS_TTY_BASE');
-  assert.match(after.out, /PULL_TTY=.*icanon.*isig.*echo.*icrnl.*opost/);
-  assert.match(after.out, /ORBIT_TTY=.*icanon.*isig.*echo.*icrnl.*opost/);
+  const plainOut = after.out.replace(/\x1b\[[0-9;]*m/g, '');
+  const pullLine = plainOut.split(/\r?\n/).find(l => l.includes('PULL_TTY='));
+  const orbitLine = plainOut.split(/\r?\n/).find(l => l.includes('ORBIT_TTY='));
+  assert.ok(pullLine, `missing PULL_TTY line in:\n${plainOut}`);
+  assert.ok(orbitLine, `missing ORBIT_TTY line in:\n${plainOut}`);
+  for (const [label, line] of [['PULL_TTY', pullLine], ['ORBIT_TTY', orbitLine]]) {
+    for (const flag of ['icrnl', 'opost', 'onlcr', 'isig', 'icanon', 'echo']) {
+      assert.match(line, new RegExp(`(?:^|\\s)${flag}(?:\\s|$)`), `${label} restored ${flag}: ${line}`);
+    }
+  }
 
   // 2. Piped non-TTY no-op test (WITHOUT setsid): a piped child calling _ops_tty_sane must never mutate parent controlling terminal.
   const pipedScript = `
