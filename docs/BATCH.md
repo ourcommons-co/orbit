@@ -1420,7 +1420,7 @@ from the lane's previous run. See docs/PROGRAM.md, “The message protocol,” f
 | `orbit chain plan-check <plan> [--json]` | plan author | Validates a plan. Exit 0 valid, 1 invalid with every error, 2 usage. |
 | `run.mjs init <plan> <run> [--first-unit N] [--smoke] [--unit-cap N] [--wall-clock-hours H] [--budget-usd B] [--handover-pct P] [--body-file F] [--adopt]` | whoever sets up a run | Validates the plan with the overrides applied, writes `run.json` and the first handover, logs `run-init`. |
 | `orbit chain launch <run> <unit> [--dry-run]` | supervisor | `run.mjs preflight`, checkout checks, starts the agent detached and logs `agent-launched` before releasing it, stops its cozempic guard and logs `guard-checked`. |
-| `orbit chain briefs-report [--since <YYYY-MM-DD>] [--units] [--json]` | operator, brief author | Read local run logs and group accepted and stopped units by the complete launch brief hash set, with unit count, accepted count, median `ci_attempts`, median `cost_usd`, stops, routes and the run/unit list; also drain outcomes by pack revision ([EINSTEIN.md](EINSTEIN.md#scanners)). |
+| `orbit chain briefs-report [--since <YYYY-MM-DD>] [--units] [--json]` | operator, brief author | Read local run logs and group accepted and stopped units by the complete launch brief hash set, with unit count, accepted count, median `ci_attempts`, median `cost_usd`, stops, routes and the run/unit list; also drain outcomes by pack revision ([EINSTEIN.md](EINSTEIN.md#scanners)) and per-rung bugbash outcomes across drains ([BUGBASH.md](BUGBASH.md#watching-it)). |
 | `run.mjs queue-check <run>` | supervisor | Observe each member queued PR once per round; log `pr-landed` or `pr-ejected`. Failed reads refuse. |
 | `orbit chain transcript --provider <claude\|codex> --session <id> --json` | supervisor | Finds the session by id across Claude projects folders (newest parent match) or the existing Codex rollout lookup. Provider defaults to CHAIN_PROVIDER, else claude. JSON: `transcript`, `subagents`, `changed_at` (newest parent/subagent mtime), `idle_minutes` (one decimal). Exit 0 found, 2 missing/unreadable (no path), 1 invalid arguments; Mirror unsupported. No assistant usage is needed. |
 | `run.mjs next <run> [--wait M]` | supervisor | The next action (section 7). With `--wait`, it blocks up to M minutes while the answer is `wait`, and a wait it gives up on carries `idle_minutes` (since the log's last line) for the hang check. |
@@ -1463,6 +1463,15 @@ acceptance when missing). The first Einstein run on the dev machine, 2026-11-04,
 counts every non-cancelled workflow run on the branch. This differs from the dispatched-row
 `test`-workflow-through-first-green definition in docs/CONFIG.md; do not compare those medians
 as though they measure the same thing.
+
+When `<state>/drain/*/report.json` (`ORBIT_STATE_DIR` or the main checkout's `.orbit`) holds `bugbash.rungs`,
+`orbit chain briefs-report` also sums bugbash rungs across those drains: per rung, `attempts`, `landed`,
+`eligible_failures`, `escalations` attempted, and verified `rescues`, together with the distinct `profiles` seen at
+that rung. In text output, the bugbash rungs table sits beside the pack-revision drain table whenever at least one
+bugbash drain contributes rungs (and is omitted otherwise); `--json` includes `bugbash: { drains, rungs }`. Drains
+whose `report.json` has no `bugbash` key, or whose `report.json` is absent, contribute nothing and are never counted
+as zero rescues. `--since` filters bugbash drain reports by `ended` (falling back to `started`). Corrupt
+`report.json` files or malformed `bugbash.rungs` entries refuse rather than reporting partial totals.
 
 A real run is supervised by a session on the supervisor brief, not by `supervise`: recovery
 needs judgement (reading a crashed agent's evidence and writing a recovery handover). The

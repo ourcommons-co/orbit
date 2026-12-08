@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Compare recorded unit outcomes by the brief bytes published at launch. Local, read only.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { containedPath, runPath } from '../plugin/lib/paths.mjs';
 import { mainCheckout, topLevel } from '../plugin/lib/config.mjs';
@@ -18,14 +19,18 @@ function median(values) {
 
 const round = value => Math.round(value * 1000) / 1000;
 const SETTLED = new Set(['landed', 'ended']);   // a launch with an outcome: live, refused and never-launched rows have none yet
+const RUNG_COUNTS = ['attempts', 'landed', 'eligible_failures', 'escalations', 'rescues'];
+
+function drainDirs(state) {
+  try { return readdirSync(path.join(state, 'drain'), { withFileTypes: true }).filter(d => d.isDirectory()).sort((a, b) => a.name.localeCompare(b.name)); }
+  catch (e) { if (e.code !== 'ENOENT') throw e; return []; }
+}
 
 /** Drain outcomes by the pack revision of each task's first attempt. A task's retries are one family; pass^k is pass@1 to the k. */
 export function drainOutcomes(state, since) {
-  let dirs;
-  try { dirs = readdirSync(path.join(state, 'drain'), { withFileTypes: true }); }
-  catch (e) { if (e.code !== 'ENOENT') throw e; return []; }
+  const dirs = drainDirs(state);
   const families = new Map();
-  for (const dir of dirs.filter(d => d.isDirectory())) {
+  for (const dir of dirs) {
     for (const row of lines(path.join(state, 'drain', dir.name, 'attempts.jsonl')).filter(a => SETTLED.has(a.outcome))) {
       if (!families.has(row.task)) families.set(row.task, []);
       families.get(row.task).push(row);
@@ -53,6 +58,52 @@ export function drainOutcomes(state, since) {
     const { first, tasks, ...group } = groups.get(key), pass = first / tasks.length;
     return { ...group, families: tasks.length, pass_at_1: round(pass), pass_k: Object.fromEntries([1, 2, 3].map(k => [k, round(pass ** k)])), tasks: tasks.sort() };
   });
+}
+
+function validateRung(file, r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r) || !Number.isInteger(r.rung) || r.rung < 1) {
+    throw new Error(`${file}: invalid bugbash rung entry`);
+  }
+  if (r.profiles !== undefined && (!Array.isArray(r.profiles) || r.profiles.some(p => typeof p !== 'string'))) {
+    throw new Error(`${file}: invalid bugbash rung profiles`);
+  }
+  for (const field of RUNG_COUNTS) {
+    if (!Number.isInteger(r[field]) || r[field] < 0) throw new Error(`${file}: invalid bugbash rung ${field}`);
+  }
+}
+
+/** Per-rung bugbash outcomes summed across drains' report.json `bugbash.rungs`. Drains without `bugbash` contribute nothing. */
+export function bugbashOutcomes(state, since) {
+  const rungs = new Map();
+  let drains = 0;
+  for (const dir of drainDirs(state)) {
+    const file = path.join(state, 'drain', dir.name, 'report.json');
+    let raw;
+    try { raw = readFileSync(file, 'utf8'); }
+    catch (e) { if (e.code === 'ENOENT') continue; throw e; }
+    let doc;
+    try { doc = JSON.parse(raw); }
+    catch (e) { throw new Error(`${file}: ${e.message}`); }
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error(`${file}: expected a JSON object`);
+    if (doc.bugbash == null) continue;
+    if (typeof doc.bugbash !== 'object' || Array.isArray(doc.bugbash) || !Array.isArray(doc.bugbash.rungs)) {
+      throw new Error(`${file}: expected bugbash.rungs array`);
+    }
+    for (const r of doc.bugbash.rungs) validateRung(file, r);
+    if (since !== undefined && !(Date.parse(doc.ended ?? doc.started) >= since)) continue;
+    if (!doc.bugbash.rungs.length) continue;
+    drains += 1;
+    for (const r of doc.bugbash.rungs) {
+      let group = rungs.get(r.rung);
+      if (!group) {
+        group = { rung: r.rung, profiles: [], attempts: 0, landed: 0, eligible_failures: 0, escalations: 0, rescues: 0 };
+        rungs.set(r.rung, group);
+      }
+      for (const p of r.profiles ?? []) if (p && !group.profiles.includes(p)) group.profiles.push(p);
+      for (const field of RUNG_COUNTS) group[field] += r[field];
+    }
+  }
+  return { drains, rungs: [...rungs.values()].sort((a, b) => a.rung - b.rung) };
 }
 
 // Only publish paths to files that exist; do not search for a different session's log.
@@ -119,11 +170,15 @@ function report({ since }) {
   }
   const main = process.env.ORBIT_STATE_DIR ? null : mainCheckout(root);   // null outside git: no drains to read
   const state = process.env.ORBIT_STATE_DIR ?? (main && path.join(main, '.orbit'));
-  return { drains: state ? drainOutcomes(state, since) : [], versions: [...versions.values()].map(group => ({ ...group, unit_count: group.units.length,
-    accepted: group.units.filter(u => u.outcome === 'accepted').length,
-    median_ci_attempts: median(group.units.map(u => u.ci_attempts)), median_cost_usd: median(group.units.map(u => u.cost_usd)),
-    stops: group.units.filter(u => u.outcome === 'stopped').length, routes: group.units.reduce((n, u) => n + u.routes, 0),
-  })) };
+  return {
+    drains: state ? drainOutcomes(state, since) : [],
+    bugbash: state ? bugbashOutcomes(state, since) : { drains: 0, rungs: [] },
+    versions: [...versions.values()].map(group => ({ ...group, unit_count: group.units.length,
+      accepted: group.units.filter(u => u.outcome === 'accepted').length,
+      median_ci_attempts: median(group.units.map(u => u.ci_attempts)), median_cost_usd: median(group.units.map(u => u.cost_usd)),
+      stops: group.units.filter(u => u.outcome === 'stopped').length, routes: group.units.reduce((n, u) => n + u.routes, 0),
+    })),
+  };
 }
 
 const cell = value => String(value ?? 'unknown').replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ');
@@ -139,20 +194,32 @@ function markdown(result, units) {
   ]) : table(header, rows);
   const drainHeader = ['pack', 'pack_sha', 'families', 'attempts', 'landed', 'pass@1', 'pass^1', 'pass^2', 'pass^3', 'tasks'];
   const drainRows = result.drains.map(g => [g.pack, g.pack_sha, g.families, g.attempts, g.landed, g.pass_at_1, g.pass_k[1], g.pass_k[2], g.pass_k[3], g.tasks.join(', ')]);
+  const bugbashHeader = ['rung', 'profiles', 'attempts', 'landed', 'eligible_failures', 'escalations', 'rescues'];
+  const bugbashRows = (result.bugbash?.rungs ?? []).map(g => [g.rung, g.profiles.length ? g.profiles.join(', ') : null,
+    g.attempts, g.landed, g.eligible_failures, g.escalations, g.rescues]);
   return ['Brief versions (observations, not measured effects; missing values are unknown).', '', ...versionRows,
-    ...(drainRows.length ? ['', 'Drain outcomes by pack revision (a task and its retries are one family; pass^k is pass@1 to the k).', '', ...table(drainHeader, drainRows)] : [])].join('\n');
+    ...(drainRows.length ? ['', 'Drain outcomes by pack revision (a task and its retries are one family; pass^k is pass@1 to the k).', '', ...table(drainHeader, drainRows)] : []),
+    ...(bugbashRows.length ? ['', `Bugbash rungs across drains (${result.bugbash.drains} bugbash drain${result.bugbash.drains === 1 ? '' : 's'}; observations, not measured effects).`, '', ...table(bugbashHeader, bugbashRows)] : []),
+  ].join('\n');
 }
 
-try {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { since: { type: 'string' }, json: { type: 'boolean' }, units: { type: 'boolean' } } });
-  if (positionals.length) throw new Error('usage: orbit chain briefs-report [--since <YYYY-MM-DD>] [--units] [--json]');
-  let since;
-  if (values.since !== undefined) {
-    since = Date.parse(`${values.since}T00:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(values.since) || !Number.isFinite(since) || new Date(since).toISOString().slice(0, 10) !== values.since) {
-      throw new Error('--since must be a valid YYYY-MM-DD date (UTC)');
+function isMain() {
+  try { return Boolean(process.argv[1]) && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]); }
+  catch { return false; }
+}
+
+if (isMain()) {
+  try {
+    const { values, positionals } = parseArgs({ allowPositionals: true, options: { since: { type: 'string' }, json: { type: 'boolean' }, units: { type: 'boolean' } } });
+    if (positionals.length) throw new Error('usage: orbit chain briefs-report [--since <YYYY-MM-DD>] [--units] [--json]');
+    let since;
+    if (values.since !== undefined) {
+      since = Date.parse(`${values.since}T00:00:00Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(values.since) || !Number.isFinite(since) || new Date(since).toISOString().slice(0, 10) !== values.since) {
+        throw new Error('--since must be a valid YYYY-MM-DD date (UTC)');
+      }
     }
-  }
-  const result = report({ since });
-  console.log(values.json ? JSON.stringify(result, null, 2) : markdown(result, values.units));
-} catch (e) { console.error(e.message); process.exitCode = 1; }
+    const result = report({ since });
+    console.log(values.json ? JSON.stringify(result, null, 2) : markdown(result, values.units));
+  } catch (e) { console.error(e.message); process.exitCode = 1; }
+}
