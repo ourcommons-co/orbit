@@ -2,7 +2,7 @@
 id: BF-MXIY5XVM0I19
 title: "Wire the mid-run tripwires into drain: stop a run that edits a protected path, log silence, and feed quarantine"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -20,6 +20,7 @@ acceptance_criteria:
       command: "node --test tests/drain-tripwires.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: suite-green
     text: "The whole suite passes."
     check:

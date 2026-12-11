@@ -2,7 +2,7 @@
 id: EN-MXIY5YNNGCD5
 title: "Let a run's state record name a failure attribution: context, procedure, interface or none"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -27,6 +27,7 @@ acceptance_criteria:
       command: "grep -q 'failure_attribution' docs/DRAIN.md"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: suite-green
     text: "The whole suite passes."
     check:

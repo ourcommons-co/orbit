@@ -2,7 +2,7 @@
 id: CH-MXIY5YRZPC0C
 title: "Check in CI that every path and orbit command a shipped skill names exists, and give each skill a 'Not for' line"
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -27,6 +27,7 @@ acceptance_criteria:
       command: "for f in plugin/skills/*/SKILL.md; do grep -m1 '^description:' $f | grep -q 'Not for' || exit 1; done"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: suite-green
     text: "The whole suite passes."
     check:

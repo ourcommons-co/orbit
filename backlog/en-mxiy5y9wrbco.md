@@ -2,7 +2,7 @@
 id: EN-MXIY5Y9WRBCO
 title: "Record Orbit's installed version on every launch row"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -27,6 +27,7 @@ acceptance_criteria:
       command: "grep -q 'orbit: { version, sha }' docs/ROUTER.md"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: suite-green
     text: "The whole suite passes."
     check:

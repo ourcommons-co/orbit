@@ -2,7 +2,7 @@
 id: EN-MXIY5YEFPUF5
 title: "Show the prompt-cache hit rate in the drain report and the health scorecard"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -27,6 +27,7 @@ acceptance_criteria:
       command: "grep -q 'cache hit rate' docs/OPS-MENU.md"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: suite-green
     text: "The whole suite passes."
     check:

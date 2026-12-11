@@ -2,7 +2,7 @@
 id: EN-MXIY5Y53Q87C
 title: "Log every rule-bypass guard refusal with a rule id and Orbit's installed version, yolo or not"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: hook
@@ -20,6 +20,7 @@ acceptance_criteria:
       command: "node --test tests/rule-bypass-guard-log.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: suite-green
     text: "The whole suite passes."
     check:

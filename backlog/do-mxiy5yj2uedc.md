@@ -2,7 +2,7 @@
 id: DO-MXIY5YJ2UEDC
 title: "Correct ROUTER.md's retired-Jev lines and make the router eval's ship bar measure outcomes, not low-effort share"
 type: DO
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -20,6 +20,7 @@ acceptance_criteria:
       command: "! grep -qE 'Jev advice (uses|stops)' docs/ROUTER.md && grep -q 'Effort floor (TALE)' evals/promptfoo/README.md"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: suite-green
     text: "The whole suite passes."
     check:

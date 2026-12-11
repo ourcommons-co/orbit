@@ -2,7 +2,7 @@
 id: BF-MXIY5Y0JW9E5
 title: "Check a worker's committed paths against the protected list, .orbit/config.json included, in Orbit's pre-commit"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -20,6 +20,7 @@ acceptance_criteria:
       command: "node --test --test-name-pattern=PROTECTED_WORKER_PATHS tests/safety-wrapper.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: suite-green
     text: "The whole suite passes."
     check:
