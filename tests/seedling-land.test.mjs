@@ -506,7 +506,7 @@ test('seedling under commands.land hands the pull request to the project and nev
   const fx = fixture(t, { land: 'node scripts/land.cjs prepare --no-wait' });
   mkdirSync(join(fx.main, 'scripts'), { recursive: true });
   const out = join(fx.main, '..', 'land-call.json');
-  writeFileSync(join(fx.main, 'scripts/land.cjs'), `require('fs').writeFileSync(${JSON.stringify(out)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('ORBIT_LAND_'))) })); console.log('queued by the project');\n`);
+  writeFileSync(join(fx.main, 'scripts/land.cjs'), `require('fs').writeFileSync(${JSON.stringify(out)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env: Object.fromEntries(['PR', 'HEAD', 'BASE', 'BRANCH', 'REPO'].map(k => ['ORBIT_LAND_' + k, process.env['ORBIT_LAND_' + k]])) })); console.log('queued by the project');\n`);
   fx.mint(); ok(fx.run('y\n'));
   assert.equal(ghCalls(fx, 'pr merge').length, 0);
   const call = JSON.parse(readFileSync(out, 'utf8'));
