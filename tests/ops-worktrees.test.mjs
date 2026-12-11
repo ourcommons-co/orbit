@@ -2624,6 +2624,24 @@ test('WORKTREES rows cover every launch route', () => {
   assert.equal(nested.find(r => r.id === 'ended').remove, false, 'removing the session could remove a nested worktree');
 });
 
+test('WORKTREES drops ended dispatch runs once their worktree is cleaned', () => {
+  const run = (id, state, worktree) => `RUN\t${JSON.stringify({ id, provider: 'claude', state, task: 'T-' + id, ...(worktree ? { worktree } : {}) })}`;
+  const text = [
+    'MAIN\t/repo\tstaging', 'WT\t/repo/.claude/worktrees/kept\tfeat/kept\t0\tT-KEPT', 'SPACE\t/space\tspace',
+    run('done-gone', 'done', '/repo/.claude/worktrees/gone'), run('failed-gone', 'failed', '/repo/.worktrees/gone'),
+    run('crashed-elsewhere', 'interrupted', '/elsewhere/gone'), run('failed-none', 'failed'),
+    run('failed-kept', 'failed', '/repo/.claude/worktrees/kept'), run('done-space', 'done', '/space'),
+    run('running-gone', 'running', '/repo/.claude/worktrees/new'),
+    'SESSION\t\tended-gone\tdone\t/repo/.claude/worktrees/gone/sub', 'SESSION\t\ton-main\tdone\t/repo/docs',
+  ].join('\n');
+  const rows = agentRows(parse(text));
+  assert.deepEqual(rows.filter(r => r.mode === 'headless').map(r => r.id).sort(), ['done-space', 'failed-kept', 'running-gone']);
+  assert.equal(rows.find(r => r.id === 'ended-gone'), undefined, 'a deleted nested worktree is not the main checkout');
+  assert.equal(rows.find(r => r.id === 'on-main').path, '/repo');
+  const display = plain(render({ text, width: 180 }));
+  assert.doesNotMatch(display, /T-done-gone|T-failed-gone|T-failed-none|T-crashed-elsewhere/);
+});
+
 test('WORKTREES writes nothing to the repository or to a provider', { skip: NO_ZSH }, t => {
   const fx = fixture(t), dir = fx.add('live');
   const run = join(fx.main, '.orbit', 'dispatch', 'run-one');
