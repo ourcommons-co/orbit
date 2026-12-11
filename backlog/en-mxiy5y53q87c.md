@@ -13,6 +13,7 @@ created: 2026-12-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: hook-test
     text: "A refusal by the rule-bypass guard appends one row to the guard's refusal log with time, session, tool, a stable rule id, the reason and Orbit's installed version, in a yolo session and outside one; before this change a refusal outside yolo was not logged and no row carried a rule id or version."
     check:
@@ -27,11 +28,14 @@ acceptance_criteria:
 spec:
   outputs:
     - { kind: path, ref: plugin/hooks/rule-bypass-guard.mjs, ac: [AC1] }
-    - { kind: path, ref: plugin/lib/rule-guard.mjs, ac: [AC1] }
+    - { kind: path, ref: plugin/lib/guard-log.mjs, ac: [AC1] }
+    - { kind: path, ref: plugin/lib/orbit-build.mjs, ac: [AC1] }
+    - { kind: path, ref: codex/hooks/pre-tool.mjs, ac: [AC1] }
+    - { kind: path, ref: plugin/antigravity/orbit/hooks/pre-tool.mjs, ac: [AC1] }
     - { kind: path, ref: tests/rule-bypass-guard-log.test.mjs, ac: [AC1] }
-    - { kind: path, ref: docs/YOLO.md, ac: [AC1] }
+    - { kind: path, ref: docs/AGENT-REFERENCE.md, ac: [AC1] }
   effects:
-    writes: [plugin/hooks/rule-bypass-guard.mjs, plugin/lib/rule-guard.mjs, tests/rule-bypass-guard-log.test.mjs, docs/YOLO.md]
+    writes: [plugin/hooks/rule-bypass-guard.mjs, plugin/lib/guard-log.mjs, plugin/lib/orbit-build.mjs, codex/hooks/pre-tool.mjs, plugin/antigravity/orbit/hooks/pre-tool.mjs, tests/rule-bypass-guard-log.test.mjs, docs/AGENT-REFERENCE.md]
   capabilities:
     required: []
     tier_hint: standard

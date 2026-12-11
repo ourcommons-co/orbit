@@ -13,12 +13,14 @@ created: 2026-12-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "lib/state-record.mjs accepts an optional `failure_attribution` of `context`, `procedure`, `interface` or `none` with an optional `cause` of at most 300 characters, refuses any other value, and drain's report-back keeps it."
     check:
       command: "node --test tests/state-record-attribution.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: "docs/DRAIN.md's state-record section defines the three classes and when a worker sets them."
     check:
@@ -33,11 +35,11 @@ acceptance_criteria:
 spec:
   outputs:
     - { kind: path, ref: lib/state-record.mjs, ac: [AC1] }
+    - { kind: path, ref: ops/drain.mjs, ac: [AC1] }
     - { kind: path, ref: tests/state-record-attribution.test.mjs, ac: [AC1] }
     - { kind: path, ref: docs/DRAIN.md, ac: [AC1] }
-    - { kind: path, ref: docs/EINSTEIN.md, ac: [AC1] }
   effects:
-    writes: [lib/state-record.mjs, tests/state-record-attribution.test.mjs, docs/DRAIN.md, docs/EINSTEIN.md]
+    writes: [lib/state-record.mjs, ops/drain.mjs, tests/state-record-attribution.test.mjs, docs/DRAIN.md]
   capabilities:
     required: []
     tier_hint: standard

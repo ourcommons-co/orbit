@@ -33,6 +33,23 @@ for (const name of discoverSkills(SKILLS)) {
   });
 }
 
+// Execution binding and discovery for every shipped skill (CH-MXIY5YRZPC0C): each $ORBIT_HOME path it names exists, each
+// `orbit <verb>` it names is one bin/orbit dispatches, and its description says when not to use it.
+const ORBIT_VERBS = new Set([...readFileSync(join(ROOT, 'bin/orbit'), 'utf8').matchAll(/^ {2}([a-z|-]+)\)/gm)].flatMap((m) => m[1].split('|')));
+for (const name of discoverSkills(SKILLS)) {
+  test(`${name}: every $ORBIT_HOME path and orbit verb it names exists, and its description has a 'Not for' clause`, () => {
+    const { front, body } = readSkill(name);
+    assert.match(front.description, /\bNot for\b/, `${name}'s description says when not to use it`);
+    for (const [, path] of body.matchAll(/\$ORBIT_HOME\/([A-Za-z0-9_./-]+)/g)) {
+      const relative = path.replace(/[.,;:]+$/, '');
+      for (const expanded of relative.includes('<kind>') ? KINDS.map((k) => relative.replace('<kind>', k)) : [relative]) {
+        assert.ok(existsSync(join(ROOT, expanded)), `${name} names $ORBIT_HOME/${expanded}, which does not exist`);
+      }
+    }
+    for (const [, verb] of body.matchAll(/`orbit ([a-z][a-z-]*)/g)) assert.ok(ORBIT_VERBS.has(verb), `${name} names \`orbit ${verb}\`, which bin/orbit does not dispatch`);
+  });
+}
+
 test('orbit-mint has request-specific discovery text', () => {
   const { front, body } = readSkill();
   for (const request of [/mint/i, /task/i, /found work/i, /seedling/i]) assert.match(front.description, request);

@@ -1,0 +1,1 @@
+- **Skills say when not to use them:** each shipped skill's description ends with a "Not for" clause, and CI checks that every `$ORBIT_HOME` path and `orbit` verb a skill names exists. `orbit update` refreshes the skills in each harness home.

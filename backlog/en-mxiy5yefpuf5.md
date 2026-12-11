@@ -13,12 +13,14 @@ created: 2026-12-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "cacheHitRate() computes cache reads over all input tokens from attempt usage; the drain report's tokens line and the health scorecard carry the rate per harness, and the scorecard warns when Claude's rate is below 90%."
     check:
       command: "node --test tests/cache-rate.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's health scorecard section names the cache hit rate and its 90% warning."
     check:

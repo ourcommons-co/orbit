@@ -13,6 +13,7 @@ created: 2026-12-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "A live run whose worktree touches a protected path outside its declared writes is logged as a `tripwire` event in the drain's log.jsonl, its task is quarantined (blocked with reason `quarantined` on the next judgement) and its run is sent SIGTERM; a run silent past the limit is logged once as `silent_or_wedged` and is not stopped. Before this change no runtime path called evaluateTripwires."
     check:

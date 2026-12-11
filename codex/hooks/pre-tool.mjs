@@ -12,6 +12,7 @@ import { context, judge } from '../../plugin/lib/rule-guard.mjs';
 import { judgePm, PM_READ_TOOLS } from '../../plugin/lib/pm-guard.mjs';
 import { codexPid, forgetLastOwner, rememberLastOwner } from '../../plugin/lib/worktree-owner.mjs';
 import { logEvent } from '../../plugin/lib/yolo-log.mjs';
+import { logRefusal } from '../../plugin/lib/guard-log.mjs';
 
 const PATCH_HEADER = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -129,6 +130,7 @@ function run() {
     if (here?.yolo) {
       logEvent(here.name, 'refused', { session, tool, reason, command: input.tool_input?.command ?? targets[0] });
     }
+    logRefusal(here?.name ?? 'unknown', { session, tool, reason, command: input.tool_input?.command ?? targets[0], yolo: Boolean(here?.yolo), harness: 'codex' });
     block(`BLOCKED: ${reason} (Orbit's rule-bypass guard). Do not retry this another way. If the task cannot be finished without it, route the task to the operator with the reason.`);
   }
   if (merging && here?.yolo) {

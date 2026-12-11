@@ -1,0 +1,1 @@
+- **Prompt cache hit rate:** the drain report prints a `Prompt cache hit rate:` line per harness, and the health scorecard's drain section carries `cache_hit_rate` and warns when Claude's rate is below 90% over at least three attempts in the week.

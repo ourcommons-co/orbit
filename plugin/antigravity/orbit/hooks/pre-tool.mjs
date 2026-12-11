@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { copyHolding, installedCopies, resolvePath } from '../../../lib/installed.mjs';
 import { logEvent } from '../../../lib/yolo-log.mjs';
+import { logRefusal } from '../../../lib/guard-log.mjs';
 import { context, judge } from '../../../lib/rule-guard.mjs';
 import { judgePm, PM_READ_TOOLS } from '../../../lib/pm-guard.mjs';
 import { CONFIG_FILE, mainCheckout } from '../../../lib/config.mjs';
@@ -86,6 +87,7 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
       const here = reason || merging ? ctx.at(cwd) : null;
       if (reason) {
         if (here?.yolo) logEvent(here.name, 'refused', { session, tool: mapped.tool_name, reason, command: mapped.tool_input.command ?? mapped.tool_input.file_path });
+        logRefusal(here?.name ?? 'unknown', { session, tool: mapped.tool_name, reason, command: mapped.tool_input.command ?? mapped.tool_input.file_path, yolo: Boolean(here?.yolo), harness: 'antigravity' });
         deny(`BLOCKED: ${reason} (Orbit's rule-bypass guard).`);
       }
       if (merging && here?.yolo) logEvent(here.name, 'merged', { session, command: mapped.tool_input.command });

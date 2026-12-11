@@ -13,12 +13,14 @@ created: 2026-12-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "A launch row written by lib/router/launch-log.mjs carries `orbit: { version, sha }` for the Orbit checkout that wrote it (null fields when unknown), so a change in Orbit can be attributed against outcomes."
     check:
       command: "node --test tests/launch-log-orbit-version.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: "docs/ROUTER.md's launch-record section names the `orbit` field."
     check:
@@ -33,10 +35,11 @@ acceptance_criteria:
 spec:
   outputs:
     - { kind: path, ref: lib/router/launch-log.mjs, ac: [AC1] }
+    - { kind: path, ref: plugin/lib/orbit-build.mjs, ac: [AC1] }
     - { kind: path, ref: tests/launch-log-orbit-version.test.mjs, ac: [AC1] }
     - { kind: path, ref: docs/ROUTER.md, ac: [AC1] }
   effects:
-    writes: [lib/router/launch-log.mjs, tests/launch-log-orbit-version.test.mjs, docs/ROUTER.md]
+    writes: [lib/router/launch-log.mjs, plugin/lib/orbit-build.mjs, tests/launch-log-orbit-version.test.mjs, docs/ROUTER.md]
   capabilities:
     required: []
     tier_hint: standard

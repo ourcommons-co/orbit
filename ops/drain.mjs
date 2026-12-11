@@ -93,6 +93,8 @@ import { GEMINI_PROFILES, listRuns, pinnedProfileReady, runOver } from './dispat
 import { checkWellScoped } from '../lib/task-readiness.mjs';
 import { guardCondition, refusalLine } from '../lib/router/project-guards.mjs';
 import { quarantineClosure } from '../lib/tripwires.mjs';
+import { quarantineMap, tickTripwires } from '../lib/drain-tripwires.mjs';
+import { cacheByHarness, cacheText } from '../lib/cache-rate.mjs';
 import { autoHarnesses } from '../lib/router/simple-router.mjs';
 import {
   checkSocratesGate,
@@ -823,7 +825,8 @@ async function gather(ctx, attempts, { sync = true } = {}) {
 function readReportBack(ctx, a) {
   const { state, record, ignored, errors } = readStateRecord(a.run_dir);
   if (state !== 'valid') return { state, ...(errors ? { errors } : {}) };
-  const out = { state, confidence: record.confidence, ...(ignored.length ? { ignored } : {}) };
+  const out = { state, confidence: record.confidence, ...(record.failure_attribution ? { failure_attribution: record.failure_attribution } : {}),
+    ...(record.failure_cause ? { failure_cause: record.failure_cause } : {}), ...(ignored.length ? { ignored } : {}) };
   try {
     out.plan = replaceTaskStatus({ cwd: a.worktree, home: ctx.env.HOME, task: a.task, writer: { provider: 'orbit', session_id: `drain-${ctx.id}` },
       status: { ...record, run: a.run, attempt: a.attempt }, reason: `drain ${ctx.id} read ${a.run}'s final.json` });
@@ -938,11 +941,33 @@ const fromWorker = (a) => (a.run_dir ? readInbox(a.run_dir, { id: a.run, task: a
 /** The files a live task touches: what its spec declares, its branch's commits and its worktree's uncommitted changes. */
 function pathsOf(ctx, a, row, git) {
   const writes = row?.spec?.effects?.writes;
+  return [...new Set([...(Array.isArray(writes) ? writes : []), ...touchedOf(ctx, a, git)])];
+}
+
+/** What a live run's worktree actually changed: its branch's commits since the base and its uncommitted changes. */
+function touchedOf(ctx, a, git) {
   const committed = git('diff', '--name-only', git('merge-base', `origin/${ctx.base}`, `refs/heads/${a.branch}`), `refs/heads/${a.branch}`);
   // --no-optional-locks: the agent is working in this worktree, and an index.lock held here fails its own git commands.
   const status = spawnSync('git', ['--no-optional-locks', '-C', a.worktree, 'status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'], { encoding: 'utf8' });
   if (status.status !== 0) throw new Error(`git status: ${lastLine(status.stderr) || `exited ${status.status}`}`);
-  return [...new Set([...(Array.isArray(writes) ? writes : []), ...committed.split('\n').filter(Boolean), ...status.stdout.split('\0').filter(Boolean).map((l) => l.slice(3))])];
+  return [...new Set([...committed.split('\n').filter(Boolean), ...status.stdout.split('\0').filter(Boolean).map((l) => l.slice(3))])];
+}
+
+/**
+ * The mid-run tripwires for this tick (lib/drain-tripwires.mjs, docs/DRAIN.md#tripwires): a protected-path escape stops
+ * the run and quarantines its task; silence is logged once. A fault reading one worktree skips only that run's scope.
+ */
+function checkTripwires(ctx, facts, attempts, log, say) {
+  const git = (...args) => {
+    const r = spawnSync('git', ['-C', ctx.main, ...args], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`git ${args[0]}: ${lastLine(r.stderr) || `exited ${r.status}`}`);
+    return r.stdout.trim();
+  };
+  const { changed } = tickTripwires({ attempts: attempts.rows(), runs: facts.runs, state: ctx.tripwires,
+    rowOf: (id) => facts.ledger.all.find((r) => r.id === id) ?? null,
+    touchedOf: (a) => (a.branch ? touchedOf(ctx, a, git) : []),
+    kill: ctx.killRun, log, say });
+  if (changed) ctx.saveMeta();
 }
 
 /** Main moved past where this run was last told: a notice when that diff touches the task's files and is not its own landing. */
@@ -1046,6 +1071,12 @@ const spendOf = (attempts) => attempts.rows().reduce((n, a) => {
   const c = a.run_dir ? readJson(join(a.run_dir, 'evidence.json'))?.cost_usd : null;
   return n + (typeof c === 'number' && Number.isFinite(c) ? c : 0);
 }, 0);
+
+/** The prompt-cache hit rate per harness over the attempts' recorded usage (lib/cache-rate.mjs). */
+export function cacheOf(attempts) {
+  const rows = typeof attempts?.rows === 'function' ? attempts.rows() : Array.isArray(attempts) ? attempts : [];
+  return cacheByHarness(rows.map((a) => ({ harness: a.provider, usage: a.run_dir ? readJson(join(a.run_dir, 'evidence.json'))?.usage : null })));
+}
 
 /** Sum tokens across all attempts (including subscription/Codex runs whose cost_usd is null). */
 export function tokensOf(attempts) {
@@ -1371,7 +1402,7 @@ function judge(ctx, facts, attempts, refusals) {
   const states = classify({ requireSpec: project.backlog?.requireSpec === true, landing, scope: facts.scope, rows: facts.ledger.all, statusOf: facts.ledger.statusOf, attempts: rows, bugbash,
     infrastructure: (id) => infrastructureHold(rows, id, { conditionOf }),
     holds: (id) => (mine.has(id) ? [] : holds(id)), prs: { error: facts.prs.error, open }, merged, refusals: count, planHolds: (id) => ctx.planHolds.get(id) ?? null,
-    seatHolds: (id) => ctx.seatHolds?.get(id) ?? null, now: Date.now(), prWaitMs: ctx.prWaitMs, rule: ctx.rule });
+    seatHolds: (id) => ctx.seatHolds?.get(id) ?? null, quarantined: quarantineMap(ctx.tripwires), now: Date.now(), prWaitMs: ctx.prWaitMs, rule: ctx.rule });
   for (const s of states.values()) if (s.bugbash && s.reasons.some((r) => r.route === 'operator')) writePacket(ctx, s);
   return { states, order: launchOrder(states, facts.ledger.rows) };
 }
@@ -1543,6 +1574,7 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
     started: meta.started ?? null, ended: iso(), ended_by: endedBy, live, complete: !live && !open.length && !out.failed.length && !out.pending.length,
     counts: { members: facts.scope.members.length, folded_in: facts.scope.folded.length, landed: out.landed.length, blocked: out.blocked.length, failed: out.failed.length, pending: out.pending.length },
     spend_usd: Number(spendOf(attempts).toFixed(4)),
+    cache: cacheOf(attempts),
     ...out, found,
     seat_bypassed: seatBypassed,
     unrouted_launches: log.filter(e => e.event === 'unrouted-launch'),
@@ -1598,6 +1630,7 @@ export function reportText(r) {
     `# Drain ${r.drain}: ${r.initiative.id} ${r.initiative.title}`, '',
     `${r.live ? 'Live snapshot: the loop is running.' : r.complete ? 'Complete: every task in scope landed.' : 'Not complete: the tasks under Blocked, Failed and Pending did not land.'} Ended by ${r.ended_by} at ${r.ended}; started ${r.started}.`,
     `Scope: ${r.counts.members} member(s), ${r.counts.folded_in} folded in. Spend recorded: USD ${r.spend_usd}. Grant: ${r.grant} (grant_sha256 ${r.grant_sha256}).`, '',
+    ...(cacheText(r.cache ?? {}) ? [`Prompt cache hit rate: ${cacheText(r.cache)}.`, ''] : []),
     ...(r.routes_pr ? [`Routes pull request: #${r.routes_pr.number} ${r.routes_pr.url}. Awaiting merge by the operator or a later grant.`, ''] : []),
     ...(r.previous_report_error ? [`Earlier report unreadable: ${r.previous_report_error}`, ''] : []),
     ...(r.routes_pr_error ? [`Routes pull request error: ${r.routes_pr_error}`, ''] : []),
@@ -1952,11 +1985,14 @@ export async function main(argv, env = process.env, deps = {}) {
     : startBaseSha;
   const meta = { id, initiative: args.initiative, land_routes: args.landRoutes, grant: grant.file, grant_sha256: grant.sha256, limits: args.limits,
     base_sha: firstBaseSha, ended_base_sha: null,
-    started: prior?.started ?? iso(), started_by: prior?.started_by ?? startedBy, resumed: prior ? [...(prior.resumed ?? []), iso()] : [], ticks: prior?.ticks ?? 0, last_tick: prior?.last_tick ?? null, ended: null, ended_by: null, pid: process.pid, phases: prior?.phases ?? {}, inbox: prior?.inbox ?? {}, member_prs: prior?.member_prs ?? {} };
+    started: prior?.started ?? iso(), started_by: prior?.started_by ?? startedBy, resumed: prior ? [...(prior.resumed ?? []), iso()] : [], ticks: prior?.ticks ?? 0, last_tick: prior?.last_tick ?? null, ended: null, ended_by: null, pid: process.pid, phases: prior?.phases ?? {}, inbox: prior?.inbox ?? {}, member_prs: prior?.member_prs ?? {},
+    tripwires: prior?.tripwires ?? { fired: {}, quarantined: {} } };
   writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
   writeAtomic(join(dir, 'authorisation.md'), grant.text);
   ctx.phases = () => meta.phases;
   ctx.inbox = meta.inbox;
+  ctx.tripwires = meta.tripwires;
+  ctx.killRun = deps.killRun ?? ((pid) => process.kill(pid, 'SIGTERM'));   // the run's monitor ends its turn on SIGTERM
   ctx.memberPrs = meta.member_prs;
   ctx.seatRuns = new Map();
   ctx.seatErrors = new Map();
@@ -2071,6 +2107,7 @@ export async function main(argv, env = process.env, deps = {}) {
     recordMemberPrs(ctx, facts, attempts);
     ctx.seatHolds = await evaluateSeatHolds(ctx, facts, attempts, log, say);
     await settle(ctx, facts, attempts);
+    checkTripwires(ctx, facts, attempts, log, say);
     await keepInbox(ctx, facts, attempts, log, say).catch((e) => say(`inbox not kept this tick: ${e.message}`));
     for (const a of attempts.rows()) {
       if (a.paid_bound && !seenPaid402.has(a.n)) {

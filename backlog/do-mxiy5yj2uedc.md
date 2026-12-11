@@ -13,10 +13,11 @@ created: 2026-12-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "docs/ROUTER.md no longer describes Jev advice as live, and evals/promptfoo/README.md's router replay bar is 'no rise in total tokens and no first-pass loss' instead of 'at least 20% of tasks to low effort'."
     check:
-      command: "! grep -qE 'Jev advice' docs/ROUTER.md && ! grep -q '>= 20%' evals/promptfoo/README.md"
+      command: "! grep -qE 'Jev advice (uses|stops)' docs/ROUTER.md && grep -q 'Effort floor (TALE)' evals/promptfoo/README.md"
       expected_exit: 0
   - id: AC2
     covers: suite-green

@@ -13,10 +13,11 @@ created: 2026-12-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "With ORBIT_DISPATCH_RUN set, a commit that stages `.orbit/config.json` is refused by .githooks/pre-commit, as `.githooks/`, `.github/workflows/` and `plugin/lib/installed.mjs` already were; ORBIT_ALLOW_PROTECTED_PATHS=1 still allows it."
     check:
-      command: "node --test tests/githooks-protected.test.mjs"
+      command: "node --test --test-name-pattern=PROTECTED_WORKER_PATHS tests/safety-wrapper.test.mjs"
       expected_exit: 0
   - id: AC2
     covers: suite-green
@@ -27,9 +28,9 @@ acceptance_criteria:
 spec:
   outputs:
     - { kind: path, ref: .githooks/pre-commit, ac: [AC1] }
-    - { kind: path, ref: tests/githooks-protected.test.mjs, ac: [AC1] }
+    - { kind: path, ref: tests/safety-wrapper.test.mjs, ac: [AC1] }
   effects:
-    writes: [.githooks/pre-commit, tests/githooks-protected.test.mjs]
+    writes: [.githooks/pre-commit, tests/safety-wrapper.test.mjs]
   capabilities:
     required: []
     tier_hint: standard

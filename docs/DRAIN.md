@@ -175,10 +175,12 @@ A tick runs once a minute, and at once after a launch. In order:
 4. **The scope.** The initiative's delivery-map members (`orbit backlog delivery-map <EN-id>`: every id in its
    `depends_on` and every task file its body links to), plus every task whose origin names this drain (see
    [Fold-in](#fold-in)). Nothing else is ever launched.
-5. **The judgement.** Each task in scope is in one state (below).
-6. **The order.** The launchable tasks, most-unblocking first (the open tasks that wait on it, directly and
+5. **The tripwires.** Each live run is checked once ([Tripwires](#tripwires)): a protected-path escape stops it
+   and quarantines its task, silence is logged.
+6. **The judgement.** Each task in scope is in one state (below).
+7. **The order.** The launchable tasks, most-unblocking first (the open tasks that wait on it, directly and
    through others, as `orbit backlog unblockers` counts them), then in mint order.
-7. **The launches.** Up to `--workers` minus the runs that are live, each launch 5 s after the one before, each
+8. **The launches.** Up to `--workers` minus the runs that are live, each launch 5 s after the one before, each
    behind the [pre-launch protocol](#the-pre-launch-protocol).
 
 | State | When | What the loop does |
@@ -434,8 +436,13 @@ A record written to the path by hand is still read. The schema and brief wording
   "confidence": { "value": 80, "reason": "..." } }
 ```
 
-Every key is required. `ac_results` values are `pass`, `fail` or `skip`; `pr` is a number, a URL or null; `value`
-is 0 to 100. Keys beyond these are dropped and named in the report rather than rejecting the record. The file is at
+Every key above is required. `ac_results` values are `pass`, `fail` or `skip`; `pr` is a number, a URL or null; `value`
+is 0 to 100. Two keys are optional, for a run that did not fully succeed: `failure_attribution`, one of `context`
+(the wrong or missing memory, pack, rules or brief was loaded), `procedure` (the steps were wrong: their order, a skipped
+step, stopping early), `interface` (a tool, command or system behaved other than expected) or `none`; and
+`failure_cause`, the root cause in at most 300 characters. They are what lets Einstein route a fix to the artifact at
+fault (EN-MXIY5YNNGCD5), and the attempt's `report_back` keeps both. Keys beyond these are dropped and named in the
+report rather than rejecting the record. The file is at
 most 64 KiB, of plain text: no tabs or control characters, and each string at most 4096 characters.
 
 The loop reads it once, when it sees the run has ended, and stores the verdict as the attempt's `report_back` (`state`
@@ -604,6 +611,25 @@ A hold is logged once (`hold`, with the reasons), rechecked each minute with a f
 logged again when it clears (`hold-cleared`). A reading that is unknown never refuses: no billing scope set, a
 stale or unreadable reading, a load check that fails. The `launched` row records both readings.
 
+## Tripwires
+
+Once a tick, after the runs are read back, the loop checks each live run with the mid-run tripwires
+(`lib/tripwires.mjs`, applied by `lib/drain-tripwires.mjs`). Each trip is logged once per run and code as a
+`tripwire` row in `log.jsonl` (`task`, `run`, `code`, `detail`, `action`), which Ops → DRAIN, the PM snapshot and the
+health scorecard count.
+
+| Code | Signal | Action |
+|---|---|---|
+| `protected_scope_escape` | the run's worktree (its branch's commits since the base and its uncommitted changes) touches a high-severity glob (`DEFAULT_HIGH_GLOBS`, `lib/task-readiness.mjs`) or a path no unattended worker may change (`.githooks/**`, `.github/workflows/**`, `plugin/lib/installed.mjs`, `.orbit/config.json`) that the task's `effects.writes` does not declare | stopped: the run's monitor is sent SIGTERM, which ends its turn, and the task is quarantined |
+| `silent_or_wedged` | no write to the run folder for 20 minutes | reported only: a long tool call writes nothing until it returns |
+
+A quarantined task is judged `blocked` with reason `quarantined`, and so is every task that depends on it, directly
+or through others; its siblings are untouched. The quarantine is kept in `drain.json` (`tripwires.quarantined`), so a
+resumed drain keeps it; the operator clears it by removing the task's key there. A worktree that cannot be read skips
+that run's scope check for the tick, never its silence check. `repeated_failure`, `high_churn_no_progress` and
+`token_velocity_exceeded` are defined in `lib/tripwires.mjs` but not evaluated: no live signal for them reaches the
+loop yet.
+
 ## Fold-in
 
 The loop exports `ORBIT_DRAIN_ID` to every agent it dispatches. A task such an agent mints (`orbit backlog new`)
@@ -622,6 +648,9 @@ dependency, so the member is reported blocked with the dependency named.
 ## The report
 
 The loop writes `REPORT.md` and `report.json` as each attempt settles, before the attempt row advances.
+Beside the spend, the report carries the prompt cache hit rate per harness (`cache`: attempts, cache reads, all input
+tokens and the pooled rate, from each attempt's `evidence.json` usage; `lib/cache-rate.mjs`), and `REPORT.md` prints it
+as one `Prompt cache hit rate:` line.
 Each file is replaced atomically. A SIGKILL or restart leaves a snapshot naming every settled attempt; a kill
 between the report and row writes replays the same settlement on resume. While the loop runs, `live: true` and
 `complete: false` mark a snapshot, not a final verdict. The final write clears `live`; the loop ends when nothing
