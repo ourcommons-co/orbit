@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONFIG_FILE, topLevel } from "../lib/config.mjs";
 import { installedCopies } from "../lib/installed.mjs";
+import { adoptedRepos, isCloud } from "../lib/cloud.mjs";
 import { REFERENCE_DOC, renderOperations } from "../lib/operations.mjs";
 import { AGENT_TOOL, ROUTER_PARENT, guidanceOff, renderDelegationGuidance } from "../lib/delegation-guidance.mjs";
 
@@ -18,7 +19,8 @@ try { input = JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { process.exi
 if (!input || typeof input !== "object" || Array.isArray(input)) process.exit(0);
 try {
   const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const root = topLevel(cwd);
+  // A cloud project thread starts above its clones: the list then speaks for the adopted repositories below it.
+  const root = topLevel(cwd) || (isCloud() ? adoptedRepos(cwd)[0] : null);
   if (!root || !existsSync(join(root, CONFIG_FILE))) process.exit(0);
   // The installed copy holds the docs; a machine without one still gets the list, with the doc named relatively.
   const reference = installedCopies().map((copy) => join(copy, REFERENCE_DOC)).find((p) => existsSync(p)) ?? null;

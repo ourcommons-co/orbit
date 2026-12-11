@@ -12,6 +12,7 @@ import { readActivationRecord, supersededActivation } from '../lib/router/activa
 import { readHealthScorecard, stateDirOf } from './health_scorecard.mjs';
 import { readLanes, failedLanes } from './lane_status.mjs';
 import { toolsState } from './systems_state.mjs';
+import { graphqlRefused, myOpenPrsRest, repoFromRemote } from '../lib/gh-rest.mjs';
 
 const execFileAsync = promisify(execFile);
 const unavailable = error => ({ unavailable: error.message || String(error) });
@@ -31,7 +32,14 @@ async function readPrs(root) {
   const limit = 1000;
   const r = await runAsync('gh', ['pr', 'list', '--state', 'open', '--author', '@me', '--limit', String(limit),
     '--json', 'number,title,headRefName,statusCheckRollup'], { cwd: root });
-  if (r.status !== 0) throw new Error(r.stderr?.trim() || r.error?.message || `gh exited ${r.status}`);
+  if (r.status !== 0) {
+    // GraphQL refused (a cloud session's GitHub proxy, docs/CLOUD.md): read the same list through REST.
+    if (!graphqlRefused(r.stderr)) throw new Error(r.stderr?.trim() || r.error?.message || `gh exited ${r.status}`);
+    const remote = await runAsync('git', ['remote', 'get-url', 'origin'], { cwd: root });
+    const repo = repoFromRemote(remote.stdout);
+    if (!repo) throw new Error(`gh pr list needs GraphQL, which is refused here, and origin names no GitHub repository`);
+    return pullRequests(await myOpenPrsRest(args => runAsync('gh', args, { cwd: root }), repo));
+  }
   const rows = pullRequests(JSON.parse(r.stdout));
   if (rows.length >= limit) throw new Error(`PR list reached its ${limit}-item limit; the complete list is unavailable`);
   return rows;

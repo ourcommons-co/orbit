@@ -20,6 +20,9 @@
 cat >/dev/null 2>&1 || true   # drain the hook payload; nothing in it is needed
 
 [ "${ORBIT_LAUNCH_GUARD_SKIP:-}" = "1" ] && exit 0
+# A cloud Claude Code session works on its own session branch by design (plugin/lib/cloud.mjs, docs/CLOUD.md).
+[ "${ORBIT_CLOUD:-}" = "1" ] && exit 0
+[ "${CLAUDE_CODE_REMOTE:-}" = "true" ] && [ "${ORBIT_CLOUD:-}" != "0" ] && exit 0
 
 # Repo top level, not the session launch directory (which may be a subdirectory).
 ROOT="$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --show-toplevel 2>/dev/null || printf %s "${CLAUDE_PROJECT_DIR:-$PWD}")"
