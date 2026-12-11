@@ -509,7 +509,9 @@ test('AC3: High-tier member PR merged with no accept record for its merged head 
     '504': { holdFile: 'release-seat' },
   }));
 
-  const loop = p.start(['--provider', 'mirror', '--workers', '2', '--json']);
+  // Four landed members with the seat on start a detached integration review at the loop's end. Recorded, not run:
+  // a real one keeps writing under the drain folder after the loop exits and races the fixture's removal (ENOTEMPTY).
+  const loop = p.recording(['--provider', 'mirror', '--workers', '2', '--json']);
   await p.until(() => existsSync(join(p.base, 'prs', '503.json')) && existsSync(join(p.base, 'prs', '504.json')), 'stale and accepted PRs opened');
 
   // For `stale`: accept the OLD open head, then mergePr adds a new commit ("close <id>") changing the merged head -> MUST be seat_bypassed!
@@ -541,6 +543,8 @@ test('AC3: High-tier member PR merged with no accept record for its merged head 
   assert.equal(bpEntry.code, 'seat_bypassed');
   assert.equal(bpEntry.pr, 501);
   assert.equal(bpEntry.head, bpPr.headRefOid);
+
+  assert.ok(p.spawned().some((c) => c.detached && c.args.some((a) => a.endsWith('drain_integration_review.mjs'))), 'the integration review the loop\'s end starts is recorded, not run');
 
   const md = readFileSync(join(p.dir, 'REPORT.md'), 'utf8');
   assert.match(md, /## Seat bypassed \(2\)/);
