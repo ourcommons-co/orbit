@@ -1816,7 +1816,8 @@ test('current-shell and new-tab Codex task dispatch deliver the same project bri
   const custom = join(fx.main, 'scripts', 'custom-brief.mjs');
   writeFileSync(custom, `console.log(${JSON.stringify(prompt)});`);
   const setup = `_task_select() { printf '%s\\t%s\\n' '${TASK.id}' 'Fixture'; }; _backlog_guard() { printf 'continue\\towned task\\t%s\\n' "$EXISTING"; }; ORBIT_CMD_TASK_BRIEF='node scripts/custom-brief.mjs';`;
-  const current = zsh(fx, `${setup}\n_task_pick codex; read -rz prepared; print -r -- "prepared=$prepared"; eval "$prepared"`, { env: { EXISTING: dir, ORBIT_SESSION_ROLE: "scoping" } });
+  // This pins the brief as Codex's whole prompt; session naming is tests/session-interactive-registration.test.mjs's subject.
+  const current = zsh(fx, `${setup}\n_task_pick codex; read -rz prepared; print -r -- "prepared=$prepared"; eval "$prepared"`, { env: { EXISTING: dir, ORBIT_SESSION_ROLE: "scoping", ORBIT_NO_SESSION_NAME: '1' } });
   assert.equal(current.status, 0, current.stderr + current.stdout);
   const first = fx.calls('codex').at(-1);
   assert.equal(first.cwd, dir); assert.deepEqual(first.argv, [...CODEX_CONTRACT, prompt]);
@@ -1826,13 +1827,13 @@ test('current-shell and new-tab Codex task dispatch deliver the same project bri
   assert.ok(firstLock, 'Codex dispatch reserves its worktree with a lasting lock');
   // the first session is still live there: a second dispatch is refused and its lock stays
   const holds = `HOLD\t${dir}\tcodex:4242\tfolder`;
-  const refused = zsh(fx, `${setup}\n_codex_tab() { (cd "$1" && eval "$3"); }; _task_pick codex-tab`, { holds, env: { EXISTING: dir } });
+  const refused = zsh(fx, `${setup}\n_codex_tab() { (cd "$1" && eval "$3"); }; _task_pick codex-tab`, { holds, env: { EXISTING: dir, ORBIT_NO_SESSION_NAME: '1' } });
   assert.equal(refused.status, 1, refused.stderr + refused.stdout);
   assert.match(refused.stderr, /already has an agent \(codex:4242\)/);
   assert.equal(fx.calls('codex').length, 1, 'never dispatched next to a live agent');
   assert.equal(lock(), firstLock);
   // once it has finished (no live hold), the next dispatch takes its lock over
-  const tab = zsh(fx, `${setup}\n_codex_tab() { (cd "$1" && eval "$3"); }; _task_pick codex-tab`, { env: { EXISTING: dir } });
+  const tab = zsh(fx, `${setup}\n_codex_tab() { (cd "$1" && eval "$3"); }; _task_pick codex-tab`, { env: { EXISTING: dir, ORBIT_NO_SESSION_NAME: '1' } });
   assert.equal(tab.status, 0, tab.stderr + tab.stdout);
   assert.deepEqual(fx.calls('codex').at(-1).argv, first.argv);
   assert.ok(lock() && lock() !== firstLock, 'the finished session\'s lock is taken over');

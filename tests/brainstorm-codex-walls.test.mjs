@@ -39,6 +39,9 @@ function yoloProject(t, { probe = POLICY_STUB } = {}) {
   const env = hermeticEnv({
     PATH: `${bin}:${process.env.PATH}`, HOME: home, XDG_CONFIG_HOME: join(home, 'config'), CODEX_HOME: codexHome, TMPDIR: join(base, 'tmp'), // path-allow: git, zsh and node run the launcher with a stand-in codex
     ORBIT_HOME: ROOT, OPS_LOG: log, GIT_CONFIG_NOSYSTEM: '1',
+    // These fixtures pin Codex's argv; session naming (its prompt prefix) is
+    // tests/session-interactive-registration.test.mjs's subject.
+    ORBIT_NO_SESSION_NAME: '1',
   });
   const git = (...a) => {
     const r = spawnExited('git', a, { env, encoding: 'utf8' });
