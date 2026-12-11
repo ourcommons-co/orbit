@@ -358,5 +358,8 @@
   "lib/tools.mjs": "tests/tools.test.mjs",
   "ops/tools.mjs": "tests/tools.test.mjs",
   "ops/tool_watch.mjs": "tests/tool-watch.test.mjs",
-  ".github/workflows/tool-watch.yml": "tests/tool-watch.test.mjs"
+  ".github/workflows/tool-watch.yml": "tests/tool-watch.test.mjs",
+  "plugin/hooks/cloud-project-hooks.mjs": "tests/cloud.test.mjs",
+  "plugin/hooks/cloud-session.mjs": "tests/cloud.test.mjs",
+  "ops/cloud.mjs": "tests/cloud.test.mjs"
 }

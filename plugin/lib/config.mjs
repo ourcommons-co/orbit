@@ -127,7 +127,7 @@ export function readConfig(root) {
 
 /** The bugbash escalation ladder a policy without its own takes: Router profile ids, lowest rung first (docs/CONFIG.md). */
 export const BUGBASH_LADDER = Object.freeze(["hydrogen-sub-xhigh", "opus-high", "neon-sub-xhigh", "astra-high"]);
-const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "bugbash", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees", "pm"]);
+const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "bugbash", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees", "pm", "cloud"]);
 const UNKNOWN_KEY = "unknown key (docs/CONFIG.md lists them)";
 
 /** The top-level keys of a config that this Orbit does not read: a newer Orbit's, or a misspelling. */
@@ -694,6 +694,16 @@ function configProblems(config, { root } = {}) {
     }
   }
 
+  // A cloud Claude Code session's per-session setup (docs/CLOUD.md): one shell command run in the repository's root.
+  const cloud = config.cloud;
+  if (cloud !== undefined) {
+    if (!isObject(cloud)) err("cloud", 'an object: { "setup": "<shell command>" }');
+    else for (const [k, v] of Object.entries(cloud)) {
+      if (k !== "setup") unknown(`cloud.${k}`, "unknown (setup)", cloud, k);
+      else if (typeof v !== "string" || !v.trim()) err("cloud.setup", "a non-empty shell command");
+    }
+  }
+
   const y = config.yolo;
   if (y !== undefined) {
     if (!isObject(y)) err("yolo", 'an object: { "migrations": "none" | "additive" | "destructive-staging" }');
@@ -897,6 +907,7 @@ export function resolveConfig(config, main, home = homedir()) {
     gates: isObject(config.gates) ? config.gates : null,
     morse: isObject(config.morse) ? config.morse : null,
     pm: pmAuthorityOf(config.pm),
+    cloud: { setup: isObject(config.cloud) && typeof config.cloud.setup === "string" ? config.cloud.setup : null },
   };
 }
 

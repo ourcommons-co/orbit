@@ -78,6 +78,7 @@ and report it, not retry through a different tool.
 For the operator running daily work:
 
 - [PM.md](PM.md) — `orbit pm`: the temporal Project Manager front door across Claude, Codex and Antigravity, pure-code status/health/info, cross-harness PM guardrails, and async background task/initiative minting.
+- [CLOUD.md](CLOUD.md) — Orbit in cloud Claude Code sessions: what works, the guards and per-session setup the plugin brings, what `orbit` refuses there and why, and how to set it up.
 - [AGENT-REFERENCE.md](AGENT-REFERENCE.md) — how Orbit's flows connect and the request → command table, for an agent that needs a point of call.
 - [TOOLS.md](TOOLS.md) — 3rd-party tool manifest (`tools.json`), provenance-aware `orbit tools` upgrades, GitHub Actions upstream watcher, and safety guards.
 - [OPS-MENU.md](OPS-MENU.md) — the menu, key bindings, dispatch, inspection and recovery.

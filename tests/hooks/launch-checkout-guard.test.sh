@@ -12,6 +12,8 @@
 # The hook is located relative to THIS file so a checkout tests its own copy.
 
 set -u
+# The cases below describe a local session; a cloud session silences the guard (case 7c).
+unset CLAUDE_CODE_REMOTE ORBIT_CLOUD
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK="$HERE/../../plugin/hooks/launch-checkout-guard.sh"
@@ -107,6 +109,11 @@ git -C "$MAIN" checkout -q chore/review-launch-ready
 OUT="$(printf '{}' | CLAUDE_PROJECT_DIR="$MAIN" ORBIT_LAUNCH_GUARD_SKIP=1 bash "$HOOK" 2>/dev/null)"; RC=$?
 if [ "$RC" -eq 0 ] && [ -z "$OUT" ]; then ok "ORBIT_LAUNCH_GUARD_SKIP=1 silences the guard"
 else fail "skip switch should silence the guard" "rc=$RC out=$OUT"; fi
+
+# 7c. A cloud Claude Code session works on its own session branch by design: silent (docs/CLOUD.md).
+OUT="$(printf '{}' | CLAUDE_PROJECT_DIR="$MAIN" CLAUDE_CODE_REMOTE=true bash "$HOOK" 2>/dev/null)"; RC=$?
+if [ "$RC" -eq 0 ] && [ -z "$OUT" ]; then ok "a cloud session silences the guard"
+else fail "a cloud session should silence the guard" "rc=$RC out=$OUT"; fi
 
 # 7b. A repository that has not adopted Orbit: silent on any branch.
 PLAIN="$BASE/plain"
