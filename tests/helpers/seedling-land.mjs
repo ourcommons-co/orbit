@@ -14,7 +14,7 @@ export const TASK_ID = 'NF-123456789ABC';
 export const TITLE = 'Mint a task with `ticks`, $dollars and a quote "';
 export const task = (id = TASK_ID, title = TITLE) => `---\nid: ${id}\ntitle: ${JSON.stringify(title)}\nstatus: TODO\nowner: agent\nstream: implement\npoints: 1\ndepends_on: []\n---\n\nA minted task.\n`;
 
-export function fixture(t, { yolo = true, required = true, checks = 'pass', method = 'merge', pr = null, seeded = false, authority = 'agents', backlogSymlink = false } = {}) {
+export function fixture(t, { yolo = true, required = true, checks = 'pass', method = 'merge', pr = null, seeded = false, authority = 'agents', backlogSymlink = false, land = undefined } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'seedling-land-')));
   const cleanup = [], stateDirs = new Set();
   t.after(async () => {
@@ -41,7 +41,7 @@ export function fixture(t, { yolo = true, required = true, checks = 'pass', meth
     assert.equal(r.status, 0, `git ${argv.join(' ')}: ${r.stderr}`);
     return r.stdout.trimEnd();
   };
-  const config = adoptFixture(main, { base: 'staging', adapter: false, chain: false, extra: {
+  const config = adoptFixture(main, { base: 'staging', adapter: false, chain: false, commands: { land }, extra: {
     backlog: { dir: 'docs/backlog', cli: 'ops/backlog_cli.mjs', operator: 'operator' }, yolo: { migrations: 'none' }, landing: { authority },
   } });
   mkdirSync(join(main, 'ops')); writeFileSync(join(main, 'ops/backlog_cli.mjs'), '// builtin marker\n');
