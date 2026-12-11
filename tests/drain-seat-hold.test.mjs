@@ -509,8 +509,9 @@ test('AC3: High-tier member PR merged with no accept record for its merged head 
     '504': { holdFile: 'release-seat' },
   }));
 
-  // Four landed members with the seat on start a detached integration review at the loop's end. Recorded, not run:
-  // a real one keeps writing under the drain folder after the loop exits and races the fixture's removal (ENOTEMPTY).
+  // Four members land with the seat enabled, so the loop's end starts a detached integration review that writes into
+  // the drain folder after the loop exits. Record that spawn instead of running it: a live one outlived the test on a
+  // loaded runner and broke the scratch folder's removal (ENOTEMPTY).
   const loop = p.recording(['--provider', 'mirror', '--workers', '2', '--json']);
   await p.until(() => existsSync(join(p.base, 'prs', '503.json')) && existsSync(join(p.base, 'prs', '504.json')), 'stale and accepted PRs opened');
 
@@ -535,6 +536,7 @@ test('AC3: High-tier member PR merged with no accept record for its merged head 
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.deepEqual(outcomes(p, out), { landed: ['accepted', 'bypassed', 'routine', 'stale'], blocked: [], failed: [], pending: [] });
+  assert.deepEqual(p.spawned().map((s) => s.args[0]), [join(ROOT, 'ops', 'drain_integration_review.mjs')], 'the end records the integration review, never runs it');
 
   const bypassedKeys = out.seat_bypassed.map((b) => p.key(b.task)).sort();
   assert.deepEqual(bypassedKeys, ['bypassed', 'stale'], JSON.stringify(out.seat_bypassed));
@@ -543,8 +545,6 @@ test('AC3: High-tier member PR merged with no accept record for its merged head 
   assert.equal(bpEntry.code, 'seat_bypassed');
   assert.equal(bpEntry.pr, 501);
   assert.equal(bpEntry.head, bpPr.headRefOid);
-
-  assert.ok(p.spawned().some((c) => c.detached && c.args.some((a) => a.endsWith('drain_integration_review.mjs'))), 'the integration review the loop\'s end starts is recorded, not run');
 
   const md = readFileSync(join(p.dir, 'REPORT.md'), 'utf8');
   assert.match(md, /## Seat bypassed \(2\)/);

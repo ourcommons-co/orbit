@@ -9,6 +9,10 @@ import { mirrorArgv } from './mirror_dispatch.mjs';
 const active = new Set(['blocked', 'waiting', 'working', 'running', 'idle']);
 const finished = new Set(['done', 'completed', 'failed', 'stopped', 'cancelled', 'canceled', 'error']);
 const within = (cwd, dir) => cwd === dir || cwd?.startsWith(dir + '/');
+const liveRun = new Set(['running', 'silent', 'unknown']);
+// Linked worktrees made inside the main checkout. A path under one of these that no registered
+// worktree claims is a deleted worktree, never part of the main checkout.
+const nestedHomes = ['.claude/worktrees', '.worktrees'];
 
 async function runRows(main, state) {
   const { listRuns } = await import('./dispatch_headless.mjs');
@@ -56,7 +60,8 @@ const beneath = (pid, root, processes) => {
 export function agentRows(facts) {
   const { wts, spaces, main, agents, holds, sessions, runs, units, processes, procs, unavailable } = facts;
   const paths = [...wts, ...spaces, ...(main ? [main] : [])].map(w => w.path).filter(Boolean).sort((a, b) => b.length - a.length);
-  const owner = cwd => paths.find(path => within(cwd, path));
+  const homes = main?.path ? nestedHomes.map(d => join(main.path, d)) : [];
+  const owner = cwd => paths.find(path => within(cwd, path) && !(path === main?.path && homes.some(h => within(cwd, h))));
   const tasks = path => wts.find(w => w.path === path)?.tasks ?? [];
   const occupied = new Set(), rows = [];
   const add = row => {
@@ -74,9 +79,15 @@ export function agentRows(facts) {
       reported: s.reported, detail: s.waiting || s.name, live: !finished.has(s.state), enter: 'attach',
       stop: mutable && active.has(s.state), remove: mutable && !nested && finished.has(s.state) });
   }
-  for (const r of runs) add({ provider: r.provider || 'unknown', mode: 'headless', path: r.worktree || '', id: r.id,
-    tasks: r.task ? [r.task] : [], state: r.state, live: ['running', 'silent', 'unknown'].includes(r.state),
-    reported: r.last_activity, detail: r.log, enter: 'dispatch status' });
+  // .orbit/dispatch keeps every run as telemetry. A run that has ended shows here only while its
+  // worktree is still registered; after wt clean its history stays in orbit dispatch status.
+  const present = path => Boolean(path) && [...wts, ...spaces].some(w => w.path && within(path, w.path));
+  for (const r of runs) {
+    const live = liveRun.has(r.state);
+    if (!live && !present(r.worktree)) continue;
+    add({ provider: r.provider || 'unknown', mode: 'headless', path: r.worktree || '', id: r.id,
+      tasks: r.task ? [r.task] : [], state: r.state, live, reported: r.last_activity, detail: r.log, enter: 'dispatch status' });
+  }
 
   const unitFor = a => units.find(u => u.provider === a.tool && (u.session && u.session === a.session || beneath(a.pid, u.pid, processes)));
   const seenUnits = new Set();
@@ -86,7 +97,7 @@ export function agentRows(facts) {
     const pairs = new Set([own, ...held].filter(p => paths.includes(p)));
     const u = unitFor(a);
     const parent = agents.get(a.parent);
-    const monitor = runs.find(r => r.provider === a.tool && ['running', 'silent', 'unknown'].includes(r.state)
+    const monitor = runs.find(r => r.provider === a.tool && liveRun.has(r.state)
       && (r.session && r.session === a.session || beneath(a.pid, r.pid, processes)));
     const proc = procs.find(p => p.pid === a.pid);
     const wrapper = procs.find(p => p.pid === proc?.ppid);

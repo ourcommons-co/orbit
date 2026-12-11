@@ -119,14 +119,17 @@ _ops_preview() {
       print "removed when it exits)."
       if [[ $ORBIT_BACKLOG_BUILTIN == 1 ]]; then
         print "Ready tasks go in the assigned backlog worktree. The host handles landing."
+      elif [[ $ORBIT_BACKLOG_WRITE == 1 ]]; then
+        print "Ready tasks and backlog decisions go in a changeset beside the note. On exit"
+        print "the host applies it with the project's backlog CLI and opens a pull request."
       elif [[ -n $ORBIT_BACKLOG_CLI ]] && _orbit_has mint && _orbit_has mint_brief; then
-        print "A ready idea stays in the note as a draft. Use wt mint with the note path"
-        print "to start the project's configured interview outside Seedling."
+        print "A ready idea stays in the note as a draft. To mint it, run wt mint in a"
+        print "terminal (a shell command, not a menu row) with the note path in its description."
       else
         print "A ready idea stays in the note as a draft for your own task workflow."
       fi
       print "Ask for Socrates to get one critique turn from the other model."
-      local -a notes; notes=($ORBIT_IDEAS/*.md(N.om)); notes=(${notes:#*.socrates-*.md}); notes=(${notes:#*.second-opinion-*.md})
+      local -a notes; notes=($ORBIT_IDEAS/*.md(N.om)); notes=(${notes:#*.socrates-*.md}); notes=(${notes:#*.second-opinion-*.md}); notes=(${notes:#*.changes.md})
       if (( $#notes )); then
         print "\n${OPS_BOLD}Recent ideas${OPS_RESET}"
         node "$OPS_DIR/markdown_view.mjs" --excerpt Verdict --width 40 ${notes[1,6]}

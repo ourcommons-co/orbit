@@ -2111,6 +2111,38 @@ for (const agent of ['claude', 'codex']) test(`seedling host landing: ${agent} r
 });
 
 
+for (const agent of ['claude', 'codex']) test(`seedling changeset (issue #263): ${agent} on a backlog CLI that declares backlog.write applies the note's changeset after the agent, keeping its status`, { skip: NO_ZSH }, t => {
+  const fx = bwFixture(t, { builtin: false });
+  const cfgFile = join(fx.main, '.orbit', 'config.json');
+  const cfg = JSON.parse(readFileSync(cfgFile, 'utf8'));
+  writeFileSync(cfgFile, `${JSON.stringify({ ...cfg, backlog: { ...cfg.backlog, write: { verbs: ['new', 'resume'], create: 'new' } } }, null, 2)}\n`);
+  const dir = join(fx.env.ORBIT_WT, 'brainstorm');
+  mkdirSync(dirname(dir), { recursive: true });
+  fx.git('-C', fx.main, 'worktree', 'add', '-q', '--detach', '--lock', '--reason', 'ops brainstorm space', dir, 'origin/staging');
+  mkdirSync(fx.env.ORBIT_IDEAS, { recursive: true });
+  fx.env.CLAUDE_CONFIG_DIR = join(fx.env.HOME, '.claude');
+  const generated = bwCli(fx, ['command', agent, '--topic', 'Invoice refunds', '--dir', dir, '--main', fx.main, '--wt', fx.env.ORBIT_WT, '--sha', 'abc', '--ideas', fx.env.ORBIT_IDEAS]);
+  assert.equal(generated.status, 0, generated.stderr);
+  const [note, , ...rest] = generated.stdout.trimEnd().split('\n');
+  const command = rest.join('\n');
+  assert.doesNotMatch(command, /seedling_land\.mjs/, 'no backlog worktree to land');
+  assert.match(command, /backlog_changeset\.mjs/);
+  const record = join(fx.base, 'host-order.jsonl');
+  const bin = join(dirname(record), 'changeset-bin'); mkdirSync(bin, { recursive: true });
+  for (const [tool, code] of [[agent, 'AGENT_EXIT'], ['node', 'APPLY_EXIT']]) {
+    writeFileSync(join(bin, tool), `#!${process.execPath}\nrequire('fs').appendFileSync(process.env.HOST_ORDER, JSON.stringify({ tool: '${tool}', argv: process.argv.slice(2) }) + '\\n');\nprocess.exit(Number(process.env.${code}));\n`);
+    chmodSync(join(bin, tool), 0o755);
+  }
+  for (const [agentExit, applyExit] of [[0, 1], [23, 0]]) {
+    writeFileSync(record, '');
+    const r = spawnExited('zsh', ['-f', '-c', command], { cwd: dir, encoding: 'utf8', env: { ...withoutOrbitEnv(fx.env), PATH: `${bin}:${fx.env.PATH}`, HOST_ORDER: record, AGENT_EXIT: String(agentExit), APPLY_EXIT: String(applyExit) } }); // path-allow: stub agent and node record the host order
+    assert.equal(r.status, agentExit, r.stderr);
+    const calls = readFileSync(record, 'utf8').trim().split('\n').map(JSON.parse);
+    assert.deepEqual(calls.map(c => c.tool), [agent, 'node']);
+    assert.deepEqual(calls[1].argv, [join(OPS, 'backlog_changeset.mjs'), 'apply', '--main', fx.main, '--file', note.replace(/\.md$/, '.changes.md'), '--note', note, '--if-present']);
+  }
+});
+
 // ── authenticated review (NF-MV64MQQ8N2H1): the seedling's one host-side path to the other provider's login ──
 
 // A codex that, like a file-backed login, works only when it can read $HOME/.codex/auth.json and finds the fixture's

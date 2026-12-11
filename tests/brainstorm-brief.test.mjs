@@ -239,7 +239,7 @@ test('ending: a ready idea becomes a draft task and an offer to mint it; depende
   assert.ok(end.includes('Always leave the idea note current, verdict included'));
   assert.ok(end.includes('add a "Draft task" section to the note with a task title, a short task brief'));
   assert.ok(end.includes('first-cut acceptance criteria'));
-  assert.ok(end.includes('use wt mint') && end.includes(`include ${NOTE} in the description`), 'it links the idea note');
+  assert.ok(end.includes('runs `wt mint` in a terminal (a shell command, not an Ops menu row)') && end.includes(`includes ${NOTE} in its description`), 'it links the idea note');
   assert.ok(end.includes('Do not map dependencies: list the related task ids you saw and leave the dependency review to the mint flow.'));
 });
 
@@ -264,7 +264,7 @@ test('BF-MV8UWCMR0QBK: both seedling endings delegate landing to the host after 
   for (const agent of ['claude', 'codex']) {
     const b = brief(agent);
     assert.doesNotMatch(b, /host lands the backlog worktree|NOT LANDED warns/);
-    assert.match(b, /use wt mint/);
+    assert.match(b, /runs `wt mint` in a terminal/);
   }
 });
 

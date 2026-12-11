@@ -60,6 +60,7 @@ and auto-mode rules.
 | `backlog.specBlock` | no | `optional` (the default) or `starter`. With `starter`, `backlog kind <id> feature\|bugfix\|refactor\|hook` gives an open task with no `spec:` block a starter one (`effects.writes: []`, `consequence: unfilled`, `complexity: unfilled`) that lint refuses until it is filled (docs/TEMPLATES.md, "The typed spec block"). Orbit's own config sets `starter`. |
 | `backlog.requireSpec` | no | Boolean, default `false`; Orbit sets `true`. Holds open `feature`, `bugfix`, `refactor` and `hook` tasks without a spec block with `spec_missing`. Before opting in, backfill verified blocks or review the tasks it will hold. Set `false` to restore warning-only readiness. Independent of `backlog.specBlock`, which controls starter creation. |
 | `backlog.generalityScan` | no | Boolean, default `false`; Orbit sets `true`. `backlog lint` scans new, untracked and changed task files (including archive moves) against `origin/<branches.base>`, or every task file if that comparison cannot be read. Each hit adds `<file>:<line>: <kind>` to text and JSON errors, never the matched word. Checks denylisted names, personal home folders and secret shapes. The denylist is Orbit's; adopters normally leave this off because their tasks intentionally name their own project. Read from the checkout running lint; set `false` to opt out. |
+| `backlog.write` | no | `{ "verbs": [...], "create": "<verb>", "ifRevision": "--<flag>" }`: the subcommands of a project's own backlog CLI that a Seedling changeset may call ("Seedling changesets" below). `verbs` is required; `create` names the verb that creates a task and answers its id as `data.id`; `ifRevision` names the flag that refuses a write to a task that moved past a revision. Ignored on Orbit's built-in backlog, whose seedlings write in a backlog worktree. Without it, a seedling on a custom backlog keeps a ready idea as a draft in its note. |
 | `backlog.operator` | no | The `owner` value that means the human operator: the BACKLOG view's "For me" lens, and the default hand-out rule never hands such a row to an agent. |
 | `router.mode` | no | The main checkout is the ceiling: a worktree may lower the mode, but a raise is ignored with `mode-raise-refused` (both values are logged); no local config uses main. Raising takes a merged config pull request. `fixed` (default), `shadow` or `automatic` (docs/ROUTER.md, "Operator modes"). Fixed runs the authorized configuration and asks the Router nothing; shadow runs the same and records what the Router would have chosen; automatic applies a decision only with current G1–G4 records or, for G2–G4, operator exceptions (`orbit router gate`; docs/ROUTER.md, "Using the Router"). Headless dispatch, BATCH units and the interactive `claude`/`codex` wrappers read it (docs/ROUTER.md, "Launch sites"). |
 | `router.policy` | no | `orbit-best-guess-v2` enables the versioned practical policy on unattended launches; `orbit-best-guess-v1`, which it supersedes, still opts in and routes under v2 (an activation recorded under v1 must be renewed: [Moving to orbit-best-guess-v2](ROUTER.md#moving-to-orbit-best-guess-v2)). It keeps interactive model choices unchanged, respects explicit overrides and role boundaries, and requires machine-local activation before applying grants. Roll back future launches with `router.mode: fixed`; running assignments retain their snapshots. See [practical routing](ROUTER.md#practical-unattended-routing). |
@@ -123,7 +124,7 @@ and auto-mode rules.
 | `gates.backends` | no | `{ <name>: { "door", "endpoint", "model", "snapshot", "keyEnv", "enabled" } }`. `door` is `typesafe`, `openrouter` or `llamacpp`, defaulting to the backend's name; the door's defaults fill what the entry leaves out. `endpoint` is an https URL, or an http one on the loopback address, with no credential in it. `snapshot` is the model name a response must carry (`null`: any; an entry that sets its own `model` has none unless it names one). `keyEnv` names the environment variable holding the key, never the key (`null`: send none). `enabled: false` keeps a backend out of `orbit gates check`. |
 | `gates.rerank` | no | The name of the backend in `gates.backends` that the design-map rerank goes through, when `designMap.rerank.jev` is on. Unset: `gates.backends.typesafe` if there is one, else TypeSafe's door with its defaults. |
 | `gates.modes` | no | `{ <gate>: "audit" \| "enforce" }`, legacy key kept as a no-op ([GATES.md](GATES.md)). |
-| `landing.authority` | no | Who lands on the base: `agents` (the default: each merges its own pull request) or `lander` (`orbit land` alone: it tests each batch on `land/**` and fast-forwards the base, the rule-bypass guard refuses `gh pr merge`, and yolo rule 4 says apply `ready-to-land`). [LAND.md](LAND.md). |
+| `landing.authority` | no | Who lands on the base: `agents` (the default: each merges its own pull request, through `commands.land` where the project names one) or `lander` (`orbit land` alone: it tests each batch on `land/**` and fast-forwards the base, the rule-bypass guard refuses `gh pr merge`, and yolo rule 4 says apply `ready-to-land`). [LAND.md](LAND.md). |
 | `landing.direct` | no | When the lander lands a lone pull request on the check it has passed: `never` (the default: every landing is a tested batch) or `when-idle` (an idle lander merges one ready pull request with `gh pr merge --match-head-commit`, batches two or more at once, and starts nothing else until the merge commit's push run is judged). Read only under `landing.authority: lander`; otherwise `orbit config check` notes it is ignored. [LAND.md](LAND.md#landing-at-once-when-idle). |
 | `landing.workflow`, `landing.rerun` | no | The workflow file whose runs judge a batch (`test.yml`), and the command that reruns one test file, named last (`node --test`). |
 | `landing.quarantine`, `landing.darwinQuarantine` | no | Test files whose failure says nothing about a change, on any platform and on macOS. Empty by default, so no failure counts as a flake. |
@@ -186,6 +187,42 @@ that criterion done in the task's worktree (`<mark_with> <AC-id>`). The brief th
 criterion as soon as it holds and commit the mark with the work that met it, never pushing or opening a pull
 request just to record one; a row with `close_with` but no `mark_with` gets the brief as before, with no word of
 marks.
+
+## Seedling changesets
+
+A seedling's sandbox writes only Markdown and cannot run a project CLI's mutators: they may lock outside the backlog
+folder, refuse the main checkout or need dependencies. On a project whose `backlog.cli` is its own and that declares
+`backlog.write`, the seedling writes its backlog changes as data instead, in a changeset beside its idea note
+(`<note>.changes.md`), and the host applies them when the session exits (`ops/backlog_changeset.mjs`):
+
+```yaml
+---
+orbit-changeset: 1
+ops:
+  - { argv: [new, implement, "Refund a duplicate invoice"], as: NEW-1, why: "Operator decision (2026-12-05): ..." }
+  - { argv: [ac, add, NEW-1, "A duplicate invoice is refunded once"], why: "..." }
+  - { argv: [resume, T-ABC123], if_revision: "3f2a9c1", why: "..." }
+---
+```
+
+- Each op is one call of the CLI, `argv` without the program name. Its first word must be one of `backlog.write.verbs`
+  and every element is a string. The host appends `--json` and expects `{ "ok": true, "data": ... }`, as the read
+  contract above does.
+- `as: NEW-<n>` is allowed only on the `create` verb and records the id it answers (`data.id`). A later argv element
+  that is exactly `NEW-<n>` is replaced by that id. A reference to a name no earlier op defined is refused.
+- `if_revision` adds `<ifRevision> <value>`, so the CLI refuses an op on a task that changed after the session read it.
+- `why` is one line, normally the decision line the op carries out. It goes in the commit and the pull request.
+- `node ops/backlog_changeset.mjs check --main <main> --file <changes.md>` validates a changeset against this schema
+  and the declared verbs, and writes nothing. The seedling runs it before the session ends.
+
+When the session exits, `backlog_changeset.mjs apply` shows the ops and asks once in the tab (default no; under yolo
+it does not ask). On yes it cuts `chore/mint-brainstorm-<slug>` from fresh `origin/<base>` through
+`commands.newWorktree`, so the project's hooks and env links are in place. It then runs the ops in order there. The
+apply is all or nothing: a failed op (a stale revision, a CLI refusal) or a change outside `backlog.dir` removes the
+worktree and branch and keeps the changeset for a fix and another `apply`. On success it commits only `backlog.dir`
+through the project's hooks, pushes and opens a pull request to the base. It never merges: the project lands the pull
+request through its own flow. Its record is kept in `<state dir>/seedling-changeset/`, so a rerun retries a failed
+push or pull request and reports one that is already open.
 
 ## The built-in backlog
 
@@ -626,6 +663,7 @@ own picker can source the shared helpers there: `fzf_style.sh` (`ops_fzf`, the O
 | `commands.refresh` | nothing | The REFRESH row: closes or unblocks stale backlog rows. |
 | `commands.refreshSummary` | nothing | REFRESH's pane text. |
 | `commands.mergeStatus` | `--pane --width=N --row-file F`, or nothing | The MERGE QUEUE pane, and its advisory `<level> <short>` written to F (docs/OPS-MENU.md, MERGE QUEUE). |
+| `commands.land` | `<pr number>`; environment `ORBIT_LAND_PR`, `ORBIT_LAND_HEAD` (the pushed head SHA), `ORBIT_LAND_BASE`, `ORBIT_LAND_BRANCH` and `ORBIT_LAND_REPO` (`owner/name`) | Lands a pull request that a host command (Seedling, `orbit mint`, `orbit pm mint`) published, in place of Orbit's `gh pr merge`, for a project that lands through its own gate (a merge coordinator, a queue it drives). Read only under yolo with `landing.authority: agents`; a lander still takes `ready-to-land`. Exit 0 once the pull request is merged or queued: the landing reads as queued and Ops follows the pull request until it merges. Any other exit leaves the pull request open and the landing shows as NOT LANDED, with the command's last 20 lines of output in its log. Default: Orbit's own `gh pr merge` (queued with `--auto` where the base has required checks). |
 
 ## Checking it
 

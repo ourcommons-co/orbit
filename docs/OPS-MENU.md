@@ -81,7 +81,7 @@ launching it; validation does not require installing a development checkout.
 | Bring Orbit's tools current | UPDATE Orbit | Appears while the installed copy is behind origin. Enter runs `orbit update`; local changes or commits point to AGENTS.md's recovery steps. |
 | Take Orbit's tools back a version | ROLL BACK Orbit | Appears beside UPDATE when an eligible version older than the installed copy's exists. Enter asks first, then runs `orbit update --to <that version>`. |
 | Inspect/open existing work | WORKTREES / `wt map`; `wt` to open | Enter locates a live agent; `r` resumes idle work, `R` starts fresh. `c` cleans; `n` previews cleanup. |
-| Start an idea or create a task | WORK → SEEDLING / `wt seedling` | Qualify a clear fix quickly or investigate an uncertain idea. With the built-in backlog, Seedling mints ready tasks in its assigned worktree. |
+| Start an idea or create a task | WORK → SEEDLING / `wt seedling` | Qualify a clear fix quickly or investigate an uncertain idea. With the built-in backlog, Seedling mints ready tasks in its assigned worktree; with a project CLI that declares `backlog.write`, through a changeset the host applies on exit. |
 | Dispatch work | BACKLOG / `task` | Tab/shift-tab changes lens, typing filters, Enter opens the full task view; `d` there selects an agent. In-flight work is continued or its holder identified. |
 | Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, the manual audit records its findings. Pick closable (IN_REVIEW, every AC done) and unblockable (untyped BLOCKED, every dependency DONE and no blocked reason waiting on anything else) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
 | Inspect historical programs and batch runs | `wt chain --browse` | Programs are retired from Ops; historical **Program status** and **Run history** remain inspectable from the CLI. Use **DRAIN** / `orbit drain` for a set of tasks, with the project’s own `drain.grant`. |
@@ -2730,7 +2730,7 @@ the view reloads. Each agent row offers the controls its mode supports.
 | Claude background, including finished sessions from `claude agents --json --all` | `claude attach <id>`. Attaching to a stopped session can restart it. | `x` runs `claude stop <id>` on a live session. `d` runs `claude rm <id>` on a finished session. Claude may also remove its worktree and prints its reason if it refuses. |
 | Codex daemon task | Open the `codex agents` terminal UI. The CLI has no machine-readable listing, so the row shows unknown state. | Use the provider UI for controls. |
 | Claude, Codex, Mirror or Antigravity tab | Focus the recorded terminal. If the terminal is unknown, show the agent’s folder. | `x` can end a verified idle Codex tab or cancel the exec phase of a Mirror tab through its adapter. |
-| Headless run, including retained history | Show the selected run from `orbit dispatch status` with its log path. | The run records supply status and last activity. |
+| Headless run, while it is live or its worktree is still registered | Show the selected run from `orbit dispatch status` with its log path. | The run records supply status and last activity. Once a run has ended and `wt clean` removed its worktree, the row goes; `.orbit/dispatch` keeps the run, and `orbit dispatch status` still shows it. |
 | BATCH unit | Show its supervisor’s run status. | The supervisor owns unit control. |
 | Worktree with no live agent | Inspect its cleanup or resume details. | `r` resumes eligible work and `R` starts fresh. |
 
@@ -3090,6 +3090,10 @@ permission is expanded to permit host JSON writes. The row refreshes when the Op
 Choose **💡 SEEDLING · start an idea or task** in WORK, or run `wt seedling` (`wt brainstorm` is an alias).
 Seedling qualifies a clear fix quickly and investigates an uncertain idea in stages. The session keeps its idea
 note outside the repository. On the built-in backlog it can also write qualified tasks in its assigned worktree.
+On a project whose own backlog CLI declares `backlog.write`, it writes new tasks and the operator's decisions on
+existing tasks as a changeset beside the note, which the host applies with that CLI after the session exits and
+proposes as a pull request (docs/CONFIG.md, "Seedling changesets"). Otherwise a ready idea stays a draft in the note;
+`wt mint`, a shell command, starts the project's mint interview from it.
 
 **The flow.** When there are saved idea notes, the row first offers recent seedlings or **New seedling**.
 Typing filters them by substring; a topic no row matches becomes the new seedling's topic on Enter, so you can

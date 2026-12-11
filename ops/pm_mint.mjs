@@ -423,7 +423,7 @@ function executeBatchPlan(job, { main, project, dryRun }) {
     const lines = [];
     let landState = 'proposed';
     const report = { line: (s) => lines.push(s), update: (patch) => { if (patch?.state) landState = patch.state; } };
-    landPullRequest({ api, repo, pr: published, base: project.base, branch, head, yolo, authority: project.landing?.authority, report });
+    landPullRequest({ api, repo, pr: published, base: project.base, branch, head, yolo, authority: project.landing?.authority, land: project.commands?.land, cwd: main, report });
     return {
       status: mapLandStatus(landState),
       taskId: initiativeId ?? createdIds[0],

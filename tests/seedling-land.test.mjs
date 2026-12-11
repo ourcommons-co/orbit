@@ -502,6 +502,45 @@ for (const yolo of [false, true]) test(`seedling lander pins ready-to-land only 
   } else { assert.equal(fx.remote().label, undefined); assert.equal(fx.remote().pin, undefined); }
 });
 
+test('seedling under commands.land hands the pull request to the project and never runs gh pr merge', t => {
+  const fx = fixture(t, { land: 'node scripts/land.cjs prepare --no-wait' });
+  mkdirSync(join(fx.main, 'scripts'), { recursive: true });
+  const out = join(fx.main, '..', 'land-call.json');
+  writeFileSync(join(fx.main, 'scripts/land.cjs'), `require('fs').writeFileSync(${JSON.stringify(out)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env: Object.fromEntries(['PR', 'HEAD', 'BASE', 'BRANCH', 'REPO'].map(k => ['ORBIT_LAND_' + k, process.env['ORBIT_LAND_' + k]])) })); console.log('queued by the project');\n`);
+  fx.mint(); ok(fx.run('y\n'));
+  assert.equal(ghCalls(fx, 'pr merge').length, 0);
+  const call = JSON.parse(readFileSync(out, 'utf8'));
+  const number = String(landingStatus(fx).pr);
+  assert.deepEqual(call.argv, ['prepare', '--no-wait', number]);
+  assert.equal(call.cwd, fx.main);
+  assert.equal(call.env.ORBIT_LAND_PR, number);
+  assert.equal(call.env.ORBIT_LAND_HEAD, fx.git('rev-parse', fx.branch));
+  assert.equal(call.env.ORBIT_LAND_BASE, 'staging');
+  assert.equal(call.env.ORBIT_LAND_BRANCH, fx.branch);
+  assert.match(call.env.ORBIT_LAND_REPO, /^[^/]+\/[^/]+$/);
+  assert.equal(landingStatus(fx).state, 'merge-queued');
+});
+
+test('landPullRequest under commands.land: a failing command leaves the pull request open; a lander ignores it', t => {
+  const repo = { nameWithOwner: 'example/repo', mergeCommitAllowed: true };
+  const pr = { number: 7, url: 'https://example.invalid/pull/7' };
+  const head = 'b'.repeat(40);
+  const calls = [];
+  const api = { checked: args => { calls.push(args.join(' ')); return ''; }, run: () => { throw new Error('no gh run expected'); }, json: () => { throw new Error('no gh json expected'); } };
+  const events = [];
+  const report = { line: text => events.push(text), update: fields => events.push(fields) };
+  assert.throws(() => landPullRequest({ api, repo, pr, base: 'main', branch: 'chore/x', head, yolo: true, authority: 'agents',
+    land: `node -e "console.log('refused by the gate', process.argv[1]); process.exit(3)"`, cwd: process.cwd(), report }), /commands\.land exited 3; leaving the pull request open\nrefused by the gate 7/);
+  assert.equal(calls.length, 0);
+  assert.ok(!events.some(e => e?.state), 'no terminal state on failure');
+  landPullRequest({ api, repo, pr, base: 'main', branch: 'chore/x', head, yolo: true, authority: 'lander', land: 'exit 9', cwd: process.cwd(), report });
+  assert.equal(events.at(-1).state, 'lander-queued');
+  assert.ok(calls.some(c => c.includes('ready-to-land')));
+  // Without yolo nothing lands, the land command included.
+  landPullRequest({ api, repo, pr, base: 'main', branch: 'chore/x', head, yolo: false, authority: 'agents', land: 'exit 9', cwd: process.cwd(), report });
+  assert.equal(events.at(-1).state, 'proposed');
+});
+
 test('landPullRequest writes completion log lines before publishing terminal state', () => {
   const repo = { nameWithOwner: 'example/repo', mergeCommitAllowed: true };
   const pr = { number: 42, url: 'https://example.invalid/pull/42' };

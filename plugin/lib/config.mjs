@@ -75,6 +75,7 @@ export const COMMANDS = {
   refresh: "close or unblock stale backlog rows (the REFRESH row)",
   refreshSummary: "the REFRESH row's preview text",
   mergeStatus: "the merge queue's status: --pane --width=N, or --json (the MERGE QUEUE row)",
+  land: "land a host-published pull request in place of gh pr merge, under yolo: <pr number>; ORBIT_LAND_HEAD/BASE/BRANCH/REPO in its environment; exits 0 once merged or queued",
 };
 
 /** ~ and ~/ expanded against home. */
@@ -386,7 +387,24 @@ function configProblems(config, { root } = {}) {
           }
         });
       }
-      for (const k of Object.keys(bl)) if (!["dir", "cli", "operator", "liveIndex", "specBlock", "requireSpec", "generalityScan", "preflight"].includes(k)) unknown(`backlog.${k}`, "unknown (dir, cli, operator, liveIndex, specBlock, requireSpec, generalityScan, preflight)", bl, k);
+      // write: the verbs of a project's own backlog CLI that a seedling changeset may call (ops/backlog_changeset.mjs).
+      if (bl.write !== undefined) {
+        const w = bl.write, verb = /^[a-z][a-z0-9-]*$/;
+        if (!isObject(w)) err("backlog.write", "an object: { verbs, create, ifRevision }");
+        else {
+          if (!Array.isArray(w.verbs) || !w.verbs.length || w.verbs.some(v => typeof v !== "string" || !verb.test(v)) || new Set(w.verbs).size !== w.verbs.length) {
+            err("backlog.write.verbs", "a nonempty list of distinct verb names (lowercase letters, digits, -): the backlog CLI subcommands a seedling changeset may call");
+          }
+          if (w.create !== undefined && (typeof w.create !== "string" || !Array.isArray(w.verbs) || !w.verbs.includes(w.create))) {
+            err("backlog.write.create", "one of backlog.write.verbs: the verb that creates a task and answers its id as data.id");
+          }
+          if (w.ifRevision !== undefined && (typeof w.ifRevision !== "string" || !/^--[a-z][a-z0-9-]*$/.test(w.ifRevision))) {
+            err("backlog.write.ifRevision", "the CLI flag that refuses a write to a task that moved past a revision, such as --if-revision");
+          }
+          for (const k of Object.keys(w)) if (!["verbs", "create", "ifRevision"].includes(k)) unknown(`backlog.write.${k}`, "unknown (verbs, create, ifRevision)", w, k);
+        }
+      }
+      for (const k of Object.keys(bl)) if (!["dir", "cli", "operator", "liveIndex", "specBlock", "requireSpec", "generalityScan", "preflight", "write"].includes(k)) unknown(`backlog.${k}`, "unknown (dir, cli, operator, liveIndex, specBlock, requireSpec, generalityScan, preflight, write)", bl, k);
     }
   }
 
@@ -1020,6 +1038,8 @@ export function shellEnv(r, { stamp = "" } = {}) {
     ORBIT_BACKLOG_BUILTIN: builtinBacklog(r.main, r.backlog) ? "1" : "",
     ORBIT_BACKLOG_DIR: r.backlog?.dir ?? "",
     ORBIT_BACKLOG_CLI: r.backlog?.cli ?? "",
+    // 1: seedling changesets apply through the project's own CLI (backlog.write; ops/backlog_changeset.mjs).
+    ORBIT_BACKLOG_WRITE: r.backlog?.write?.verbs?.length && !builtinBacklog(r.main, r.backlog) ? "1" : "",
     ORBIT_BACKLOG_OPERATOR: r.backlog?.operator ?? "",
     ORBIT_ADAPTER: r.adapter ?? "",
     ORBIT_CHAIN_PLANS: r.chain?.plans ?? "",
