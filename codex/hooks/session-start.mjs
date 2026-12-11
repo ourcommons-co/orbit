@@ -73,6 +73,17 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
       if (ctx) messages.push(ctx);
     }
   } catch { /* non-blocking */ }
+
+  // Session name: a launch through Orbit's codex wrapper reserved one (ORBIT_SESSION_LAUNCH_REF); join this thread to
+  // it, or show the name this project already bound for a resumed thread (lib/session-names.mjs, docs/PROVIDERS.md).
+  try {
+    const namesPath = fileURLToPath(new URL('../../lib/session-names.mjs', import.meta.url));
+    if (session && existsSync(namesPath)) {
+      const { sessionStartIdentity } = await import(pathToFileURL(namesPath).href);
+      const identity = await sessionStartIdentity({ provider: 'codex', nativeId: session, cwd, source: payload.source ?? null, env: process.env });
+      if (identity?.context) messages.push(identity.context);
+    }
+  } catch { /* non-blocking */ }
 }
 
 if (messages.length) {

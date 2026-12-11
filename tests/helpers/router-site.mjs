@@ -43,7 +43,10 @@ require('fs').writeFileSync(${JSON.stringify(path.join(dir, 'call.json'))}, JSON
   const r = spawnExited('zsh', ['-f', '-c', body], { cwd: root, encoding: 'utf8', timeout: 30_000,
     env: { ...hermeticEnv({ HOME: dir, ORBIT_HOME: ROOT, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TMPDIR: dir, // path-allow: zsh, git and node run the wrapper with a stand-in harness
       ...(decision ? { ORBIT_ROUTER_DECISION: path.join(dir, 'decision.json') } : {}),
-      ...(gates ? { ORBIT_ROUTER_GATES: path.join(dir, 'gates.json') } : {}) }), ...env } });
+      ...(gates ? { ORBIT_ROUTER_GATES: path.join(dir, 'gates.json') } : {}),
+      // These fixtures pin the router's argv; session naming (its --session-id and -n) is
+      // tests/session-interactive-registration.test.mjs's subject.
+      ORBIT_NO_SESSION_NAME: '1' }), ...env } });
   let call = null;
   try { call = JSON.parse(readFileSync(path.join(dir, 'call.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   return { r, call, dir, root };

@@ -32,6 +32,7 @@
   "lib/pack-delivery.mjs": "tests/hooks-packs.test.mjs",
   "ops/pack_delivery.mjs": "tests/hooks-packs.test.mjs",
   "plugin/hooks/pack-delivery.mjs": "tests/hooks-packs.test.mjs",
+  "plugin/hooks/session-name.mjs": "tests/session-interactive-registration.test.mjs",
   "ops/plan.mjs": "tests/durable-plan-cli.test.mjs",
   "chain/backlog_records.mjs": "tests/review-chain.test.mjs",
   "chain/base-verdict.mjs": "tests/base-verdict.test.mjs",

@@ -718,7 +718,7 @@ test('AC2: request, then plan route, then a shadow launch records the recommenda
   const stubs = ['_agent_guard', '_agent_reserve', '_agent_term', '_agent_tab_record', '_agent_tint', '_agent_retitle', '_tab_watch', '_agent_ops_hint', '_yolo_flags'].map((s) => `${s}() { return 0; }`).join('\n');
   const body = `source ${JSON.stringify(join(ROOT, 'ops', 'agents.zsh'))}\n${stubs}\n_agent_launch claude ${JSON.stringify(f.main)} hello`;
   const launched = spawnExited('zsh', ['-f', '-c', body], { cwd: f.main, encoding: 'utf8', timeout: 30_000,
-    env: { ...f.env, ORBIT_HOME: resolve(ROOT), PATH: `${bin}${delimiter}${process.env.PATH}`, TMPDIR: f.base, ORBIT_ROUTER_DECISION: decision } }); // path-allow: zsh, git and node run the wrapper with a stand-in harness
+    env: { ...f.env, ORBIT_HOME: resolve(ROOT), PATH: `${bin}${delimiter}${process.env.PATH}`, TMPDIR: f.base, ORBIT_ROUTER_DECISION: decision, ORBIT_NO_SESSION_NAME: '1' } }); // path-allow: zsh, git and node run the wrapper with a stand-in harness
   assert.equal(launched.status, 0, launched.stderr);
   assert.deepEqual(JSON.parse(readFileSync(call, 'utf8')), ['hello'], 'the fixed configuration, unchanged');
   const lines = readFileSync(join(f.main, '.orbit', 'router', 'launches.jsonl'), 'utf8').trim().split('\n');
