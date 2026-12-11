@@ -29,12 +29,12 @@ test('orbitBuild reads the commit and the version tag on it, ignoring other tags
   const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim();
   git('init', '-q'); hermeticGit(repo);
   writeFileSync(join(repo, 'f'), 'x');
-  git('add', 'f'); git('commit', '-q', '-m', 'x');
+  git('add', 'f'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-q', '-m', 'x');
   const untagged = orbitBuild(repo);
   assert.equal(untagged.version, null);
   assert.equal(untagged.sha, git('rev-parse', 'HEAD'));
   const tagged = join(repo, 'tagged');
-  execFileSync('git', ['clone', '-q', repo, tagged]);
+  execFileSync('git', ['clone', '-q', '--no-hardlinks', repo, tagged]); hermeticGit(tagged);
   execFileSync('git', ['-C', tagged, 'tag', 'not-a-version']);
   execFileSync('git', ['-C', tagged, 'tag', '2026.12.10-1']);
   execFileSync('git', ['-C', tagged, 'tag', '2026.12.10-2']);
