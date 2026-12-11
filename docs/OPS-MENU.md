@@ -2730,7 +2730,7 @@ the view reloads. Each agent row offers the controls its mode supports.
 | Claude background, including finished sessions from `claude agents --json --all` | `claude attach <id>`. Attaching to a stopped session can restart it. | `x` runs `claude stop <id>` on a live session. `d` runs `claude rm <id>` on a finished session. Claude may also remove its worktree and prints its reason if it refuses. |
 | Codex daemon task | Open the `codex agents` terminal UI. The CLI has no machine-readable listing, so the row shows unknown state. | Use the provider UI for controls. |
 | Claude, Codex, Mirror or Antigravity tab | Focus the recorded terminal. If the terminal is unknown, show the agent’s folder. | `x` can end a verified idle Codex tab or cancel the exec phase of a Mirror tab through its adapter. |
-| Headless run, including retained history | Show the selected run from `orbit dispatch status` with its log path. | The run records supply status and last activity. |
+| Headless run, while it is live or its worktree is still registered | Show the selected run from `orbit dispatch status` with its log path. | The run records supply status and last activity. Once a run has ended and `wt clean` removed its worktree, the row goes; `.orbit/dispatch` keeps the run, and `orbit dispatch status` still shows it. |
 | BATCH unit | Show its supervisor’s run status. | The supervisor owns unit control. |
 | Worktree with no live agent | Inspect its cleanup or resume details. | `r` resumes eligible work and `R` starts fresh. |
 
