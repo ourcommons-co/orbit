@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { sanitizeWorkerEnv, validateWorkerTarget, guardProtectedPaths } from '../lib/safety-wrapper.mjs';
 import { autoHarnesses, admitHarness, isExperimentalHarness, tierFor, selectRoute } from '../lib/router/simple-router.mjs';
 import { sessionEnv } from '../ops/dispatch_headless.mjs';
@@ -92,6 +92,24 @@ test('pre-commit hook refuses protected-path commits from unattended workers unl
 
   const operator = spawnExited('sh', [hook], { cwd: repo, env: hermeticEnv({ ORBIT_DISPATCH_RUN: '', HOME: repo }), encoding: 'utf8' });
   assert.equal(operator.status, 0, operator.stderr);
+});
+
+test('pre-commit hook refuses every path in PROTECTED_WORKER_PATHS, .orbit/config.json included (BF-MXIY5Y0JW9E5)', (t) => {
+  const hook = resolve('.githooks/pre-commit');
+  for (const file of ['.orbit/config.json', '.githooks/pre-push', 'plugin/lib/installed.mjs']) {
+    const repo = mkdtempSync(join(tmpdir(), 'orbit-precommit-'));
+    t.after(() => rmSync(repo, { recursive: true, force: true }));
+    assert.equal(spawnExited('git', ['init', '-q', repo]).status, 0); hermeticGit(repo);
+    assert.equal(spawnExited('git', ['-C', repo, 'checkout', '-q', '-b', 'feat/worker-test']).status, 0);
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), '{}\n');
+    assert.equal(spawnExited('git', ['-C', repo, 'add', file]).status, 0);
+    const blocked = spawnExited('sh', [hook], { cwd: repo, env: hermeticEnv({ ORBIT_DISPATCH_RUN: 'run-abc', HOME: repo }), encoding: 'utf8' });
+    assert.equal(blocked.status, 1, `${file} was not refused`);
+    assert.ok(blocked.stderr.includes(file), blocked.stderr);
+    const allowed = spawnExited('sh', [hook], { cwd: repo, env: hermeticEnv({ ORBIT_DISPATCH_RUN: 'run-abc', ORBIT_ALLOW_PROTECTED_PATHS: '1', HOME: repo }), encoding: 'utf8' });
+    assert.equal(allowed.status, 0, allowed.stderr);
+  }
 });
 
 test('simple-router enforces 2-harness default contract, 3-tier effort, and automatic quota failover', () => {

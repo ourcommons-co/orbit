@@ -1,0 +1,1 @@
+- **Failure attribution in the state record:** a headless run may add `failure_attribution` (`context`, `procedure`, `interface` or `none`) and `failure_cause` to the record it writes with `orbit dispatch record`; the brief asks for them when a task did not fully succeed. Both are optional, so existing records stay valid.

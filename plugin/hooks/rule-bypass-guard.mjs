@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // rule-bypass-guard.mjs: Claude Code PreToolUse hook (the Orbit plugin) on Bash, the edit tools and EnterWorktree.
 // Exits 2 to refuse a command that gets around a repository rule (plugin/lib/rule-guard.mjs says which). Acts only
-// in a repository with .orbit/config.json. Unparsable input, and any error of its own, is refused. In yolo, each refusal (and each merge it
-// lets through) is logged. Spec: tests/rule-guard.test.mjs.
+// in a repository with .orbit/config.json. Unparsable input, and any error of its own, is refused. Each refusal is logged with its
+// rule id (plugin/lib/guard-log.mjs); in yolo it (and each merge it lets through) also goes to the yolo log. Spec: tests/rule-guard.test.mjs.
 import { readFileSync } from "node:fs";
 
 const PM_READ_TOOLS_FAST = new Set(["Read", "read_file", "view_file"]);
@@ -35,10 +35,11 @@ if (process.env.ORBIT_SESSION_ROLE === "pm") {
   }
   if (PM_READ_TOOLS.has(input.tool_name)) process.exit(0);
 }
-const [{ context, judge }, { claudePid, forgetLastOwner, rememberLastOwner }, { logEvent }] = await Promise.all([
+const [{ context, judge }, { claudePid, forgetLastOwner, rememberLastOwner }, { logEvent }, { logRefusal }] = await Promise.all([
   import("../lib/rule-guard.mjs"),
   import("../lib/worktree-owner.mjs"),
   import("../lib/yolo-log.mjs"),
+  import("../lib/guard-log.mjs"),
 ]);
 let reason, merging, here;
 try {
@@ -61,7 +62,10 @@ try {
   process.exit(2);
 }
 if (reason) {
-  if (here?.yolo) logEvent(here.name, "refused", { session: input.session_id, tool: input.tool_name, reason, command: input.tool_input?.command ?? input.tool_input?.file_path });
+  const command = input.tool_input?.command ?? input.tool_input?.file_path;
+  if (here?.yolo) logEvent(here.name, "refused", { session: input.session_id, tool: input.tool_name, reason, command });
+  // Every refusal, yolo or not, with its rule id and versions (plugin/lib/guard-log.mjs).
+  logRefusal(here?.name ?? "unknown", { session: input.session_id, tool: input.tool_name, reason, command, yolo: Boolean(here?.yolo), harness: "claude" });
   process.stderr.write(`BLOCKED: ${reason} (Orbit's rule-bypass guard). Do not retry this another way. If the task cannot be finished without it, route the task to the operator with the reason.\n`);
   process.exit(2);
 }

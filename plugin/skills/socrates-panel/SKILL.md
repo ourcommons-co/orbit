@@ -1,6 +1,6 @@
 ---
 name: socrates-panel
-description: Use when drafting or reviewing a spec, design, schematic, research write-up, or multi-task wave plan across RS, AR, NF, EN, or high-consequence tasks to run the parallel 3-seat frontier Socrates panel, cross-examine critiques against repository code, rewrite V2, and verify before minting or draining.
+description: Use when drafting or reviewing a spec, design, schematic, research write-up, or multi-task wave plan across RS, AR, NF, EN, or high-consequence tasks to run the parallel 3-seat frontier Socrates panel, cross-examine critiques against repository code, rewrite V2, and verify before minting or draining. Not for small, low-consequence tasks or for reviewing a code diff.
 ---
 
 # Socrates frontier panel synthesis

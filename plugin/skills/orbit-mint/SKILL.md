@@ -1,6 +1,6 @@
 ---
 name: orbit-mint
-description: Use when asked to mint or create an Orbit backlog task, turn an idea or seedling into a task, fill a MINT placeholder, or capture found work during execution.
+description: Use when asked to mint or create an Orbit backlog task, turn an idea or seedling into a task, fill a MINT placeholder, or capture found work during execution. Not for editing, closing or dispatching an existing task, which the backlog CLI's own verbs do.
 ---
 
 # Mint an Orbit task

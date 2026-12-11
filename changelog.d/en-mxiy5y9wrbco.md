@@ -1,0 +1,1 @@
+- **Launch rows name their Orbit:** each row in `.orbit/router/launches.jsonl` carries `orbit: { version, sha }`, the version tag and commit of the Orbit checkout that wrote it. Readers that ignore unknown fields are unaffected.

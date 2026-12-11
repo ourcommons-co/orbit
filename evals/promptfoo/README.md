@@ -25,5 +25,9 @@ Designed for `<$15/run` and `<2 hrs/month` maintenance whenever Socrates prompts
   ```
 - **Ship bars:**
   - High-consequence misroutes: `0` (`consequence: high` or protected-path tasks must always route to `effort: high`)
-  - Low-risk savings: `>= 20%` of tasks routed to `effort: low`
+  - Effort floor (TALE): no rise in total tokens and no first-pass loss on any task class moved to a lower effort,
+    judged from launch records of the same class before and after. Sending more tasks to `effort: low` is not a bar
+    on its own: a reasoning budget set too low can raise total tokens (it used to read "`>= 20%` of tasks to low effort").
+  - Note: this replay drives `selectRoute`, which no production launch path calls (CH-MXIY60252WQQ); it checks the
+    function's contract, not what Orbit routes.
   - Quota failover: `100%` automatic failover between `claude` and `codex` when preferred harness headroom `< 15%`

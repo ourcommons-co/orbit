@@ -1,6 +1,6 @@
 ---
 name: systematic-debugging
-description: Use when localising non-trivial bugs across process, hook, or Seatbelt boundaries, building minimal hermetic git or worktree reproductions, isolating lock, race, or timing failures, or before any second hypothesis attempt on a bugfix task.
+description: Use when localising non-trivial bugs across process, hook, or Seatbelt boundaries, building minimal hermetic git or worktree reproductions, isolating lock, race, or timing failures, or before any second hypothesis attempt on a bugfix task. Not for a fix whose cause is already plain, or for feature work.
 ---
 
 # Systematic debugging

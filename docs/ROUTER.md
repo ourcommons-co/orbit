@@ -12,10 +12,10 @@ restores existing future selection; it does not cancel an active attempt, erase 
 paid reservation. Existing BATCH snapshots remain binding across restarts and continuation. Authorized recovery records a separate attempt; it never rewrites the engine snapshot.
 
 Characterization records declared facts and inferred estimates separately. Incomplete characterization retains
-a capable profile; consequential work and substantive review never use an extraction or small-fix tier. Jev advice
-uses one five-second System One request with a separate rubric and versioned cache, only for unresolved complexity.
-Confidence 0.8 and margin 0.2 are configurable heuristics, not measured guarantees. Missing keys, malformed answers,
-timeouts and insufficient information retain the capable default. Profile exclusions explain unavailable native
+a capable profile; consequential work and substantive review never use an extraction or small-fix tier. Model advice
+on unresolved complexity (Jev through System One) was retired by the 2026-11 architecture audit
+(`docs/research/ml-architecture-audit-2026-11.md`): `lib/router/practical.mjs advice` answers `disabled`, so an unresolved
+classification always retains the capable default. A recorded `policy.source` of `jev` exists only on older rows. Profile exclusions explain unavailable native
 efforts, providers, permissions, credentials or homes.
 
 **DeepSeek is retired** (operator decision 2026-12-01, [BF-MX3WI4TYVTEF](../backlog/bf-mx3wi4tyvtef.md)): it is no
@@ -231,7 +231,7 @@ The settings object supplies `homes` by provider, `bounds` by provider, optional
 `verification` records. A bound is `{ "kind": "provider-allowance", "usd": 5,
 "reference": "provider allowance identifier", "expires_at": "<future ISO timestamp>" }`. This asserts an enforced
 provider maximum, not a cost estimate. Never put credentials in this file: the provider reads its environment key.
-TypeSafe/Jev also supports a provider-bounded single request: the pinned `jev-1.14.0` default context
+TypeSafe/Jev (whose routing advice is retired, above) also supports a provider-bounded single request: the pinned `jev-1.14.0` default context
 is at most 65,536 input tokens, output is free, and the verified price is USD0.042 per million input tokens.
 Orbit reserves USD0.003 before its one request, enables no long-context header, and retains the reservation
 when actual usage is unknown. This default expires on 2026-12-09 and must be requalified against the
@@ -305,8 +305,8 @@ An activation may not outlive its copied Reflection or, when opted in, Google bo
 The refusal names each provider, its bound's expiry and the activation's expiry. Renew that bound in the settings
 file or use the suggested fractional `--days`: the longest duration fitting both paid bounds, rounded down to six
 decimal places. With less than five minutes left on the earliest bound, renew it instead; no short duration is suggested.
-Current TypeSafe bounds and G1 records that lapse before the activation only warn. A lapsed TypeSafe bound stops
-Jev advice and keeps the capable default; renew the bound in settings and activate again to copy it. A lapsed G1
+Current TypeSafe bounds and G1 records that lapse before the activation only warn. A lapsed TypeSafe bound changes
+nothing now that Jev advice is retired (above); renew the bound in settings and activate again to copy it. A lapsed G1
 makes that harness's launches run the fixed configuration until G1 is recorded again, since G1 is read live.
 Already expired bounds or G1 remain blockers. `--check` includes a `warnings` list in its JSON; activation prints
 each warning on stderr before recording the grant.
@@ -446,7 +446,7 @@ attempt and receipt. The parent child-count grant also bounds recovery workers. 
 provider billing with `orbit router usage settle --id <reservation> --usd <amount> --reference <billing-evidence>`.
 Settlement is idempotent; contradictory amounts are refused. Subscription token-dollar estimates are separate
 from paid spend, and unavailable provider metering remains unknown with its reservation retained. Jev routing
-advice settles its response's billed `usage.input_tokens` at the renewed input price when supplied, or USD0.042/M
+advice, while it ran, settled its response's billed `usage.input_tokens` at the renewed input price when supplied, or USD0.042/M
 by default. TOKENS shows the ledger as the Router paid budget, whatever each reservation's provider (docs/OPS-MENU.md,
 "TOKENS"); no Jev or Beam meter of its own remains.
 
@@ -1228,7 +1228,8 @@ An `operator-exception` qualification records launch authority, not passing empi
 `lib/router/launch-log.mjs` writes one versioned raw line: launch id and time, site, task and run ids, effective mode,
 its source (`main` or `worktree:<branch>`) and main's mode, fixed/chosen/executed configurations, outcome and reason
 codes, admission authority (`evidence` or `operator-exception`) and excepted gates, receipt state, any shadow
-recommendation, policy version (`policy.version`) and the routing evidence below. Configurations include provider and native effort when recorded.
+recommendation, policy version (`policy.version`), the Orbit that wrote the row (`orbit: { version, sha }`, the version tag
+on the checkout's commit and the commit, each null when unknown) and the routing evidence below. Configurations include provider and native effort when recorded.
 No prompts, diffs, briefs, file contents or reason detail text. A receipt
 stays `unknown` until an observer exists; it never infers `confirmed` from a successful start. The folder is private (`0700`), self-ignoring,
 and files are `0600`. An append failure prints one stderr diagnostic and never stops a launch. A torn last line

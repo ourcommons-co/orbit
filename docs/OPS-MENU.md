@@ -980,8 +980,9 @@ and skippable via `--no-scorecard`). Each daily pass runs `reconcileBacklog` in 
 offline or when a project has no built-in backlog, and never modifying tracked backlog files on the main checkout), then
 computes a deterministic, zero-LLM BAU health scorecard (`ops/health_scorecard.mjs`) using those in-memory reconciled
 actuals to roll up freeze/stale-state hygiene, last-40 closed-task telemetry completeness (`>= 95%` target and `0`
-`shared-session` duplicates), 7-day drain human escalations (`< 2/week` target), tripwire fires, quarantined tasks, and
-Socrates diff-incorporation ratio. It writes `<state>/health/scorecard.json` atomically and appends at most one UTC-daily
+`shared-session` duplicates), 7-day drain human escalations (`< 2/week` target), tripwire fires, quarantined tasks, the
+prompt cache hit rate per harness over the week's drain attempts (`drain.cache_hit_rate`: cache reads over all input
+tokens; the section warns when Claude's rate is below 90% over at least three attempts), and Socrates diff-incorporation ratio. It writes `<state>/health/scorecard.json` atomically and appends at most one UTC-daily
 snapshot to `<state>/health/scorecard-history.jsonl`, isolated from pull outcomes.
 
 **What a tick refuses.** Everything PULL refuses, and it changes nothing when it does: a dirty checkout, local

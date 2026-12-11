@@ -1,6 +1,6 @@
 ---
 name: bughunt
-description: Use when running an Orbit bugbash hunt to load packs/bughunt.md, scan static code, records and open BF tasks, browser UI, and CLI/API boundaries, triage findings, and write and validate a bugbash PLAN.md.
+description: Use when running an Orbit bugbash hunt to load packs/bughunt.md, scan static code, records and open BF tasks, browser UI, and CLI/API boundaries, triage findings, and write and validate a bugbash PLAN.md. Not for fixing one known bug (use systematic-debugging) or for ordinary test-writing outside a hunt.
 ---
 
 # Bughunt

@@ -1,0 +1,1 @@
+- **Every guard refusal is logged:** the rule-bypass guard (Claude, Codex and Antigravity hooks) appends each refusal, yolo or not, to `<state>/guard/<repository>.jsonl` with a stable rule id, the rule set's hash and Orbit's version. Nothing to opt into; the file holds only what the yolo log already held, for every session.

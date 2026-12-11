@@ -48,6 +48,12 @@ Around that loop:
 | Lander | `orbit land`: a loop with no model call that tests batches of the pull requests labelled `ready-to-land` and fast-forwards the base; `--shadow` records what it would land | Off unless `landing.authority: lander`: agents merge their own pull requests until then, and under it `gh pr merge` is refused. `orbit land unhold [--with <pr>]` releases a held batch and is the operator's: an agent whose pull request fixes the hold's cause says so there and stops, and under `lander` the rule-bypass guard refuses the command in a Claude session | [LAND.md](LAND.md) |
 | Router | `router.mode` in the config, `orbit router request`, `orbit plan route`, `orbit router gate show` and `orbit router grant show`: which configuration runs a piece of work | Fixed by default; `automatic` applies a decision at a launch only with a granted qualification and current G1–G4 records or, for G2–G4, operator exceptions, and recording any of them is the operator's, so an agent hands over the evidence and the command | [ROUTER.md](ROUTER.md#using-the-router) |
 
+**Guard refusals are logged.** Each refusal by the rule-bypass guard (Claude's plugin hook, and the same judge in the
+Codex and Antigravity hooks), in yolo or not, appends a row to `<state>/guard/<repository>.jsonl`
+(`plugin/lib/guard-log.mjs`): time, session, harness, tool, the reason, a stable rule id (`rg-` and 12 hex, the same for
+every refusal by one rule whatever it named), `rules_version` (the hash of `plugin/lib/rule-guard.mjs`) and
+`orbit: { version, sha }`. A yolo session's refusals also go to its yolo log, as before.
+
 ## Operations
 
 For new initiative work use `orbit drain` ([DRAIN.md](DRAIN.md)); programs are retired

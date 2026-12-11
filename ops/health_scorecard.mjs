@@ -11,6 +11,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cacheByHarness, cacheWarning } from '../lib/cache-rate.mjs';
 import { LONG_BLOCK_MS, longBlocks, readFreezes } from '../lib/freeze.mjs';
 import { parseDispositions, verifyIncorporation } from '../lib/socrates-incorporation.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
@@ -160,6 +161,7 @@ function drainMetrics({ stateDir, now }) {
   let humanEscalations = 0;
   let tripwireFires = 0;
   let malformed = 0;
+  const cacheItems = [];
   const quarantined = new Set();
 
   if (existsSync(drainRoot)) {
@@ -172,8 +174,10 @@ function drainMetrics({ stateDir, now }) {
       if (!drainDoc.ok && !drainDoc.missing) malformed += 1;
       const drainTs = drainDoc.value?.last_tick ?? drainDoc.value?.updated_at ?? drainDoc.value?.started ?? null;
 
-      if (drainDoc.ok && drainDoc.value?.quarantined && withinWindow(drainTs, cutoff)) {
-        const q = drainDoc.value.quarantined;
+      // A drain's tripwire quarantine (lib/drain-tripwires.mjs) is kept under tripwires.quarantined.
+      const quarantinedDoc = drainDoc.value?.quarantined ?? drainDoc.value?.tripwires?.quarantined;
+      if (drainDoc.ok && quarantinedDoc && withinWindow(drainTs, cutoff)) {
+        const q = quarantinedDoc;
         if (Array.isArray(q)) {
           for (const item of q) {
             const id = typeof item === 'string' ? item : item?.task ?? item?.id;
@@ -186,6 +190,12 @@ function drainMetrics({ stateDir, now }) {
             if (withinWindow(at, cutoff)) quarantined.add(String(id));
           }
         }
+      }
+
+      for (const a of readJsonLines(join(dir, 'attempts.jsonl')).rows) {
+        if (!a || typeof a !== 'object' || !a.run_dir || !withinWindow(a.ended ?? a.at, cutoff)) continue;
+        const usage = readJsonSafe(join(a.run_dir, 'evidence.json')).value?.usage;
+        if (usage) cacheItems.push({ harness: a.provider, usage });
       }
 
       for (const logName of ['log.jsonl', 'events.jsonl']) {
@@ -212,14 +222,18 @@ function drainMetrics({ stateDir, now }) {
     }
   }
 
+  const cache = cacheByHarness(cacheItems);
+  const cacheWarn = cacheWarning(cache);
   return {
     window_days: 7,
     human_escalations: humanEscalations,
     escalation_weekly_limit: ESCALATION_WEEKLY_LIMIT,
     tripwire_fires: tripwireFires,
     quarantined_tasks: quarantined.size,
+    cache_hit_rate: cache,
+    ...(cacheWarn ? { cache_warning: cacheWarn } : {}),
     malformed_records: malformed,
-    status: humanEscalations < ESCALATION_WEEKLY_LIMIT ? 'ok' : 'warn',
+    status: humanEscalations < ESCALATION_WEEKLY_LIMIT && !cacheWarn ? 'ok' : 'warn',
   };
 }
 

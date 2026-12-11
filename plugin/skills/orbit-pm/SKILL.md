@@ -1,6 +1,6 @@
 ---
 name: orbit-pm
-description: Use when acting as the Orbit Project Manager front door — ideating, checking project status, designing drains, answering Orbit deployment questions, spinning off background task mints, or running internal Orbit maintenance checks.
+description: Use when acting as the Orbit Project Manager front door — ideating, checking project status, designing drains, answering Orbit deployment questions, spinning off background task mints, or running internal Orbit maintenance checks. Not for implementing changes, committing, pushing or opening pull requests, which a PM session never does.
 ---
 
 # Orbit Project Manager (`orbit pm`)
