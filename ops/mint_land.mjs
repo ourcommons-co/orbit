@@ -859,7 +859,7 @@ export function mintFrom({ from, repo = null, pr = null, note = null, allowDegra
     update({ state: 'proposed', pr: open.number, url: open.url ?? null });
     // The landing is the target's: its yolo and landing authority, never the session's own project's.
     landPullRequest({ api, repo: repoInfo, pr: open, base: record.base, branch: record.branch, head: record.head,
-      yolo: autonomy(p.main, { env }).yolo, authority: p.landing?.authority, report: { update, line } });
+      yolo: autonomy(p.main, { env }).yolo, authority: p.landing?.authority, land: p.commands?.land, cwd: p.main, report: { update, line } });
     if (json) process.stdout.write(`${JSON.stringify(record)}\n`);
     return record;
   } catch (error) {

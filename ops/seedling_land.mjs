@@ -143,7 +143,7 @@ function perform(p, report, yolo) {
   const published = publishPullRequest({ api, pr, base, branch, title, body });
   report.update({ url: published.url });
   landPullRequest({ api, repo, pr: published, base, branch, head,
-    yolo, authority: config.landing?.authority, report, watchOptions: { stdio: ['ignore', 1, 'pipe'] } });
+    yolo, authority: config.landing?.authority, land: config.commands?.land, cwd: main, report, watchOptions: { stdio: ['ignore', 1, 'pipe'] } });
 }
 
 /** Stable per-worktree status address; logs are kept per attempt. Callers pass canonical paths. */

@@ -75,6 +75,7 @@ export const COMMANDS = {
   refresh: "close or unblock stale backlog rows (the REFRESH row)",
   refreshSummary: "the REFRESH row's preview text",
   mergeStatus: "the merge queue's status: --pane --width=N, or --json (the MERGE QUEUE row)",
+  land: "land a host-published pull request in place of gh pr merge, under yolo: <pr number>; ORBIT_LAND_HEAD/BASE/BRANCH/REPO in its environment; exits 0 once merged or queued",
 };
 
 /** ~ and ~/ expanded against home. */
