@@ -509,7 +509,10 @@ test('AC3: High-tier member PR merged with no accept record for its merged head 
     '504': { holdFile: 'release-seat' },
   }));
 
-  const loop = p.start(['--provider', 'mirror', '--workers', '2', '--json']);
+  // Four members land with the seat enabled, so the loop's end starts a detached integration review that writes into
+  // the drain folder after the loop exits. Record that spawn instead of running it: a live one outlived the test on a
+  // loaded runner and broke the scratch folder's removal (ENOTEMPTY).
+  const loop = p.recording(['--provider', 'mirror', '--workers', '2', '--json']);
   await p.until(() => existsSync(join(p.base, 'prs', '503.json')) && existsSync(join(p.base, 'prs', '504.json')), 'stale and accepted PRs opened');
 
   // For `stale`: accept the OLD open head, then mergePr adds a new commit ("close <id>") changing the merged head -> MUST be seat_bypassed!
@@ -533,6 +536,7 @@ test('AC3: High-tier member PR merged with no accept record for its merged head 
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.deepEqual(outcomes(p, out), { landed: ['accepted', 'bypassed', 'routine', 'stale'], blocked: [], failed: [], pending: [] });
+  assert.deepEqual(p.spawned().map((s) => s.args[0]), [join(ROOT, 'ops', 'drain_integration_review.mjs')], 'the end records the integration review, never runs it');
 
   const bypassedKeys = out.seat_bypassed.map((b) => p.key(b.task)).sort();
   assert.deepEqual(bypassedKeys, ['bypassed', 'stale'], JSON.stringify(out.seat_bypassed));
