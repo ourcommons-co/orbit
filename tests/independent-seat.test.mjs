@@ -871,6 +871,56 @@ test('AC3: unavailable cases record verdict "unavailable" with explicit reason a
   assert.equal(readJsonl(fUnknownTier.claudeLog).length, 0);
 });
 
+test('found-work backlog additions do not break base task contract lookup', (t) => {
+  const BROKEN = 't-mxbroken0001.md';
+  const f = makeSeatFixture(t, { extraTasks: { [BROKEN]: '---\nid: T-MXBROKEN0001\ntitle: [unclosed\nacceptance_criteria: oops: : :\n---\nBody\n' } });
+  const found = (id) => TASK_MD(id, { title: 'Found during the work' });
+  // PR #323's shape: the dispatched task's own file modified (marks, closure) and two found-work tasks added beside it.
+  const head = f.addPrBranch({
+    pr: 70, branch: 'feat/t-100-found-work', author: 'claude', task: 'T-100',
+    files: {
+      'guards/policy.mjs': 'export const enforce = () => "found";\n',
+      'docs/backlog/t-100.md': TASK_MD('T-100').replace('status: TODO', 'status: DONE'),
+      'docs/backlog/t-mxfound00001.md': found('T-MXFOUND00001'),
+      'docs/backlog/bf-mxfound00002.md': found('BF-MXFOUND00002'),
+    },
+  });
+  assert.equal(f.runCli(['run', '70', '--no-load-slot']).status, 0);
+  const rec = readSeatRecord(f.repo, 70, head);
+  assert.notEqual(rec.unavailable_reason?.code, 'contract-unreadable', JSON.stringify(rec.unavailable_reason));
+  assert.deepEqual(rec.tasks, ['T-100']);
+
+  // Fail closed: a modified base task whose YAML is broken at the base commit.
+  const hBroken = f.addPrBranch({
+    pr: 71, branch: 'fix/guard-broken-contract', author: 'claude',
+    files: { 'guards/policy.mjs': 'export const enforce = () => "broken";\n', [`docs/backlog/${BROKEN}`]: found('T-MXBROKEN0001') },
+  });
+  assert.equal(f.runCli(['run', '71', '--no-load-slot']).status, 0);
+  const rBroken = readSeatRecord(f.repo, 71, hBroken);
+  assert.equal(rBroken.unavailable_reason?.code, 'contract-unreadable');
+  assert.match(rBroken.unavailable_reason.detail, /T-MXBROKEN0001 contract unreadable at base/);
+
+  // Fail closed: an explicit --task the base backlog does not hold.
+  const hMissing = f.addPrBranch({
+    pr: 72, branch: 'feat/t-100-explicit-missing', author: 'claude',
+    files: { 'guards/policy.mjs': 'export const enforce = () => "missing";\n', 'docs/backlog/t-mxfound00003.md': found('T-MXFOUND00003') },
+  });
+  assert.equal(f.runCli(['run', '72', '--no-load-slot', '--task', 'T-MXMISSING001']).status, 0);
+  const rMissing = readSeatRecord(f.repo, 72, hMissing);
+  assert.equal(rMissing.unavailable_reason?.code, 'contract-unreadable');
+  assert.match(rMissing.unavailable_reason.detail, /task T-MXMISSING001 not found/);
+
+  // Fail closed: a pull request that only adds tasks names no base contract.
+  const hAdded = f.addPrBranch({
+    pr: 73, branch: 'chore/mint-found-work', author: 'claude',
+    files: { 'guards/policy.mjs': 'export const enforce = () => "added";\n', 'docs/backlog/t-mxfound00004.md': found('T-MXFOUND00004') },
+  });
+  assert.equal(f.runCli(['run', '73', '--no-load-slot']).status, 0);
+  const rAdded = readSeatRecord(f.repo, 73, hAdded);
+  assert.equal(rAdded.unavailable_reason?.code, 'contract-unreadable');
+  assert.match(rAdded.unavailable_reason.detail, /no task id found/);
+});
+
 test('AC3: heavy local review runs through the load slot (priority side) and records concurrency-cap if wait expires', async (t) => {
   const f = makeSeatFixture(t, { seatConfig: { useLoadSlot: true } });
   const head1 = f.addPrBranch({

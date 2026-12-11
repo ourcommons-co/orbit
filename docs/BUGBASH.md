@@ -35,10 +35,10 @@ Nothing mutates backlog tasks until whole-plan approval ([Approve](#approve)), a
 The **🐛 BUGBASH** row in the Ops **WORK** section (after `ARISTOTLE`, before `DRAIN`; [OPS-MENU.md](OPS-MENU.md#bugbash-hunt-cross-check-approve-and-bash)) gives one read-only view over the entire loop:
 
 - **Hunts:** live hunt lock/status and recent runs (`run`, `sources`, `outcome`, `findings`, and `cost`) from `<state>/bugbash/runs.jsonl`.
-- **Plans awaiting approval:** unapproved valid `PLAN.md` files with findings, whether cross-check is done or still needed (`--cross-check`), and default included/excluded counts. Malformed or escaping plans appear under `INVALID plans` without hiding valid ones.
+- **Plans awaiting approval:** unapproved valid `PLAN.md` files with findings (and recorded `approval.json` files lacking `minted.initiative` and an on-disk `EN` initiative, badged `resume pending mint`), whether cross-check is done or still needed (`--cross-check`), and default included/excluded counts. Malformed or escaping plans appear under `INVALID plans` without hiding valid ones.
 - **Bashes:** active and open bugbash `EN` initiatives, drain state, `orbit router grant bugbash` standing, overall bash spend against `budgetUsdPerBash`, and per-member `rung n of N`, `attempts`, `budget used` (with live reserves and unknown-cost flags), and any stop condition (`reproducer-challenged`, `reproducer-altered`, `budget-exhausted`, `cost-unknown-budget-hold`).
 
-Pressing **Enter** on `BUGBASH` only dispatches the existing commands: **Hunt now** (`orbit bugbash hunt`, with optional `--focus`, refusing a second live hunt), **Approve a waiting plan** (`orbit bugbash approve <run>` interactively with direct TTY prompts), or **Drain an approved bugbash initiative** (`orbit drain <EN> --provider auto`). Reading the Ops row and preview writes nothing to the repository or router store.
+Pressing **Enter** on `BUGBASH` only dispatches the existing commands: **Hunt now** (`orbit bugbash hunt`, with optional `--focus`, refusing a second live hunt), **Approve a waiting plan** (resuming an unminted `approval.json`, or cross-checking if needed and opening the `ops_fzf` review picker with `--plan-sha256` verification, falling back to direct `orbit bugbash approve <run>` when `fzf` is absent), or **Drain an approved bugbash initiative** (`orbit drain <EN> --provider auto`). Reading the Ops row and preview writes nothing to the repository or router store.
 
 ## Pack and skill
 
@@ -67,7 +67,7 @@ Run it in an adopted project, on demand (no schedule in v1). It starts one headl
 | `--provider claude\|codex` | The hunter. Default: the project's `einstein.provider`. |
 | `--dry-run` | Prints `{ provider, runDir, session, cwd, argv, sources, skipped, focus, runtime }` as JSON and starts nothing: no run folder, no ledger row, no lock, no records gather, no app and no proxy. `runtime` is `{ target, servers, appWorktree }`: the target (`{ kind, url }` or `null`), the runtime MCP servers the launch adds and the app's worktree. |
 
-The hunt reuses Einstein's launcher and caps ([EINSTEIN.md](EINSTEIN.md)): `einstein.budgetUsd` for Claude, `einstein.agentMinutes` for Codex, `orbit chain headroom` before the run. It refuses to start while another hunt is live in the same project (`<state>/bugbash/live.lock`).
+The hunt reuses Einstein's launcher and caps ([EINSTEIN.md](EINSTEIN.md)): `einstein.budgetUsd` for Claude, `einstein.agentMinutes` for Codex, `orbit chain headroom` before the run. It refuses to start while another hunt is live in the same project (`<state>/bugbash/live.lock`). While it holds that lock it publishes `<state>/bugbash/live.json` (`id`, `pid`, `started`, `provider`, `focus`, `sources`, `runDir`, `phase`, `phaseAt`), which the Ops page reads, and removes it before releasing the lock. A hunt that crashed leaves both behind: the Ops page shows a stale live record, and the next hunt refuses with the dead holder's run, pid and lock path. Neither removes the lock: inspect it and remove it yourself.
 
 ### Sources
 
@@ -266,7 +266,7 @@ with the network denied ([Cross-check](#cross-check)), so a hunter's reproducer 
 ```sh
 orbit bugbash approve <run> --cross-check
 orbit bugbash approve <run> --check [--json] [edits]
-orbit bugbash approve <run> [--approve] [edits]
+orbit bugbash approve <run> [--approve [--plan-sha256 <hex>]] [edits]
 ```
 
 `<run>` is a hunt run's id: its folder under the bugbash pool (`<ideas>/bugbash/<run>`) with a valid `PLAN.md`. Edits are
@@ -330,10 +330,7 @@ Open BF tasks the hunt listed but excluded are shown with the hunt's reason. A p
 format ([Front matter fields](#front-matter-fields)). An edit naming nothing, or a plan with no member left, approves
 nothing.
 
-Approval is the operator's own act, as `orbit router grant` is. Interactively (`orbit bugbash approve <run>` at a
-terminal, which cross-checks first if needed), the operator drops or includes findings, edits points and the policy,
-then types `approve`. Non-interactively, `--approve` applies the edits given. Both refuse inside an agent session:
-Claude, Codex, Mirror or an Orbit dispatch. `--check` and `--cross-check` are open to anyone.
+Approval is the operator's own act, as `orbit router grant` is. In Ops (`BUGBASH → Approve a waiting plan`), choosing a waiting plan resumes an unminted `approval.json` directly or runs `--cross-check` if needed and opens an `ops_fzf` review screen (`space` toggles findings/tasks in place, `p` edits points on new findings, `e` or `__policy__` edits policy fields, `ctrl-y` or `__approve__` verifies readiness and approves with `--plan-sha256 <hex>` under `approve.lock`, `esc` cancels; when `fzf` is absent it falls back to the CLI prompt). On the CLI (`orbit bugbash approve <run>` at a terminal, which repairs cooked TTY flags beforehand and wraps proposals to terminal width while keeping `--check` unchanged), the operator reviews the proposal once, drops or includes findings, edits points and the policy—each edit printing a concise one-line summary with `show | approve | quit`—then types `approve` (or cancels with `quit`, `Ctrl+C`, `Ctrl+D`, or stream EOF). Non-interactively, `--approve [--plan-sha256 <hex>]` verifies `PLAN.md`'s digest under `approve.lock` and validates `bugbashExtras` (accepting re-typed `T-*` tasks whose front matter sets `type: BF` while refusing non-`BF` task IDs) before writing `approval.json`, then records `minted: { at, initiative, tasks, branch, pr }` once `mintFrom()` succeeds. An interrupted approval without `minted.initiative` stays visible in `awaitingApproval` as `resume pending mint` so re-opening it resumes `--approve` with the recorded edits. Both interactive and `--approve` modes refuse inside an agent session: Claude, Codex, Mirror or an Orbit dispatch. `--check` and `--cross-check` are open to anyone.
 
 ### Mint
 
@@ -497,8 +494,8 @@ A `PLAN.md` file begins with YAML front matter (`--- ... ---`), followed by:
 | `sources` | Non-empty list of distinct slugs from `static`, `records`, `browser`, `cli-api`, `open-bf`. |
 | `hunter` | Harness that ran the hunt: `claude` or `codex`. |
 | `recordsSnapshot` | `{ path, scanned_at }` (`path` non-empty, `scanned_at` valid ISO-8601 date or timestamp) for the host-provided `candidates.json`, or `null` when `records` was skipped (refused if `sources` includes `records`). |
-| `policy.maxAttempts` | Positive integer with `1 <= maxAttempts <= policy.ladder.length`. |
-| `policy.ladder` | Non-empty ordered list of Router profile ids; every id must exist in `PROFILES` and be absent from `RETIRED_PROFILES` in `lib/router/profiles.mjs` ([ROUTER.md](ROUTER.md)). |
+| `policy.maxAttempts` | Integer with `1 <= maxAttempts <= min(8, policy.ladder.length)` (8 is `BUGBASH_MAX_ATTEMPTS`, `lib/router/modes.mjs`). `1` is a non-climbing bash that needs no exception; a climbing bash (2 or more) also needs `orbit router grant bugbash`, whose `--max-attempts` takes 2 to 8 ([Bash](#bash)). |
+| `policy.ladder` | Non-empty ordered list of at most 8 distinct Router profile ids (a repeated id is refused: each rung is one profile); every id must exist in `PROFILES` and be absent from `RETIRED_PROFILES` in `lib/router/profiles.mjs` ([ROUTER.md](ROUTER.md)). |
 | `policy.rungReserveUsd` | Mapping from every id in `policy.ladder` to a positive finite list-price dollar reservation. |
 | `policy.budgetUsdPerBug` | Positive finite list-price dollars; must be at least the largest `rungReserveUsd` entry and at most `policy.budgetUsdPerBash`. |
 | `policy.budgetUsdPerBash` | Positive finite list-price dollars. A rung on paid auth must also fit the machine's paid `remaining_usd` in `lib/router/budget.mjs`, checked by the bash before it launches ([Bash](#bash)). |

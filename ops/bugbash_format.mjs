@@ -6,8 +6,9 @@ import { isAbsolute, posix } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { isMain } from '../lib/is-main.mjs';
 import { instant } from '../lib/router/gates.mjs';
+import { BUGBASH_MAX_ATTEMPTS } from '../lib/router/modes.mjs';
 import { PROFILES, RETIRED_PROFILES, profileById } from '../lib/router/profiles.mjs';
-import { matchesGlob, MAX_WRITE_PATHS } from '../lib/task-readiness.mjs';
+import { effectiveConsequence, matchesGlob, MAX_WRITE_PATHS } from '../lib/task-readiness.mjs';
 import { coversOf } from './kind-gaps.mjs';
 import { REF_KINDS, specErrors, UNFILLED } from './task-spec.mjs';
 
@@ -242,10 +243,24 @@ function validatePolicy(policy, errors) {
         validLadder = false;
       }
     }
+    // The plan's bounds match what a bash may climb (lib/router/modes.mjs, the bugbash grant's 2..8): one profile is
+    // one rung, tried once.
+    if (policy.ladder.length > BUGBASH_MAX_ATTEMPTS) {
+      errors.push(`policy.ladder has ${policy.ladder.length} rungs; a bash climbs at most ${BUGBASH_MAX_ATTEMPTS} (BUGBASH_MAX_ATTEMPTS)`);
+      validLadder = false;
+    }
+    const seen = new Set();
+    for (const id of policy.ladder) {
+      if (!isNonEmptyString(id)) continue;
+      if (seen.has(id)) { errors.push(`policy.ladder repeats profile "${id}": each rung is a distinct profile`); validLadder = false; }
+      seen.add(id);
+    }
   }
 
   if (!Number.isInteger(policy.maxAttempts) || policy.maxAttempts < 1) {
     errors.push('policy.maxAttempts must be a positive integer');
+  } else if (policy.maxAttempts > BUGBASH_MAX_ATTEMPTS) {
+    errors.push(`policy.maxAttempts (${policy.maxAttempts}) cannot exceed ${BUGBASH_MAX_ATTEMPTS} (BUGBASH_MAX_ATTEMPTS)`);
   } else if (Array.isArray(policy.ladder) && policy.ladder.length > 0 && policy.maxAttempts > policy.ladder.length) {
     errors.push(`policy.maxAttempts (${policy.maxAttempts}) cannot exceed policy.ladder.length (${policy.ladder.length})`);
   }
@@ -530,7 +545,8 @@ export function buildBugfixSpec(baseSpec, { pendingTestPath = null, regId = 'AC1
       ...(changes ? { changes } : {}),
     },
     ...(capabilities ? { capabilities } : {}),
-    consequence: rawConsequence ?? 'low',
+    // An omitted consequence follows the write set: a High-tier path promotes it (lib/task-readiness.mjs).
+    consequence: rawConsequence ?? effectiveConsequence({ spec: { consequence: 'low', effects: { writes } } }).consequence,
     complexity: rawComplexity ?? 'ordinary',
     ...(autonomy !== undefined ? { autonomy } : {}),
     ...(constraints ? { constraints } : {}),

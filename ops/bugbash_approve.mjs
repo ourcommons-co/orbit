@@ -11,11 +11,13 @@
 // investigation, re-triaged open BF tasks added as members (an appended section, plus a pending-reproducer criterion
 // when the finding is a confirmed bugfix), and every reproducer committed as a pending test, through
 // ops/mint_land.mjs's confined landing transaction.
+import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { containedPath, runPath, validRunId } from '../plugin/lib/paths.mjs';
@@ -25,11 +27,12 @@ import { buildBugfixSpec, formatPlan, HUNTERS, parsePlan, validatePlan } from '.
 import { agentSession } from './dispatch_review.mjs';
 import { agentEnv, agentTurn, checkedCodexLaunch, einsteinLaunch, headroomBlock, resultOf, say } from './einstein.mjs';
 import { replayCommand } from './einstein_replay.mjs';
-import { mintFrom } from './mint_land.mjs';
+import { wrap } from './markdown_view.mjs';
+import { bugbashExtras, mintFrom } from './mint_land.mjs';
 
 export const USAGE = `usage: orbit bugbash approve <run> --cross-check
        orbit bugbash approve <run> --check [--json] [edits]
-       orbit bugbash approve <run> [--approve] [edits]
+       orbit bugbash approve <run> [--approve [--plan-sha256 <hex>]] [edits]
 edits: --drop <id> --include <id> --points <id>=<n> --policy <key>=<yaml value> (each repeatable; <id> a finding id or BF task id)`;
 const READING_CHARS = 4000;
 const PENDING = 'bugbash-pending';
@@ -317,6 +320,17 @@ export function renderProposal(p) {
   return lines.join('\n');
 }
 
+/** Wrap proposal output to terminal columns while keeping indentation intact and control sequences stripped. */
+export function renderWrappedProposal(p, width = 80) {
+  const w = Math.max(20, Number.isFinite(width) ? Math.floor(width) : 80);
+  return renderProposal(p).split('\n').flatMap(line => {
+    if (!line) return [''];
+    const indent = line.match(/^ */)[0];
+    const cont = indent.length + 2 < w ? `${indent}  ` : indent;
+    return wrap(stripVTControlCharacters(line.slice(indent.length)), w, cont, indent);
+  }).join('\n');
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The mint: drafts for mint_land, the pending tests and the appended sections.
 
@@ -438,7 +452,11 @@ function parseArgv(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (['--check', '--json', '--approve', '--cross-check'].includes(a)) values[a.slice(2)] = true;
-    else if (['--drop', '--include', '--points', '--policy'].includes(a)) {
+    else if (a === '--plan-sha256') {
+      if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw Object.assign(new Error(`${a} takes a value`), { usage: true });
+      if (values.planSha256 !== undefined) throw Object.assign(new Error('--plan-sha256 may be given at most once'), { usage: true });
+      values.planSha256 = argv[++i];
+    } else if (['--drop', '--include', '--points', '--policy'].includes(a)) {
       if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw Object.assign(new Error(`${a} takes a value`), { usage: true });
       values[a.slice(2)].push(argv[++i]);
     } else if (a.startsWith('--')) throw Object.assign(new Error(`unknown option ${a}`), { usage: true });
@@ -448,6 +466,7 @@ function parseArgv(argv) {
   const modes = ['check', 'approve', 'cross-check'].filter(k => values[k]);
   if (modes.length > 1) throw Object.assign(new Error(`--${modes.join(' and --')} do not go together`), { usage: true });
   if (values['cross-check'] && ['drop', 'include', 'points', 'policy'].some(k => values[k].length)) throw Object.assign(new Error('--cross-check takes no edits'), { usage: true });
+  if (values.planSha256 !== undefined && !values.approve) throw Object.assign(new Error('--plan-sha256 requires --approve'), { usage: true });
   return { run: positionals[0], values };
 }
 
@@ -465,6 +484,7 @@ function approveAndMint(r, p, edits, { main, resolved, tty, out }) {
     approval = { run: r.run, at, by: 'operator', tty, command: `orbit bugbash approve ${r.run}`, edits, planSha256: sha256(r.text), drafts: [], bugbash: null };
     const { drafts, tests, updates } = mintPayload(p, { approval, backlogDir: resolved.backlog.dir, suite: suiteCommand(main),
       reproducerText: m => readFileSync(containedPath(r.runDir, m.finding.reproducer.path), 'utf8') });
+    bugbashExtras({ ...resolved, main }, { tests, updates });
     const dir = join(r.state, 'drafts');
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     approval.drafts = drafts.map((text, i) => {
@@ -477,32 +497,78 @@ function approveAndMint(r, p, edits, { main, resolved, tty, out }) {
     out(`✓ approved ${r.run} at ${at}: ${p.members.length} member(s), ${p.excluded.length} excluded\n`);
   } else {
     if (approval.planSha256 !== sha256(r.text)) throw new Error(`PLAN.md of ${r.run} changed after its approval (${approval.at}); remove ${file} once its mint pull request is closed, then approve again`);
+    bugbashExtras({ ...resolved, main }, approval.bugbash ?? {});
     out(`▸ resuming the mint of the approval recorded at ${approval.at}\n`);
   }
-  return mintFrom({ from: approval.drafts, bugbash: approval.bugbash, cwd: main,
+  const record = mintFrom({ from: approval.drafts, bugbash: approval.bugbash, cwd: main,
     operatorApproval: { command: approval.command, at: approval.at, tty: approval.tty === true } });
+  approval.minted = {
+    at: new Date().toISOString(),
+    initiative: record.tasks?.[0]?.id ?? null,
+    tasks: (record.tasks ?? []).map(t => t.id),
+    branch: record.branch ?? null,
+    pr: record.pr ?? null,
+  };
+  writeAtomic(file, `${JSON.stringify(approval, null, 2)}\n`, { mode: 0o600 });
+  return record;
 }
 
-/** The interactive review: the proposal, then the operator's edits one line at a time until approve or quit. */
-async function interactive(r, base, { input, output, build }) {
-  const rl = createInterface({ input, output, terminal: false });
+/** The interactive review: the proposal once (and on `show`), then concise one-line edit confirmations until approve or quit. */
+export async function interactive(r, base, { input, output, build }) {
+  const isTty = Boolean(input.isTTY && output.isTTY);
+  if (input === process.stdin && input.isTTY) {
+    try {
+      spawnSync('stty', ['icrnl', 'onlcr', 'opost', 'isig', 'icanon', 'echo'], { stdio: ['inherit', 'ignore', 'ignore'] });
+    } catch { /* best-effort cooked TTY repair */ }
+  }
+  const rl = createInterface({ input, output, terminal: isTty });
+  const ac = new AbortController();
+  rl.once('close', () => ac.abort());
   const edits = structuredClone(base);
+  const formatProposal = p => (output.isTTY ? renderWrappedProposal(p, output.columns || 80) : renderProposal(p));
+  const show = p => output.write(`${formatProposal(p)}\n\nCommands: drop <id> | include <id> | points <id> <n> | policy <key> <yaml value> | show | approve | quit\n`);
+  const summary = (label, p) => `✓ ${label} (${p.members.length} member(s), ${p.excluded.length} excluded${p.errors.length ? `, ${p.errors.length} error(s): ${p.errors[0]}` : ''}) — show | approve | quit\n`;
+  show(build(edits));
   try {
     for (;;) {
-      const p = build(edits);
-      output.write(`${renderProposal(p)}\n\nCommands: drop <id> | include <id> | points <id> <n> | policy <key> <yaml value> | approve | quit\n`);
-      const line = (await rl.question('bugbash> ')).trim();
+      let raw;
+      try {
+        raw = await rl.question('bugbash> ', { signal: ac.signal });
+      } catch (e) {
+        if (e?.name === 'AbortError' || e?.code === 'ABORT_ERR') return null;
+        throw e;
+      }
+      const line = raw.trim();
+      if (!line) continue;
       const [word, id, ...rest] = line.split(/\s+/);
       if (word === 'quit' || word === 'q') return null;
-      if (word === 'approve') { if (!p.errors.length) return { edits, proposal: p }; output.write('✗ fix the problems above first\n'); continue; }
+      if (word === 'show') { show(build(edits)); continue; }
+      if (word === 'approve') {
+        const p = build(edits);
+        if (!p.errors.length) return { edits, proposal: p };
+        output.write(`✗ fix the problems first: ${p.errors.join('; ')}\n`);
+        continue;
+      }
       if (word === 'drop' || word === 'include') {
+        if (!id) { output.write(`✗ usage: ${word} <id>\n`); continue; }
         const other = word === 'drop' ? 'include' : 'drop';
         edits[other] = edits[other].filter(x => x !== id);
-        if (id && !edits[word].includes(id)) edits[word].push(id);
-      } else if (word === 'points' && id && /^\d+$/.test(rest[0] ?? '') && Number(rest[0]) > 0) edits.points[id] = Number(rest[0]);
-      else if (word === 'policy' && id && rest.length) {
-        try { edits.policy[id] = parseYaml(rest.join(' ')); } catch (e) { output.write(`✗ ${e.message}\n`); }
-      } else output.write(`✗ not a command: ${line}\n`);
+        if (!edits[word].includes(id)) edits[word].push(id);
+        output.write(summary(`${word} ${id}`, build(edits)));
+      } else if (word === 'points') {
+        if (!id || !/^\d+$/.test(rest[0] ?? '') || Number(rest[0]) <= 0) {
+          output.write('✗ usage: points <id> <positive integer>\n');
+          continue;
+        }
+        edits.points[id] = Number(rest[0]);
+        output.write(summary(`points ${id}=${edits.points[id]}`, build(edits)));
+      } else if (word === 'policy') {
+        if (!id || !rest.length) { output.write('✗ usage: policy <key> <yaml value>\n'); continue; }
+        try {
+          edits.policy[id] = parseYaml(rest.join(' '));
+          output.write(summary(`policy ${id}=${JSON.stringify(edits.policy[id])}`, build(edits)));
+        } catch (e) { output.write(`✗ ${e.message}\n`); }
+      } else output.write(`✗ not a command: ${line} (show | approve | quit)\n`);
     }
   } finally { rl.close(); }
 }
@@ -537,6 +603,7 @@ export async function main(argv, { env = process.env, stdin = process.stdin, std
       return p.errors.length ? 1 : 0;
     }
     release = acquireStateLock(join(r.state, 'approve.lock'), { retries: 0 });
+    r = readRun(main, resolved, env, run);
     if (values['cross-check'] || (interactiveMode && !recordedCrossCheck(r))) {
       if (existsSync(join(r.state, 'approval.json'))) throw new Error(`${run} is already approved; its plan is fixed`);
       const cancellation = new AbortController();
@@ -549,6 +616,9 @@ export async function main(argv, { env = process.env, stdin = process.stdin, std
       if (values['cross-check']) return 0;
     }
     if (!recordedCrossCheck(r)) throw new Error(`${run} has not been cross-checked: run orbit bugbash approve ${run} --cross-check, review it with --check, then approve`);
+    if (values.planSha256 !== undefined && sha256(r.text) !== values.planSha256.toLowerCase()) {
+      throw new Error(`PLAN.md of ${run} changed since review (expected sha256 ${values.planSha256}, got ${sha256(r.text)})`);
+    }
     let chosen = { edits, proposal: build(edits) };
     if (interactiveMode) {
       chosen = await interactive(r, edits, { input: stdin, output: stdout, build });

@@ -24,7 +24,7 @@ import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { findPullRequest, github, repository, publishPullRequest, landPullRequest } from '../lib/backlog-land.mjs';
 import { checkPanel, parsePanelRecord, platformRequiredReviewers } from '../lib/socrates-incorporation.mjs';
 import { agentSession } from './dispatch_review.mjs';
-import { effectiveConsequence } from '../lib/task-readiness.mjs';
+import { effectiveConsequence, matchesGlob, MAX_WRITE_PATHS } from '../lib/task-readiness.mjs';
 import { backlogOf, CLOSED, create, OPEN, originOf, parseTask, prefixOf, TASK_ID, TYPES } from './backlog_cli.mjs';
 import { buildBugfixSpec, findingSpecErrors } from './bugbash_format.mjs';
 import { slugOf } from './backlog_mint.mjs';
@@ -152,7 +152,16 @@ export function bugbashExtras(p, { tests = [], updates = [] } = {}) {
   const checkedUpdates = updates.map(u => {
     if (!isPlainObject(u)) throw new Error('bugbash extras: an update must be an object');
     const id = String(u.id ?? '');
-    if (!TASK_ID.test(id) || prefixOf(id) !== 'BF') throw new Error(`bugbash extras: ${id || 'an update'} is not a BF task id`);
+    const file = `${backlogDir}/${id.toLowerCase()}.md`;
+    let isBf = TASK_ID.test(id) && prefixOf(id) === 'BF';
+    if (!isBf && TASK_ID.test(id)) {
+      const onMain = containedPath(p.main, file);
+      if (existsSync(onMain) && statSync(onMain).isFile()) {
+        const { fm } = parseTask(readFileSync(onMain, 'utf8'));
+        isBf = fm?.id === id && fm?.type === 'BF';
+      }
+    }
+    if (!isBf) throw new Error(`bugbash extras: ${id || 'an update'} is not a BF task id`);
     const badKey = Object.keys(u).find(k => !UPDATE_KEYS.has(k));
     if (badKey) throw new Error(`bugbash extras: unexpected field ${badKey} in update of ${id}`);
     if (typeof u.append !== 'string' || !u.append.trim()) throw new Error(`bugbash extras: the update of ${id} appends nothing`);
@@ -166,7 +175,6 @@ export function bugbashExtras(p, { tests = [], updates = [] } = {}) {
       if (errs.length) throw new Error(errs[0]);
     }
     const criterion = u.criterion === undefined ? null : validateUpdateCriterion(id, u.criterion, checkedTests);
-    const file = `${backlogDir}/${id.toLowerCase()}.md`;
     once(file);
     return { id, file, append: u.append, ...(criterion ? { criterion } : {}), ...(u.suite ? { suite: u.suite } : {}), ...(u.spec !== undefined ? { spec: u.spec } : {}) };
   });
@@ -230,7 +238,8 @@ function setSpecBlock(lines, wantSpec, cannot) {
   if (s < 0) { lines.push(...block); return; }
   const sRest = lines[s].slice('spec:'.length).replace(/\s+#.*$/, '').trim();
   if (sRest) {
-    if (!/^(?:null|~|\{\s*\})$/.test(sRest)) throw cannot();
+    // An empty spec, or a whole single-line flow mapping (as appendSpecOutput reads one); the parse-back check confirms it.
+    if (!/^(?:null|~)$/.test(sRest) && !(sRest.startsWith('{') && sRest.endsWith('}'))) throw cannot();
     if (s + 1 < lines.length && /^\s+\S/.test(lines[s + 1])) throw cannot();
     lines.splice(s, 1, ...block);
     return;
@@ -242,9 +251,9 @@ function setSpecBlock(lines, wantSpec, cannot) {
   lines.splice(s, specEnd - s + 1, ...block);
 }
 
-function appendTaskFrontMatter(text, update, ids, main) {
+export function appendTaskFrontMatter(text, update, ids, main) {
   const { fm } = parseTask(text);
-  const cannot = () => new Error(`${update.file}: its front matter has a layout bugbash approve cannot edit safely`);
+  const cannot = (why = 'its front matter has a layout bugbash approve cannot edit safely') => new Error(`${update.file}: ${why}`);
   const m = FRONT.exec(text); // safety-allow: regular-expression match, no child process
   if (!m) throw cannot();
   if (fm.acceptance_criteria !== undefined && !Array.isArray(fm.acceptance_criteria)) {
@@ -280,6 +289,18 @@ function appendTaskFrontMatter(text, update, ids, main) {
       : [];
     newOutput = { kind: 'path', ref: pendingPath, ac: [...new Set([regId, ...extraAcs])] };
     wantSpec = { ...fm.spec, outputs: [...(fm.spec.outputs ?? []), newOutput] };
+    if (!isStarterSpec(fm.spec)) {
+      // A complete spec: the fix un-marks the pending test, so it joins the write set (and the finding's own narrow
+      // targets with it), or the post-run scope check refuses the fix; a High-tier write promotes the consequence.
+      const writes = [];
+      for (const w of [...(fm.spec.effects?.writes ?? []), ...(update.spec?.effects?.writes ?? [])]) if (typeof w === 'string' && !writes.includes(w)) writes.push(w);
+      if (!writes.some(w => matchesGlob(w, pendingPath))) writes.push(pendingPath);
+      if (writes.length > MAX_WRITE_PATHS) throw cannot(`spec.effects.writes would have ${writes.length} paths, above ${MAX_WRITE_PATHS}, with the pending reproducer merged in; narrow the write set first`);
+      const high = fm.spec.consequence === 'high' || update.spec?.consequence === 'high'
+        || effectiveConsequence({ spec: { consequence: 'low', effects: { writes } } }).consequence === 'high';
+      wantSpec = { ...wantSpec, effects: { ...fm.spec.effects, writes }, ...(high ? { consequence: 'high' } : {}) };
+      newOutput = null;
+    }
   }
 
   const lines = m[1].split('\n');
@@ -396,7 +417,16 @@ function confine(record, git) {
     // The test root and the backlog folder as Git names them, so a link in the worktree cannot move a file across.
     const root = `${gitPath(cwd, record.extras.dir)}/`, backlog = `${gitPath(cwd, record.extras.backlog)}/`;
     if (tests.some(f => !f.startsWith(root) || f.startsWith(backlog))) throw new Error(`bugbash approve writes pending tests only under ${record.extras.dir}`);
-    if (updates.some(f => !f.startsWith(backlog) || !/^bf-[0-9a-z]{12}\.md$/.test(basename(f)))) throw new Error('bugbash approve updates only backlog/bf-*.md task files');
+    if (updates.some(f => {
+      if (!f.startsWith(backlog) || f.slice(backlog.length).includes('/')) return true;
+      const base = basename(f);
+      if (!/^(?:bf|t)-[0-9a-z]{8,16}\.md$/.test(base)) return true;
+      if (base.startsWith('t-')) {
+        const { fm } = parseTask(readFileSync(containedPath(cwd, f), 'utf8'));
+        return fm?.type !== 'BF';
+      }
+      return false;
+    })) throw new Error('bugbash approve updates only open BF task files in the backlog folder');
   }
   for (const file of [...files, ...tests]) {
     if (git(cwd, 'ls-tree', fork, '--', file)) throw new Error(files.includes(file) ? 'mint cannot overwrite an existing task' : `bugbash approve cannot overwrite the existing file ${file}`);

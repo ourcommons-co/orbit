@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { formatPlan, parsePlan, validatePlan } from '../ops/bugbash_format.mjs';
-import { RETIRED_PROFILES } from '../lib/router/profiles.mjs';
+import { buildBugfixSpec, formatPlan, parsePlan, validatePlan } from '../ops/bugbash_format.mjs';
+import { BUGBASH_MAX_ATTEMPTS } from '../lib/router/modes.mjs';
+import { PROFILES, RETIRED_PROFILES } from '../lib/router/profiles.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 
@@ -183,6 +184,40 @@ test('a ladder naming a profile absent from lib/router/profiles.mjs is refused',
   const retiredResult = validatePlan(retiredProfile, { now: NOW });
   assert.equal(retiredResult.ok, false);
   assert.ok(retiredResult.errors.some((e) => e.includes(retiredId) && /retired/.test(e)), JSON.stringify(retiredResult.errors));
+});
+
+test('validatePlan enforces distinct ladder rungs and BUGBASH_MAX_ATTEMPTS', () => {
+  assert.equal(BUGBASH_MAX_ATTEMPTS, 8);
+  const ids = PROFILES.map((p) => p.id);
+  const policyOf = (ladder, maxAttempts) => ({ ...validPlan().policy, ladder, maxAttempts, rungReserveUsd: Object.fromEntries(ladder.map((id) => [id, 10])) });
+  const errorsOf = (ladder, maxAttempts) => validatePlan(validPlan({ policy: policyOf(ladder, maxAttempts) }), { now: NOW }).errors;
+
+  // a repeated rung is one profile tried twice: refused, whatever maxAttempts says
+  const repeated = errorsOf(['opus-high', 'astra-high', 'opus-high'], 3);
+  assert.ok(repeated.some((e) => /policy\.ladder repeats profile "opus-high"/.test(e)), JSON.stringify(repeated));
+
+  // nine distinct rungs is past what a bash may climb (lib/router/modes.mjs)
+  const nine = ids.slice(0, BUGBASH_MAX_ATTEMPTS + 1);
+  const tooLong = errorsOf(nine, BUGBASH_MAX_ATTEMPTS);
+  assert.ok(tooLong.some((e) => /policy\.ladder has 9 rungs; a bash climbs at most 8/.test(e)), JSON.stringify(tooLong));
+  const tooMany = errorsOf(nine, BUGBASH_MAX_ATTEMPTS + 1);
+  assert.ok(tooMany.some((e) => /policy\.maxAttempts \(9\) cannot exceed 8/.test(e)), JSON.stringify(tooMany));
+
+  // within bounds: eight distinct rungs at 8 attempts, a climbing 2-of-4, and a 1-rung non-climbing plan
+  assert.deepEqual(errorsOf(ids.slice(0, BUGBASH_MAX_ATTEMPTS), BUGBASH_MAX_ATTEMPTS), []);
+  assert.deepEqual(errorsOf(ids.slice(0, 4), 2), []);
+  assert.deepEqual(errorsOf(['opus-high'], 1), []);
+  assert.ok(errorsOf(['opus-high'], 2).some((e) => /cannot exceed policy\.ladder\.length/.test(e)));
+  assert.ok(errorsOf(['opus-high'], 0).some((e) => /positive integer/.test(e)));
+});
+
+test('buildBugfixSpec promotes an omitted consequence to high on a High-tier write', () => {
+  const pending = 'tests/bugbash/run-f1.test.mjs';
+  assert.equal(buildBugfixSpec({ effects: { writes: ['lib/router/seat.mjs'] } }, { pendingTestPath: pending }).consequence, 'high');
+  assert.equal(buildBugfixSpec({ effects: { writes: ['app.mjs'] } }, { pendingTestPath: pending }).consequence, 'low');
+  assert.equal(buildBugfixSpec(null, { pendingTestPath: pending }).consequence, 'low');
+  // a declared consequence is the finding's word, kept as written
+  assert.equal(buildBugfixSpec({ effects: { writes: ['lib/router/seat.mjs'] }, consequence: 'low' }, { pendingTestPath: pending }).consequence, 'low');
 });
 
 test('policy constraints and finding contracts report every violation', () => {

@@ -934,6 +934,14 @@ _ops_cache_stop() {
 # ── Running an action: the activity log, the completion toast ──
 _ops_log_path() { print -r -- "${OPS_ACTIVITY_LOG:-$HOME/.cache/ops/activity.log}"; }
 
+# _ops_tty_sane: restore the terminal baseline saved at ops() entry and assert cooked interactive flags.
+# Gated strictly on [[ -t 0 && -t 1 ]] so piped zsh tests never touch a parent session's live /dev/tty.
+_ops_tty_sane() {
+  [[ -t 0 && -t 1 ]] || return 0
+  [[ -n ${_OPS_TTY_BASE:-} ]] && { stty "$_OPS_TTY_BASE" </dev/tty } 2>/dev/null
+  { stty icrnl onlcr opost isig icanon echo </dev/tty } 2>/dev/null || true
+}
+
 # _ops_run <label> <command...>: run one menu action with its output (stdout and stderr) also appended
 # to the activity log with project/action identities (activity.mjs groups the records), then the completion toast. Pickers inside the action still work: fzf draws on
 # /dev/tty, and prompts read the terminal. The result comes from ops_result (progress.sh). The seconds
@@ -959,6 +967,7 @@ _ops_run() {
   { export OPS_RESULT_FILE=$res; "$@" } 2>&1 | node "$OPS_DIR/activity.mjs" record "$log" "$action"
   results=("${pipestatus[@]}"); rc=${results[1]}
   [[ -n $tty ]] && { stty "$tty" </dev/tty } 2>/dev/null
+  _ops_tty_sane
   (( rc == 0 && results[2] != 0 )) && rc=${results[2]}
   secs=$(( EPOCHREALTIME - t0 ))   # an integer: the fraction is cut, never rounded up
   result=$(<"$res"); rm -f "$res"
@@ -995,6 +1004,7 @@ _ops_drain() { local k; while read -s -t 0 -k 1 k 2>/dev/null; do :; done; retur
 # _ops_terminal: the TERMINAL row (and esc): leave the menu for this pane's shell. Nothing is cleared,
 # so the scrollback keeps every action's output; the activity log keeps it too.
 _ops_terminal() {
+  _ops_tty_sane
   ops_prompt "%F{8}Ops menu closed: this is the Ops pane's shell, its scrollback intact.%f"
   ops_prompt "%F{8}Type %F{green}ops%F{8} to come back, %F{green}a%F{8} in the menu for every action's output.%f"
 }
@@ -1339,6 +1349,7 @@ _ops_menu_bindings() {
 _ops_menu_step() {
   local sel binds='' missing help=0 attention_target=''
   _orbit_here || return 1
+  _ops_tty_sane
   # Inspect the menu terminal before the publisher and picker redirect their output.
   local _ops_pane_links=0
   [[ -t 1 && -z $NO_COLOR && $FORCE_COLOR != 0 ]] && _in_ghostty && _ops_pane_links=1
@@ -1412,6 +1423,11 @@ ops() {
   fi
   local -x FORCE_COLOR=${FORCE_COLOR-1}   # cache builders and fzf children render for this terminal
   typeset -ga _OPS_LAST; _OPS_LAST=()   # a fresh ops starts with no result line; the loop keeps it
+  typeset -g _OPS_TTY_BASE=''
+  if [[ -t 0 && -t 1 ]]; then
+    _OPS_TTY_BASE=$({ stty -g </dev/tty } 2>/dev/null || true)
+    _ops_tty_sane
+  fi
   local rc
   while true; do
     source "$OPS_DIR/agents.zsh" --defer-project-load   # pick up edits without restarting the shell (never needs exec zsh)
