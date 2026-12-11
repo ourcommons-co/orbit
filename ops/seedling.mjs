@@ -91,7 +91,7 @@ export function seedlingRows(notes) {
 export function recentSeedlings(options) {
   let names;
   try { names = readdirSync(options.ideas); } catch { return []; }
-  return names.filter(n => n.endsWith('.md') && !n.includes('.socrates-') && !n.includes('.second-opinion-')).flatMap(name => {
+  return names.filter(n => n.endsWith('.md') && !n.includes('.socrates-') && !n.includes('.second-opinion-') && !n.endsWith('.changes.md')).flatMap(name => {
     try {
       const note = resolve(options.ideas, name), saved = readSeedling({ ...options, note });
       return saved ? [{ ...saved, ...seedlingContext({ ...options, note }) }] : [];

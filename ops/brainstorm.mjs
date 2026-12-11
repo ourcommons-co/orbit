@@ -105,6 +105,7 @@ import { cutMintWorktree, slugOf } from './backlog_mint.mjs';
 import { prepareTaskLock } from './backlog_cli.mjs';
 import { hasSplitReview, reviewResults } from './seedling_split_results.mjs';
 import { landingPaths } from './seedling_land.mjs';
+import { changesetPath, writeContract } from './backlog_changeset.mjs';
 import { IDEAS_DIR, continueNotePath, renderBrief } from './brainstorm_brief.mjs';
 
 function domainArgs(argv) {
@@ -1173,8 +1174,10 @@ if (isMain(import.meta.url)) {
         checkCodexSeedling({ config: result.config, dir: args.dir, main: args.main, servers, ui: result.ui, uiDesign: project.uiDesign,
           resume: context.source === 'conversation' ? context.session : null });
       }
+      // A project with its own backlog CLI and backlog.write: the session's changeset, applied on the host after it.
+      const changeset = !backlog && !einstein && writeContract(args.main, project.backlog) ? changesetPath(result.note) : null;
       // Save the agent's status before any host step; a failed import or land must not replace it in the tab.
-      if (backlog || tmp) result.command += '; _seedling_agent_status=$?';
+      if (backlog || tmp || changeset) result.command += '; _seedling_agent_status=$?';
       // The temporary folder goes as soon as the agent exits, before any host step, so a Ctrl-C there cannot keep it;
       // `command`, since the tab's shell is the operator's interactive zsh, where rm may be an alias or a function.
       if (tmp) result.command += `; command rm -rf -- ${sq(tmp)}`;
@@ -1197,7 +1200,11 @@ if (isMain(import.meta.url)) {
           ? `; if [ "$_seedling_hungup" = 1 ]; then ${command} </dev/null >>${sq(importLog)} 2>&1; else ${command} --follow; fi; )`
           : `; ${command} --follow`;
       }
-      if (backlog || tmp) result.command += '; (exit "$_seedling_agent_status")';
+      if (changeset) {
+        const host = ['node', join(OPS, 'backlog_changeset.mjs'), 'apply', '--main', args.main, '--file', changeset, '--note', result.note, '--if-present'];
+        result.command += `; ${host.map(sq).join(' ')}`;
+      }
+      if (backlog || tmp || changeset) result.command += '; (exit "$_seedling_agent_status")';
       writeSeedlingHeader({ note: result.note, ideas: args.ideas, main: args.main, topic: args.topic, provider: agent,
         session: result.session, launch: result.launch, backlogWt: backlog?.worktree });
     } catch (e) { removeSeedlingTmp(tmp); console.error(`brainstorm: ${e.message}`); process.exit(1); }
