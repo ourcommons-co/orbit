@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-30",
+  "updatedAt": "2026-12-12",
   "tools": [
     {
       "id": "claude",
@@ -27,7 +27,7 @@
         "kind": "brew-cask",
         "token": "claude-code"
       },
-      "latest": "2.1.326",
+      "latest": "2.1.332",
       "minVersion": null,
       "blocked": [],
       "versionArgs": [
@@ -68,7 +68,7 @@
         "kind": "brew-cask",
         "token": "codex"
       },
-      "latest": "0.172.0",
+      "latest": "0.177.3",
       "minVersion": null,
       "blocked": [],
       "versionArgs": [
@@ -129,7 +129,7 @@
         "kind": "brew-formula",
         "token": "node"
       },
-      "latest": "26.13.1",
+      "latest": "26.15.0",
       "minVersion": "22.0.0",
       "blocked": [],
       "versionArgs": [
@@ -155,7 +155,7 @@
         "kind": "brew-formula",
         "token": "python@3.15"
       },
-      "latest": "3.15.2",
+      "latest": "3.15.3",
       "minVersion": null,
       "blocked": [],
       "versionArgs": [
@@ -178,7 +178,7 @@
         "kind": "github-release",
         "repo": "supabase/cli"
       },
-      "latest": "3.4.0",
+      "latest": "3.6.0",
       "minVersion": null,
       "blocked": [],
       "versionArgs": [
@@ -200,7 +200,7 @@
         "kind": "brew-formula",
         "token": "gh"
       },
-      "latest": "2.106.0",
+      "latest": "2.107.0",
       "minVersion": null,
       "blocked": [],
       "versionArgs": [
@@ -266,7 +266,7 @@
         "kind": "brew-formula",
         "token": "shellcheck"
       },
-      "latest": "0.11.0",
+      "latest": "0.12.0",
       "minVersion": null,
       "blocked": [],
       "versionArgs": [
@@ -310,7 +310,7 @@
         "kind": "npm",
         "pkg": "@upstash/context7-mcp"
       },
-      "latest": "4.9.1",
+      "latest": "4.9.9",
       "minVersion": null,
       "blocked": []
     },
@@ -328,7 +328,7 @@
         "kind": "npm",
         "pkg": "ccusage"
       },
-      "latest": "20.1.2",
+      "latest": "20.1.3",
       "minVersion": null,
       "blocked": []
     },
@@ -350,7 +350,7 @@
         "kind": "npm",
         "pkg": "pnpm"
       },
-      "latest": "12.23.0",
+      "latest": "12.29.0",
       "minVersion": null,
       "blocked": [],
       "versionArgs": [
@@ -380,7 +380,7 @@
         "kind": "npm",
         "pkg": "vercel"
       },
-      "latest": "68.0.0",
+      "latest": "69.1.0",
       "minVersion": null,
       "blocked": []
     },
